@@ -1,3 +1,4 @@
+import api from "../services/api";
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import api from "../services/api";
@@ -33,6 +34,7 @@ export default function AgentesMensajes() {
     if (!sessionId) return;
     setLoading(true);
     try {
+<<<<<<< HEAD
       const { data } = await api.get(
         `/agentes-monitoring/hermes/sessions/${encodeURIComponent(sessionId)}`,
         { params: { limit: 100 } }
@@ -57,6 +59,12 @@ export default function AgentesMensajes() {
       }));
       setMessages(normalized);
       toast.success(`Mensajes sincronizados (${normalized.length})`);
+=======
+      const res = await api.get("/agentes-monitoring/hermes/messages");
+      const json = res.data;
+      setMessages(Array.isArray(json) ? json : json.messages || json.data || []);
+      toast.success("Mensajes reales sincronizados");
+>>>>>>> 652b47280f82cb9c29e0650be2ae69d92b22fb17
     } catch (err) {
       const msg = err.response?.data?.message || err.message;
       console.warn("Error cargando mensajes reales:", msg);

@@ -1,3 +1,4 @@
+import api from "../services/api";
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import api from "../services/api";
@@ -30,6 +31,7 @@ export default function AgentesSesiones() {
   const fetchSessions = async () => {
     setLoading(true);
     try {
+<<<<<<< HEAD
       const { data } = await api.get("/agentes-monitoring/hermes/usage", {
         params: { limit: 200 },
       });
@@ -65,6 +67,12 @@ export default function AgentesSesiones() {
 
       setSessions(Array.from(bySession.values()));
       toast.success(`Sesiones reales sincronizadas (${bySession.size})`);
+=======
+      const res = await api.get("/agentes-monitoring/hermes/sessions");
+      const json = res.data;
+      setSessions(Array.isArray(json) ? json : json.sessions || []);
+      toast.success("Sesiones reales sincronizadas");
+>>>>>>> 652b47280f82cb9c29e0650be2ae69d92b22fb17
     } catch (err) {
       const msg = err.response?.data?.message || err.message;
       console.warn("Error cargando sesiones reales:", msg);

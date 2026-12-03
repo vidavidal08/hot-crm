@@ -1,3 +1,4 @@
+import api from "../services/api";
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import api from "../services/api";
@@ -81,6 +82,7 @@ export default function AgentesUsoModelos() {
   const fetchModelUsage = async () => {
     setLoading(true);
     try {
+<<<<<<< HEAD
       const { data } = await api.get("/agentes-monitoring/hermes/usage", {
         params: { limit: 200 },
       });
@@ -107,6 +109,13 @@ export default function AgentesUsoModelos() {
       }));
       setModelUsage(mapped);
       toast.success(`Uso de modelos sincronizado (${mapped.length} registros)`);
+=======
+      const res = await api.get("/agentes-monitoring/hermes/model-usage");
+      if (!res.ok) throw new Error("No se pudo conectar al endpoint de uso por modelo");
+      const json = await res.json();
+      setModelUsage(Array.isArray(json) ? json : json.usage || json.data || []);
+      toast.success("Uso de modelos reales sincronizado");
+>>>>>>> 652b47280f82cb9c29e0650be2ae69d92b22fb17
     } catch (err) {
       const msg = err.response?.data?.message || err.message;
       console.warn("Error cargando uso por modelo real:", msg);
