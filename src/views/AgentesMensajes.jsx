@@ -1,3 +1,4 @@
+import api from "../services/api";
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 
@@ -29,9 +30,8 @@ export default function AgentesMensajes() {
   const fetchMessages = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/agentes-monitoring/hermes/messages");
-      if (!res.ok) throw new Error("No se pudo conectar al endpoint de mensajes");
-      const json = await res.json();
+      const res = await api.get("/agentes-monitoring/hermes/messages");
+      const json = res.data;
       setMessages(Array.isArray(json) ? json : json.messages || json.data || []);
       toast.success("Mensajes reales sincronizados");
     } catch (err) {

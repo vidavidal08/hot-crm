@@ -1,3 +1,4 @@
+import api from "../services/api";
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 
@@ -29,9 +30,8 @@ export default function AgentesSesiones() {
   const fetchSessions = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/agentes-monitoring/hermes/sessions");
-      if (!res.ok) throw new Error("No se pudo conectar al endpoint de sesiones");
-      const json = await res.json();
+      const res = await api.get("/agentes-monitoring/hermes/sessions");
+      const json = res.data;
       setSessions(Array.isArray(json) ? json : json.sessions || []);
       toast.success("Sesiones reales sincronizadas");
     } catch (err) {

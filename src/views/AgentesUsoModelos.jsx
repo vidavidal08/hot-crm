@@ -1,3 +1,4 @@
+import api from "../services/api";
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 
@@ -80,7 +81,7 @@ export default function AgentesUsoModelos() {
   const fetchModelUsage = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/agentes-monitoring/hermes/model-usage");
+      const res = await api.get("/agentes-monitoring/hermes/model-usage");
       if (!res.ok) throw new Error("No se pudo conectar al endpoint de uso por modelo");
       const json = await res.json();
       setModelUsage(Array.isArray(json) ? json : json.usage || json.data || []);

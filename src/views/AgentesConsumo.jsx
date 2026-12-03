@@ -1,3 +1,4 @@
+import api from "../services/api";
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 
@@ -23,7 +24,7 @@ export default function AgentesConsumo() {
   const fetchUsage = async (agentId) => {
     setLoading(true);
     try {
-      const res = await fetch(`/agentes-monitoring/hermes/agentes/${agentId}/usage`);
+      const res = await api.get(`/agentes-monitoring/hermes/agentes/${agentId}/usage`);
       if (!res.ok) throw new Error("No se pudo conectar al endpoint de consumo");
       const json = await res.json();
       setUsageData(json);
