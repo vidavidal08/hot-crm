@@ -4,16 +4,6 @@ import api from "./api";
 const TOKEN_KEY = "hot_crm_token";
 const USER_KEY = "hot_crm_user";
 
-// Acceso temporal mientras se desarrolla el backend (/api/auth/login)
-const TEMP_LOCAL_USER = {
-  id_usuario: 1,
-  email: "vidavidal08@gmail.com",
-  password: "admin",
-  name: "Guadalupe Vidal Cruz",
-  celular: "3318063508",
-  role: "admin",
-};
-
 function saveSession(user, token) {
   if (token) {
     localStorage.setItem(TOKEN_KEY, token);
@@ -23,40 +13,29 @@ function saveSession(user, token) {
 
 export const authService = {
   async login({ email, password }) {
-    const normalizedEmail = (email || "").trim().toLowerCase();
-
-    if (normalizedEmail === TEMP_LOCAL_USER.email && password === TEMP_LOCAL_USER.password) {
-      const user = {
-        id_usuario: TEMP_LOCAL_USER.id_usuario,
-        email: TEMP_LOCAL_USER.email,
-        name: TEMP_LOCAL_USER.name,
-        celular: TEMP_LOCAL_USER.celular,
-        role: TEMP_LOCAL_USER.role,
-      };
-      const token = "local-hot-crm-token";
-      saveSession(user, token);
-      return {
-        success: true,
-        data: { user, token },
-      };
-    }
+    const identifier = (email || "").trim();
+    const isEmail = identifier.includes("@");
+    const payload = isEmail
+      ? { email: identifier.toLowerCase(), password }
+      : { cellphone: identifier, password };
 
     try {
-      const response = await api.post("/auth/login", { email: normalizedEmail, password });
+      const response = await api.post("/auth/login", payload);
 
       const data = response.data || {};
       const token = data.token || data.access_token || data.jwt || "";
-      const user = data.user || {
-        email: normalizedEmail,
-        name: data.name || "Administrador",
-        role: data.role || "admin",
-      };
+      if (!token || !data.user) {
+        return {
+          success: false,
+          error: "Respuesta inválida del servidor de autenticación.",
+        };
+      }
 
-      saveSession(user, token);
+      saveSession(data.user, token);
 
       return {
         success: true,
-        data: { user, token },
+        data: { user: data.user, token },
       };
     } catch (error) {
       let errorMessage = "Correo o contraseña incorrectos.";
@@ -84,29 +63,14 @@ export const authService = {
     }
   },
 
-  /**
-   * Acceso local de demostración mientras se conecta el backend real.
-   */
-  loginDemo(email) {
-    const user = {
-      email: email || "admin@hotmarketingdigital.com",
-      name: "Equipo Hot Marketing",
-      role: "admin",
-    };
-    const token = "demo-hot-crm-token";
-    localStorage.setItem("hot_crm_token", token);
-    localStorage.setItem("hot_crm_user", JSON.stringify(user));
-    return { success: true, data: { user, token } };
-  },
-
   logout() {
-    localStorage.removeItem("hot_crm_token");
-    localStorage.removeItem("hot_crm_user");
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
   },
 
   getCurrentUser() {
     try {
-      const raw = localStorage.getItem("hot_crm_user");
+      const raw = localStorage.getItem(USER_KEY);
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
@@ -114,7 +78,7 @@ export const authService = {
   },
 
   getToken() {
-    return localStorage.getItem("hot_crm_token");
+    return localStorage.getItem(TOKEN_KEY);
   },
 
   isAuthenticated() {

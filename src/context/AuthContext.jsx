@@ -20,12 +20,6 @@ export function AuthProvider({ children }) {
     return { success: false, error: result.error };
   };
 
-  const loginDemo = (email) => {
-    const result = authService.loginDemo(email);
-    setUser(result.data.user);
-    return result;
-  };
-
   const logout = () => {
     disconnectSocket();
     authService.logout();
@@ -33,7 +27,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, loginDemo, logout }}>
+    <AuthContext.Provider value={{ user, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

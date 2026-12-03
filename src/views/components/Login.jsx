@@ -6,7 +6,7 @@ import { useTheme } from "../../context/ThemeContext";
 import "./login.css";
 
 export default function Login() {
-  const { user, login, loginDemo } = useAuth();
+  const { user, login } = useAuth();
   const { language, toggleLanguage, t } = useLanguage();
   const { theme, toggle } = useTheme();
 
@@ -97,9 +97,10 @@ export default function Login() {
                 </span>
                 <input
                   id="crm-email"
-                  type="email"
+                  type="text"
+                  autoComplete="username"
                   className="form-control"
-                  placeholder="admin@hotmarketingdigital.com"
+                  placeholder="Correo o celular"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -129,19 +130,10 @@ export default function Login() {
 
             <button
               type="submit"
-              className="btn btn-hot-flame w-100 py-2 rounded-3 mb-2"
+              className="btn btn-hot-flame w-100 py-2 rounded-3"
               disabled={loading}
             >
               {loading ? "Conectando..." : t.login}
-            </button>
-
-            <button
-              type="button"
-              className="btn btn-outline-info w-100 py-2 rounded-3 small"
-              onClick={() => loginDemo(email)}
-            >
-              <i className="bi bi-lightning-charge-fill me-1"></i>
-              {t.demoLogin}
             </button>
           </form>
         </div>

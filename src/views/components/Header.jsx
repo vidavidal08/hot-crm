@@ -35,7 +35,15 @@ const CAMPANAS_SUBMENU = [
   { to: "/crm/campanas/google-ads", icon: "bi-google", label: "Google Ads" },
 ];
 
-export default function Header({ theme, toggleTheme, language, toggleLanguage, t }) {
+export default function Header({
+  theme,
+  toggleTheme,
+  language,
+  toggleLanguage,
+  t,
+  collapsed = false,
+  onToggleCollapse,
+}) {
   const { logout, user } = useAuth();
   const location = useLocation();
   const isMonitoringRoute = location.pathname.startsWith("/crm/agentes-monitoring");
@@ -116,8 +124,8 @@ export default function Header({ theme, toggleTheme, language, toggleLanguage, t
       )}
 
       {/* Sidebar izquierdo */}
-      <aside className={`hot-sidebar ${mobileOpen ? "open" : ""}`}>
-        <div className="hot-sidebar-header">
+      <aside className={`hot-sidebar ${mobileOpen ? "open" : ""} ${collapsed ? "collapsed" : ""}`}>
+        <div className="hot-sidebar-header d-flex align-items-center justify-content-between gap-2">
           <Link
             className="d-flex align-items-center gap-2 text-decoration-none"
             to="/crm/dashboard"
@@ -138,6 +146,18 @@ export default function Header({ theme, toggleTheme, language, toggleLanguage, t
               </small>
             </div>
           </Link>
+
+          {onToggleCollapse && (
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm d-none d-lg-inline-flex align-items-center justify-content-center"
+              onClick={onToggleCollapse}
+              title="Contraer menú"
+              aria-label="Contraer menú"
+            >
+              <i className="bi bi-list fs-5"></i>
+            </button>
+          )}
         </div>
 
         <nav className="hot-sidebar-nav" aria-label="Navegación principal">

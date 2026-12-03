@@ -1,34 +1,17 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import api from "../services/api";
+import categoriasService from "../services/categoriasService";
+import { useAuth } from "./AuthContext";
 
 const STORAGE_KEY = "hot_crm_selected_client";
-
-const INITIAL_CLIENTS = [
-  {
-    id_cliente: 1,
-    nombre_contacto: "Dra. Sofía Navarro",
-    nombre_comercial: "Clínica Dental Aurora",
-    rfc: "CNA210415AB1",
-    numero_celular: "3312457890",
-    correo: "contacto@clinicaaurora.mx",
-    pais: "México",
-    categoria: "Salud y Belleza",
-  },
-  {
-    id_cliente: 2,
-    nombre_contacto: "Ing. Carlos Méndez",
-    nombre_comercial: "Inmobiliaria Torre Sur",
-    rfc: "ITS190822KL4",
-    numero_celular: "5548901234",
-    correo: "ventas@torresur.com",
-    pais: "México",
-    categoria: "Bienes Raíces",
-  },
-];
 
 const ClientContext = createContext();
 
 export function ClientProvider({ children }) {
-  const [clients, setClients] = useState(INITIAL_CLIENTS);
+  const { user } = useAuth();
+  const [clients, setClients] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [loadingClients, setLoadingClients] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState(
     () => localStorage.getItem(STORAGE_KEY) || "todos"
   );
@@ -37,6 +20,52 @@ export function ClientProvider({ children }) {
     const value = clientId ? String(clientId) : "todos";
     setSelectedClientId(value);
     localStorage.setItem(STORAGE_KEY, value);
+  };
+
+  const refreshClients = useCallback(async () => {
+    if (!user) {
+      setClients([]);
+      setCategories([]);
+      return;
+    }
+
+    setLoadingClients(true);
+    try {
+      const [clientsRes, catsData] = await Promise.all([
+        api.get("/clientes"),
+        categoriasService.getCategorias(),
+      ]);
+      setClients(Array.isArray(clientsRes.data) ? clientsRes.data : []);
+      setCategories(catsData);
+    } catch (error) {
+      console.error("Error cargando clientes:", error);
+    } finally {
+      setLoadingClients(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    refreshClients();
+  }, [refreshClients]);
+
+  const createClient = async (payload) => {
+    const res = await api.post("/clientes", payload);
+    const created = res.data;
+    setClients((prev) => [created, ...prev]);
+    return created;
+  };
+
+  const refreshCategories = useCallback(async () => {
+    if (!user) return [];
+    const data = await categoriasService.getCategorias();
+    setCategories(data);
+    return data;
+  }, [user]);
+
+  const createCategory = async (payload) => {
+    const created = await categoriasService.createCategoria(payload);
+    setCategories((prev) => [...prev, created]);
+    return created;
   };
 
   const selectedClient = useMemo(() => {
@@ -51,6 +80,12 @@ export function ClientProvider({ children }) {
       value={{
         clients,
         setClients,
+        categories,
+        loadingClients,
+        refreshClients,
+        refreshCategories,
+        createClient,
+        createCategory,
         selectedClientId: isAllClients ? "todos" : String(selectedClient.id_cliente),
         selectedClient,
         isAllClients,

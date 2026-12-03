@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { useLanguage } from "./context/LanguageContext";
@@ -42,6 +43,17 @@ export default function App() {
   const { theme, toggle: toggleTheme } = useTheme();
   const { language, toggleLanguage, t } = useLanguage();
   const { user } = useAuth();
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem("hot_crm_sidebar_collapsed") === "true"
+  );
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem("hot_crm_sidebar_collapsed", String(next));
+      return next;
+    });
+  };
 
   return (
     <Router>
@@ -53,11 +65,18 @@ export default function App() {
             language={language}
             toggleLanguage={toggleLanguage}
             t={t}
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={toggleSidebarCollapsed}
           />
         )}
 
         <div className={user ? "hot-main-content" : "d-flex flex-column flex-grow-1"}>
-          {user && <ClientHeaderBar />}
+          {user && (
+            <ClientHeaderBar
+              sidebarCollapsed={sidebarCollapsed}
+              onToggleSidebar={toggleSidebarCollapsed}
+            />
+          )}
           <main className="flex-grow-1">
             <Routes>
               <Route path="/login" element={<Login />} />
