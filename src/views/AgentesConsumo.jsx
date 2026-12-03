@@ -1,15 +1,16 @@
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
+import api from "../services/api";
 
 const INITIAL_AGENTS = [
+  { id: "default", name: "Default Gateway (Hermes)", model: "state.db" },
   { id: "agente-torre-brasil", name: "Agente Torre Brasil", model: "gemini-3.5-flash-lite" },
   { id: "agente-ventas-mx", name: "Agente Ventas MX", model: "gemini-3.5-flash" },
   { id: "agente-prospeccion-latam", name: "Agente Prospección LATAM", model: "gemini-3.5-flash-lite" },
-  { id: "default", name: "Default Gateway", model: "gemini-3.5-flash-lite" },
 ];
 
 export default function AgentesConsumo() {
-  const [selectedAgent, setSelectedAgent] = useState("agente-torre-brasil");
+  const [selectedAgent, setSelectedAgent] = useState("default");
   const [loading, setLoading] = useState(false);
   const [usageData, setUsageData] = useState({
     totalSessions: 0,
@@ -17,20 +18,63 @@ export default function AgentesConsumo() {
     totalTokens: 0,
     estimatedCostUsd: 0,
     breakdownByModel: [],
-    sessionsLog: []
+    sessionsLog: [],
   });
 
   const fetchUsage = async (agentId) => {
     setLoading(true);
     try {
-      const res = await fetch(`/agentes-monitoring/hermes/agentes/${agentId}/usage`);
-      if (!res.ok) throw new Error("No se pudo conectar al endpoint de consumo");
-      const json = await res.json();
-      setUsageData(json);
+      const { data } = await api.get(`/agentes-monitoring/hermes/agentes/${agentId}/usage`, {
+        params: { limit: 100 },
+      });
+
+      const totales = data?.totales || {};
+      const porModelo = Array.isArray(data?.porModelo) ? data.porModelo : [];
+      const registros = Array.isArray(data?.registros) ? data.registros : [];
+
+      setUsageData({
+        totalSessions: totales.sesiones ?? data?.totalSessions ?? 0,
+        totalApiCalls: totales.apiCallCount ?? data?.totalApiCalls ?? 0,
+        totalTokens: totales.totalTokens ?? data?.totalTokens ?? 0,
+        estimatedCostUsd:
+          totales.effectiveCostUsd ??
+          totales.actualCostUsd ??
+          totales.estimatedCostUsd ??
+          data?.estimatedCostUsd ??
+          0,
+        breakdownByModel:
+          porModelo.length > 0
+            ? porModelo.map((m) => ({
+                model: m.model,
+                provider: m.billingProvider || m.billingMode || "N/A",
+                sessions: m.sesiones ?? 0,
+                tokens: m.totalTokens ?? 0,
+                costUsd: m.effectiveCostUsd ?? m.actualCostUsd ?? m.estimatedCostUsd ?? 0,
+              }))
+            : data?.breakdownByModel || [],
+        sessionsLog:
+          registros.length > 0
+            ? registros.map((r) => ({
+                id: r.sessionId,
+                task: r.sessionMeta?.title || r.task || r.model || "Sesión Hermes",
+                tokens:
+                  (r.inputTokens || 0) +
+                  (r.outputTokens || 0) +
+                  (r.cacheReadTokens || 0) +
+                  (r.cacheWriteTokens || 0) +
+                  (r.reasoningTokens || 0),
+                cost: r.actualCostUsd ?? r.estimatedCostUsd ?? 0,
+                updatedAt: r.lastSeen
+                  ? new Date(Number(r.lastSeen) * 1000).toLocaleString("es-MX")
+                  : "—",
+              }))
+            : data?.sessionsLog || [],
+      });
       toast.success(`Consumo real sincronizado para ${agentId}`);
     } catch (err) {
-      console.warn("Error cargando consumo real:", err.message);
-      toast.error("Error conectando con el backend de consumo");
+      const msg = err.response?.data?.message || err.message;
+      console.warn("Error cargando consumo real:", msg);
+      toast.error(`Error conectando con el backend: ${msg}`);
     } finally {
       setLoading(false);
     }

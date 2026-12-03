@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
+import api from "../services/api";
 
 function formatUnix(ts) {
   if (!ts) return "—";
@@ -21,31 +22,90 @@ function roleBadge(role) {
 }
 
 export default function AgentesMensajes() {
+  const [sessions, setSessions] = useState([]);
+  const [selectedSession, setSelectedSession] = useState("");
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
 
-  const fetchMessages = async () => {
+  const fetchSessionMessages = async (sessionId) => {
+    if (!sessionId) return;
     setLoading(true);
     try {
-      const res = await fetch("/agentes-monitoring/hermes/messages");
-      if (!res.ok) throw new Error("No se pudo conectar al endpoint de mensajes");
-      const json = await res.json();
-      setMessages(Array.isArray(json) ? json : json.messages || json.data || []);
-      toast.success("Mensajes reales sincronizados");
+      const { data } = await api.get(
+        `/agentes-monitoring/hermes/sessions/${encodeURIComponent(sessionId)}`,
+        { params: { limit: 100 } }
+      );
+      const rawMessages = Array.isArray(data?.messages) ? data.messages : [];
+      const normalized = rawMessages.map((m, idx) => ({
+        id: m.id ?? idx + 1,
+        session_id: m.sessionId ?? m.session_id ?? sessionId,
+        role: m.role ?? "assistant",
+        content: m.content ?? "",
+        tool_call_id: m.toolCallId ?? m.tool_call_id ?? null,
+        tool_name: m.toolName ?? m.tool_name ?? null,
+        display_kind: m.displayKind ?? m.display_kind ?? "chat",
+        display_order: m.displayOrder ?? m.display_order ?? idx + 1,
+        finish_reason: m.finishReason ?? m.finish_reason ?? null,
+        token_count: m.tokenCount ?? m.token_count ?? 0,
+        platform_message_id: m.platformMessageId ?? m.platform_message_id ?? null,
+        active: m.active ?? 1,
+        compacted: m.compacted ?? 0,
+        message_uid: m.messageUid ?? m.message_uid ?? null,
+        timestamp: m.timestamp ?? null,
+      }));
+      setMessages(normalized);
+      toast.success(`Mensajes sincronizados (${normalized.length})`);
     } catch (err) {
-      console.warn("Error cargando mensajes reales:", err.message);
-      toast.error("Error conectando con el backend de mensajes");
+      const msg = err.response?.data?.message || err.message;
+      console.warn("Error cargando mensajes reales:", msg);
+      toast.error(`Error conectando con mensajes: ${msg}`);
       setMessages([]);
     } finally {
       setLoading(false);
     }
   };
 
+  const fetchSessionsAndMessages = async () => {
+    setLoading(true);
+    try {
+      const { data } = await api.get("/agentes-monitoring/hermes/usage", {
+        params: { limit: 200 },
+      });
+      const registros = Array.isArray(data?.registros) ? data.registros : [];
+      const seen = new Map();
+      for (const r of registros) {
+        if (r.sessionId && !seen.has(r.sessionId)) {
+          seen.set(r.sessionId, r.sessionMeta?.title || r.task || r.sessionId);
+        }
+      }
+      const list = Array.from(seen.entries()).map(([id, label]) => ({ id, label }));
+      setSessions(list);
+      const targetId = selectedSession && seen.has(selectedSession) ? selectedSession : list[0]?.id || "";
+      setSelectedSession(targetId);
+      if (targetId) {
+        await fetchSessionMessages(targetId);
+      } else {
+        setMessages([]);
+        setLoading(false);
+      }
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      console.warn("Error cargando sesiones para mensajes:", msg);
+      toast.error(`Error cargando sesiones: ${msg}`);
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    fetchMessages();
+    fetchSessionsAndMessages();
   }, []);
+
+  const handleSessionChange = (newSessionId) => {
+    setSelectedSession(newSessionId);
+    fetchSessionMessages(newSessionId);
+  };
 
   const filtered = messages.filter((row) => {
     const matchesRole = roleFilter === "all" || row.role === roleFilter;
@@ -79,10 +139,26 @@ export default function AgentesMensajes() {
         </div>
 
         <div className="d-flex flex-wrap gap-2">
+          <select
+            className="form-select form-select-sm"
+            value={selectedSession}
+            onChange={(e) => handleSessionChange(e.target.value)}
+            style={{ minWidth: 220, maxWidth: 300 }}
+          >
+            {sessions.length === 0 ? (
+              <option value="">Sin sesiones disponibles</option>
+            ) : (
+              sessions.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.id} — {s.label}
+                </option>
+              ))
+            )}
+          </select>
           <button
             className="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1 shadow-sm"
-            onClick={fetchMessages}
-            disabled={loading}
+            onClick={() => fetchSessionMessages(selectedSession)}
+            disabled={loading || !selectedSession}
           >
             <i className={`bi bi-arrow-clockwise ${loading ? "spinner-border spinner-border-sm" : ""}`}></i>
             Actualizar
