@@ -24,10 +24,51 @@ export default function AgentesConsumo() {
   const fetchUsage = async (agentId) => {
     setLoading(true);
     try {
-      const res = await api.get(`/hermes-agentes-monitoring/hermes/agentes/${agentId}/usage`);
-      if (!res.ok) throw new Error("No se pudo conectar al endpoint de consumo");
-      const json = await res.json();
-      setUsageData(json);
+      const { data } = await api.get(`/hermes-agentes-monitoring/hermes/agentes/${agentId}/usage`, {
+        params: { limit: 100 },
+      });
+      const totales = data?.totales || {};
+      const porModelo = Array.isArray(data?.porModelo) ? data.porModelo : [];
+      const registros = Array.isArray(data?.registros) ? data.registros : [];
+
+      setUsageData({
+        totalSessions: totales.sesiones ?? data?.totalSessions ?? 0,
+        totalApiCalls: totales.apiCallCount ?? data?.totalApiCalls ?? 0,
+        totalTokens: totales.totalTokens ?? data?.totalTokens ?? 0,
+        estimatedCostUsd:
+          totales.effectiveCostUsd ??
+          totales.actualCostUsd ??
+          totales.estimatedCostUsd ??
+          data?.estimatedCostUsd ??
+          0,
+        breakdownByModel:
+          porModelo.length > 0
+            ? porModelo.map((m) => ({
+                model: m.model,
+                provider: m.billingProvider || m.billingMode || "N/A",
+                sessions: m.sesiones ?? 0,
+                tokens: m.totalTokens ?? 0,
+                costUsd: m.effectiveCostUsd ?? m.actualCostUsd ?? m.estimatedCostUsd ?? 0,
+              }))
+            : data?.breakdownByModel || [],
+        sessionsLog:
+          registros.length > 0
+            ? registros.map((r) => ({
+                id: r.sessionId,
+                task: r.sessionMeta?.title || r.task || r.model || "Sesión Hermes",
+                tokens:
+                  (r.inputTokens || 0) +
+                  (r.outputTokens || 0) +
+                  (r.cacheReadTokens || 0) +
+                  (r.cacheWriteTokens || 0) +
+                  (r.reasoningTokens || 0),
+                cost: r.actualCostUsd ?? r.estimatedCostUsd ?? 0,
+                updatedAt: r.lastSeen
+                  ? new Date(Number(r.lastSeen) * 1000).toLocaleString("es-MX")
+                  : "—",
+              }))
+            : data?.sessionsLog || [],
+      });
       toast.success(`Consumo real sincronizado para ${agentId}`);
     } catch (err) {
       const msg = err.response?.data?.message || err.message;
