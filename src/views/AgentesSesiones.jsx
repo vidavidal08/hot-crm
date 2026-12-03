@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import api from "../services/api";
+import { fetchUsdToMxnRate } from "../services/exchangeRate";
 
 function formatUnix(ts) {
   if (!ts) return "En curso";
@@ -26,6 +27,16 @@ export default function AgentesSesiones() {
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [sourceFilter, setSourceFilter] = useState("all");
+  const [mxnRate, setMxnRate] = useState(null);
+
+  const loadExchangeRate = async () => {
+    try {
+      const rate = await fetchUsdToMxnRate();
+      setMxnRate(rate);
+    } catch (err) {
+      console.warn("No se pudo obtener tipo de cambio USD->MXN:", err.message);
+    }
+  };
 
   const fetchSessions = async () => {
     setLoading(true);
@@ -45,6 +56,7 @@ export default function AgentesSesiones() {
   };
 
   useEffect(() => {
+    loadExchangeRate();
     fetchSessions();
   }, []);
 
@@ -165,19 +177,27 @@ export default function AgentesSesiones() {
                 <th className="text-end">cache_read / write</th>
                 <th className="text-end">reasoning_tokens</th>
                 <th className="text-end">estimated_cost_usd</th>
+                <th className="text-end">
+                  estimated_cost_mxn
+                  {mxnRate ? (
+                    <div className="fw-normal text-secondary" style={{ fontSize: "0.7rem" }}>
+                      TC ${mxnRate.toFixed(2)}
+                    </div>
+                  ) : null}
+                </th>
                 <th className="text-end">actual_cost_usd</th>
               </tr>
             </thead>
             <tbody>
               {loading && sessions.length === 0 ? (
                 <tr>
-                  <td colSpan={15} className="text-center text-secondary py-4">
+                  <td colSpan={16} className="text-center text-secondary py-4">
                     Cargando sesiones reales...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={15} className="text-center text-secondary py-4">
+                  <td colSpan={16} className="text-center text-secondary py-4">
                     Sin sesiones registradas en la base de datos o que coincidan con el filtro.
                   </td>
                 </tr>
@@ -217,6 +237,11 @@ export default function AgentesSesiones() {
                     <td className="text-end">{row.reasoning_tokens ?? 0}</td>
                     <td className="text-end text-nowrap">
                       ${(row.estimated_cost_usd ?? 0).toFixed(4)}
+                    </td>
+                    <td className="text-end text-nowrap text-success fw-semibold">
+                      {mxnRate
+                        ? `$${((row.estimated_cost_usd ?? 0) * mxnRate).toFixed(4)} MXN`
+                        : "—"}
                     </td>
                     <td className="text-end text-nowrap fw-semibold text-warning">
                       {row.actual_cost_usd !== null && row.actual_cost_usd !== undefined

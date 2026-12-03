@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import api from "../services/api";
+import { fetchUsdToMxnRate } from "../services/exchangeRate";
 
 // Datos dummy alineados con DtoSessionModelUsage (backend-nestjs-hot-crm/src/agentes-monitoring/dto-hermes-agen/dto-session-model-usage.ts)
 const DUMMY_MODEL_USAGE = [
@@ -77,6 +78,16 @@ export default function AgentesUsoModelos() {
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [providerFilter, setProviderFilter] = useState("all");
+  const [mxnRate, setMxnRate] = useState(null);
+
+  const loadExchangeRate = async () => {
+    try {
+      const rate = await fetchUsdToMxnRate();
+      setMxnRate(rate);
+    } catch (err) {
+      console.warn("No se pudo obtener tipo de cambio USD->MXN:", err.message);
+    }
+  };
 
   const fetchModelUsage = async () => {
     setLoading(true);
@@ -97,6 +108,7 @@ export default function AgentesUsoModelos() {
   };
 
   useEffect(() => {
+    loadExchangeRate();
     fetchModelUsage();
   }, []);
 
@@ -206,6 +218,14 @@ export default function AgentesUsoModelos() {
                 <th className="text-end">cache_read / write</th>
                 <th className="text-end">reasoning_tokens</th>
                 <th className="text-end">estimated_cost_usd</th>
+                <th className="text-end">
+                  estimated_cost_mxn
+                  {mxnRate ? (
+                    <div className="fw-normal text-secondary" style={{ fontSize: "0.7rem" }}>
+                      TC ${mxnRate.toFixed(2)}
+                    </div>
+                  ) : null}
+                </th>
                 <th className="text-end">actual_cost_usd</th>
                 <th>cost_status / source</th>
                 <th>first_seen / last_seen</th>
@@ -214,13 +234,13 @@ export default function AgentesUsoModelos() {
             <tbody>
               {loading && modelUsage.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="text-center text-secondary py-4">
+                  <td colSpan={14} className="text-center text-secondary py-4">
                     Cargando uso de modelos reales...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="text-center text-secondary py-4">
+                  <td colSpan={14} className="text-center text-secondary py-4">
                     Sin registros de uso de modelos en la base de datos o que coincidan con el filtro.
                   </td>
                 </tr>
@@ -248,6 +268,11 @@ export default function AgentesUsoModelos() {
                     <td className="text-end">{row.reasoning_tokens ?? 0}</td>
                     <td className="text-end text-nowrap">
                       ${(row.estimated_cost_usd ?? 0).toFixed(4)}
+                    </td>
+                    <td className="text-end text-nowrap text-success fw-semibold">
+                      {mxnRate
+                        ? `$${((row.estimated_cost_usd ?? 0) * mxnRate).toFixed(4)} MXN`
+                        : "—"}
                     </td>
                     <td className="text-end text-nowrap fw-semibold text-warning">
                       {row.actual_cost_usd !== null && row.actual_cost_usd !== undefined
