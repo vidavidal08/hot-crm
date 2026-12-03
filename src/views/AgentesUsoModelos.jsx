@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import toast from "react-hot-toast";
 
 // Datos dummy alineados con DtoSessionModelUsage (backend-nestjs-hot-crm/src/agentes-monitoring/dto-hermes-agen/dto-session-model-usage.ts)
 const DUMMY_MODEL_USAGE = [
@@ -71,17 +72,40 @@ function formatUnix(ts) {
 }
 
 export default function AgentesUsoModelos() {
+  const [modelUsage, setModelUsage] = useState([]);
+  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [providerFilter, setProviderFilter] = useState("all");
 
-  const filtered = DUMMY_MODEL_USAGE.filter((row) => {
+  const fetchModelUsage = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/agentes-monitoring/hermes/model-usage");
+      if (!res.ok) throw new Error("No se pudo conectar al endpoint de uso por modelo");
+      const json = await res.json();
+      setModelUsage(Array.isArray(json) ? json : json.usage || json.data || []);
+      toast.success("Uso de modelos reales sincronizado");
+    } catch (err) {
+      console.warn("Error cargando uso por modelo real:", err.message);
+      toast.error("Error conectando con el backend de modelos");
+      setModelUsage([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchModelUsage();
+  }, []);
+
+  const filtered = modelUsage.filter((row) => {
     const matchesProvider =
       providerFilter === "all" || row.billing_provider === providerFilter;
     const q = search.trim().toLowerCase();
     const matchesSearch =
       !q ||
-      row.session_id.toLowerCase().includes(q) ||
-      row.model.toLowerCase().includes(q) ||
+      String(row.session_id || "").toLowerCase().includes(q) ||
+      String(row.model || "").toLowerCase().includes(q) ||
       (row.task || "").toLowerCase().includes(q);
     return matchesProvider && matchesSearch;
   });
@@ -103,16 +127,24 @@ export default function AgentesUsoModelos() {
           <div className="d-flex align-items-center gap-2">
             <i className="bi bi-cpu text-warning fs-4"></i>
             <h4 className="fw-bold mb-0">Uso de Modelos por Sesión</h4>
-            <span className="badge bg-secondary bg-opacity-25 text-secondary fw-normal">
-              DtoSessionModelUsage · Dummy
+            <span className="badge bg-success bg-opacity-25 text-success fw-normal">
+              Datos Reales (DB)
             </span>
           </div>
           <p className="text-secondary small mb-0 mt-1">
-            Tabla alineada al modelo <code>DtoSessionModelUsage</code> (proveedor, llamadas API, tokens y facturación).
+            Tabla vinculada a <code>session_model_usage</code> (proveedor, llamadas API, tokens y facturación).
           </p>
         </div>
 
         <div className="d-flex flex-wrap gap-2">
+          <button
+            className="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1 shadow-sm"
+            onClick={fetchModelUsage}
+            disabled={loading}
+          >
+            <i className={`bi bi-arrow-clockwise ${loading ? "spinner-border spinner-border-sm" : ""}`}></i>
+            Actualizar
+          </button>
           <input
             type="text"
             className="form-control form-control-sm"
@@ -156,7 +188,7 @@ export default function AgentesUsoModelos() {
         </div>
       </div>
 
-      {/* Tabla DtoSessionModelUsage */}
+      {/* Tabla DtoSessionModelUsage Real */}
       <div className="hot-card p-3">
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0 small">
@@ -178,15 +210,21 @@ export default function AgentesUsoModelos() {
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
+              {loading && modelUsage.length === 0 ? (
                 <tr>
                   <td colSpan={13} className="text-center text-secondary py-4">
-                    Sin registros de uso que coincidan con el filtro.
+                    Cargando uso de modelos reales...
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={13} className="text-center text-secondary py-4">
+                    Sin registros de uso de modelos en la base de datos o que coincidan con el filtro.
                   </td>
                 </tr>
               ) : (
-                filtered.map((row) => (
-                  <tr key={`${row.session_id}-${row.model}`}>
+                filtered.map((row, idx) => (
+                  <tr key={`${row.session_id}-${row.model}-${idx}`}>
                     <td className="fw-semibold text-nowrap">
                       <code>{row.session_id}</code>
                     </td>
@@ -199,14 +237,16 @@ export default function AgentesUsoModelos() {
                     <td className="text-nowrap">
                       <code>{row.billing_mode || "—"}</code> · {row.task || "—"}
                     </td>
-                    <td className="text-end fw-semibold">{row.api_call_count}</td>
-                    <td className="text-end">{row.input_tokens.toLocaleString("es-MX")}</td>
-                    <td className="text-end">{row.output_tokens.toLocaleString("es-MX")}</td>
+                    <td className="text-end fw-semibold">{row.api_call_count ?? 1}</td>
+                    <td className="text-end">{(row.input_tokens ?? 0).toLocaleString("es-MX")}</td>
+                    <td className="text-end">{(row.output_tokens ?? 0).toLocaleString("es-MX")}</td>
                     <td className="text-end text-nowrap">
-                      {row.cache_read_tokens} / {row.cache_write_tokens}
+                      {row.cache_read_tokens ?? 0} / {row.cache_write_tokens ?? 0}
                     </td>
-                    <td className="text-end">{row.reasoning_tokens}</td>
-                    <td className="text-end text-nowrap">${row.estimated_cost_usd.toFixed(4)}</td>
+                    <td className="text-end">{row.reasoning_tokens ?? 0}</td>
+                    <td className="text-end text-nowrap">
+                      ${(row.estimated_cost_usd ?? 0).toFixed(4)}
+                    </td>
                     <td className="text-end text-nowrap fw-semibold text-warning">
                       {row.actual_cost_usd !== null && row.actual_cost_usd !== undefined
                         ? `$${row.actual_cost_usd.toFixed(4)}`

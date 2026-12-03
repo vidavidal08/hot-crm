@@ -1,65 +1,5 @@
-import { useState } from "react";
-
-// Datos dummy alineados con DtoMessage (backend-nestjs-hot-crm/src/agentes-monitoring/dto-hermes-agen/dto-message.ts)
-const DUMMY_MESSAGES = [
-  {
-    id: 1,
-    session_id: "sess-1",
-    role: "user",
-    content: "Busca clínicas dentales en Zapopan con buena calificación y prepara mensaje inicial.",
-    tool_call_id: null,
-    tool_calls: null,
-    tool_name: null,
-    effect_disposition: null,
-    timestamp: 1764630020,
-    token_count: 28,
-    finish_reason: null,
-    platform_message_id: "tg_msg_99120",
-    active: 1,
-    compacted: 0,
-    display_kind: "chat",
-    display_order: 1,
-    message_uid: "msg_uid_001",
-  },
-  {
-    id: 2,
-    session_id: "sess-1",
-    role: "assistant",
-    content: "Ejecutando búsqueda de clínicas dentales en Zapopan mediante Google Places.",
-    tool_call_id: "call_123",
-    tool_calls: '[{"id":"call_123","name":"search_places","args":{"query":"clinica dental Zapopan"}}]',
-    tool_name: "search_places",
-    effect_disposition: "executed",
-    timestamp: 1764630065,
-    token_count: 142,
-    finish_reason: "tool_calls",
-    platform_message_id: null,
-    active: 1,
-    compacted: 0,
-    display_kind: "tool",
-    display_order: 2,
-    message_uid: "msg_uid_002",
-  },
-  {
-    id: 3,
-    session_id: "sess-2",
-    role: "assistant",
-    content: "Análisis completado. Se encontraron 14 prospectos calificados y se envió seguimiento por WhatsApp.",
-    tool_call_id: null,
-    tool_calls: null,
-    tool_name: null,
-    effect_disposition: "completed",
-    timestamp: 1764631400,
-    token_count: 185,
-    finish_reason: "stop",
-    platform_message_id: "wamid.HBgLMjMxNDU2Nzg5MA==",
-    active: 1,
-    compacted: 0,
-    display_kind: "chat",
-    display_order: 3,
-    message_uid: "msg_uid_003",
-  },
-];
+import { useState, useEffect } from "react";
+import toast from "react-hot-toast";
 
 function formatUnix(ts) {
   if (!ts) return "—";
@@ -81,18 +21,41 @@ function roleBadge(role) {
 }
 
 export default function AgentesMensajes() {
+  const [messages, setMessages] = useState([]);
+  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
 
-  const filtered = DUMMY_MESSAGES.filter((row) => {
+  const fetchMessages = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/agentes-monitoring/hermes/messages");
+      if (!res.ok) throw new Error("No se pudo conectar al endpoint de mensajes");
+      const json = await res.json();
+      setMessages(Array.isArray(json) ? json : json.messages || json.data || []);
+      toast.success("Mensajes reales sincronizados");
+    } catch (err) {
+      console.warn("Error cargando mensajes reales:", err.message);
+      toast.error("Error conectando con el backend de mensajes");
+      setMessages([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchMessages();
+  }, []);
+
+  const filtered = messages.filter((row) => {
     const matchesRole = roleFilter === "all" || row.role === roleFilter;
     const q = search.trim().toLowerCase();
     const matchesSearch =
       !q ||
-      row.session_id.toLowerCase().includes(q) ||
+      String(row.session_id || "").toLowerCase().includes(q) ||
       (row.content || "").toLowerCase().includes(q) ||
       (row.tool_name || "").toLowerCase().includes(q) ||
-      (row.message_uid || "").toLowerCase().includes(q);
+      String(row.message_uid || "").toLowerCase().includes(q);
     return matchesRole && matchesSearch;
   });
 
@@ -106,16 +69,24 @@ export default function AgentesMensajes() {
           <div className="d-flex align-items-center gap-2">
             <i className="bi bi-chat-left-text text-success fs-4"></i>
             <h4 className="fw-bold mb-0">Mensajes de Sesiones</h4>
-            <span className="badge bg-secondary bg-opacity-25 text-secondary fw-normal">
-              DtoMessage · Dummy
+            <span className="badge bg-success bg-opacity-25 text-success fw-normal">
+              Datos Reales (DB)
             </span>
           </div>
           <p className="text-secondary small mb-0 mt-1">
-            Tabla alineada al modelo <code>DtoMessage</code> (roles, contenido, tool calls, tokens y estado).
+            Tabla vinculada a <code>messages</code> de Hermes (roles, contenido, tool calls, tokens y estado).
           </p>
         </div>
 
         <div className="d-flex flex-wrap gap-2">
+          <button
+            className="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1 shadow-sm"
+            onClick={fetchMessages}
+            disabled={loading}
+          >
+            <i className={`bi bi-arrow-clockwise ${loading ? "spinner-border spinner-border-sm" : ""}`}></i>
+            Actualizar
+          </button>
           <input
             type="text"
             className="form-control form-control-sm"
@@ -160,7 +131,7 @@ export default function AgentesMensajes() {
         </div>
       </div>
 
-      {/* Tabla DtoMessage */}
+      {/* Tabla DtoMessage Real */}
       <div className="hot-card p-3">
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0 small">
@@ -181,10 +152,16 @@ export default function AgentesMensajes() {
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
+              {loading && messages.length === 0 ? (
                 <tr>
                   <td colSpan={12} className="text-center text-secondary py-4">
-                    Sin mensajes que coincidan con el filtro.
+                    Cargando mensajes reales...
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={12} className="text-center text-secondary py-4">
+                    Sin mensajes registrados en la base de datos o que coincidan con el filtro.
                   </td>
                 </tr>
               ) : (

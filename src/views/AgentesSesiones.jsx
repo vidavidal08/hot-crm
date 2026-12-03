@@ -1,62 +1,5 @@
-import { useState } from "react";
-
-// Datos dummy alineados con DtoSession (backend-nestjs-hot-crm/src/agentes-monitoring/dto-hermes-agen/dto-session.ts)
-const DUMMY_SESSIONS = [
-  {
-    session_id: "sess-1",
-    source: "telegram",
-    title: "Prospección dental Guadalajara",
-    user_id: "usr_hermes_01",
-    model: "anthropic/claude-sonnet-4",
-    parent_session_id: null,
-    started_at: 1764630000,
-    ended_at: 1764630600,
-    message_count: 12,
-    input_tokens: 1840,
-    output_tokens: 640,
-    cache_read_tokens: 200,
-    cache_write_tokens: 0,
-    reasoning_tokens: 120,
-    estimated_cost_usd: 0.015,
-    actual_cost_usd: 0.014,
-  },
-  {
-    session_id: "sess-2",
-    source: "whatsapp",
-    title: "Calificación lead Torre Brasil",
-    user_id: "usr_hermes_02",
-    model: "google/gemini-2.5-flash",
-    parent_session_id: "sess-1",
-    started_at: 1764631200,
-    ended_at: 1764631850,
-    message_count: 8,
-    input_tokens: 1120,
-    output_tokens: 410,
-    cache_read_tokens: 150,
-    cache_write_tokens: 60,
-    reasoning_tokens: 45,
-    estimated_cost_usd: 0.006,
-    actual_cost_usd: 0.0058,
-  },
-  {
-    session_id: "sess-3",
-    source: "messenger",
-    title: "Diagnóstico comercial clínica estética",
-    user_id: "usr_hermes_03",
-    model: "openai/gpt-4.1-mini",
-    parent_session_id: null,
-    started_at: 1764633000,
-    ended_at: null,
-    message_count: 5,
-    input_tokens: 790,
-    output_tokens: 295,
-    cache_read_tokens: 0,
-    cache_write_tokens: 90,
-    reasoning_tokens: 80,
-    estimated_cost_usd: 0.0045,
-    actual_cost_usd: null,
-  },
-];
+import { useState, useEffect } from "react";
+import toast from "react-hot-toast";
 
 function formatUnix(ts) {
   if (!ts) return "En curso";
@@ -78,15 +21,38 @@ function sourceBadge(source) {
 }
 
 export default function AgentesSesiones() {
+  const [sessions, setSessions] = useState([]);
+  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [sourceFilter, setSourceFilter] = useState("all");
 
-  const filtered = DUMMY_SESSIONS.filter((row) => {
+  const fetchSessions = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/agentes-monitoring/hermes/sessions");
+      if (!res.ok) throw new Error("No se pudo conectar al endpoint de sesiones");
+      const json = await res.json();
+      setSessions(Array.isArray(json) ? json : json.sessions || []);
+      toast.success("Sesiones reales sincronizadas");
+    } catch (err) {
+      console.warn("Error cargando sesiones reales:", err.message);
+      toast.error("Error conectando con el backend de sesiones");
+      setSessions([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchSessions();
+  }, []);
+
+  const filtered = sessions.filter((row) => {
     const matchesSource = sourceFilter === "all" || row.source === sourceFilter;
     const q = search.trim().toLowerCase();
     const matchesSearch =
       !q ||
-      row.session_id.toLowerCase().includes(q) ||
+      String(row.session_id || "").toLowerCase().includes(q) ||
       (row.title || "").toLowerCase().includes(q) ||
       (row.model || "").toLowerCase().includes(q) ||
       (row.user_id || "").toLowerCase().includes(q);
@@ -110,16 +76,24 @@ export default function AgentesSesiones() {
           <div className="d-flex align-items-center gap-2">
             <i className="bi bi-collection text-info fs-4"></i>
             <h4 className="fw-bold mb-0">Sesiones de Agentes</h4>
-            <span className="badge bg-secondary bg-opacity-25 text-secondary fw-normal">
-              DtoSession · Dummy
+            <span className="badge bg-success bg-opacity-25 text-success fw-normal">
+              Datos Reales (DB)
             </span>
           </div>
           <p className="text-secondary small mb-0 mt-1">
-            Tabla alineada al modelo <code>DtoSession</code> (sesiones, tokens, caché y costos en USD).
+            Tabla vinculada a la tabla <code>sessions</code> de Hermes.
           </p>
         </div>
 
         <div className="d-flex flex-wrap gap-2">
+          <button
+            className="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1 shadow-sm"
+            onClick={fetchSessions}
+            disabled={loading}
+          >
+            <i className={`bi bi-arrow-clockwise ${loading ? "spinner-border spinner-border-sm" : ""}`}></i>
+            Actualizar
+          </button>
           <input
             type="text"
             className="form-control form-control-sm"
@@ -170,7 +144,7 @@ export default function AgentesSesiones() {
         </div>
       </div>
 
-      {/* Tabla DtoSession */}
+      {/* Tabla DtoSession Real */}
       <div className="hot-card p-3">
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0 small">
@@ -194,10 +168,16 @@ export default function AgentesSesiones() {
               </tr>
             </thead>
             <tbody>
-              {filtered.length === 0 ? (
+              {loading && sessions.length === 0 ? (
                 <tr>
                   <td colSpan={15} className="text-center text-secondary py-4">
-                    Sin sesiones que coincidan con el filtro.
+                    Cargando sesiones reales...
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={15} className="text-center text-secondary py-4">
+                    Sin sesiones registradas en la base de datos o que coincidan con el filtro.
                   </td>
                 </tr>
               ) : (
