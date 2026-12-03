@@ -18,6 +18,7 @@ import HotScannerApollo from "./views/HotScannerApollo";
 import AgentesMonitoring from "./views/AgentesMonitoring";
 import AgentesDashboard from "./views/AgentesDashboard";
 import AgentesConsulta from "./views/AgentesConsulta";
+import AgentesConsumo from "./views/AgentesConsumo";
 import Ingresos from "./views/Ingresos";
 import CampanasFacebook from "./views/CampanasFacebook";
 import CampanasInstagram from "./views/CampanasInstagram";
@@ -98,6 +99,7 @@ export default function App() {
                 <Route path="/crm/agentes-monitoring" element={<AgentesMonitoring />} />
                 <Route path="/crm/agentes-monitoring/dashboard" element={<AgentesDashboard />} />
                 <Route path="/crm/agentes-monitoring/consulta" element={<AgentesConsulta />} />
+                <Route path="/crm/agentes-monitoring/consumo" element={<AgentesConsumo />} />
                 <Route path="/crm/ingresos" element={<Ingresos />} />
                 <Route path="/crm/leads" element={<Leads t={t} />} />
                 <Route path="/crm/campanas" element={<Campaigns t={t} />} />
