@@ -33,10 +33,30 @@ export default function AgentesMensajes() {
     if (!sessionId) return;
     setLoading(true);
     try {
-      const res = await api.get("/hermes-agentes-monitoring/hermes/messages");
-      const json = res.data;
-      setMessages(Array.isArray(json) ? json : json.messages || json.data || []);
-      toast.success("Mensajes reales sincronizados");
+      const { data } = await api.get(
+        `/hermes-agentes-monitoring/hermes/sessions/${encodeURIComponent(sessionId)}`,
+        { params: { limit: 100 } }
+      );
+      const rawMessages = Array.isArray(data?.messages) ? data.messages : [];
+      const normalized = rawMessages.map((m, idx) => ({
+        id: m.id ?? idx + 1,
+        session_id: m.sessionId ?? m.session_id ?? sessionId,
+        role: m.role ?? "assistant",
+        content: m.content ?? "",
+        tool_call_id: m.toolCallId ?? m.tool_call_id ?? null,
+        tool_name: m.toolName ?? m.tool_name ?? null,
+        display_kind: m.displayKind ?? m.display_kind ?? "chat",
+        display_order: m.displayOrder ?? m.display_order ?? idx + 1,
+        finish_reason: m.finishReason ?? m.finish_reason ?? null,
+        token_count: m.tokenCount ?? m.token_count ?? 0,
+        platform_message_id: m.platformMessageId ?? m.platform_message_id ?? null,
+        active: m.active ?? 1,
+        compacted: m.compacted ?? 0,
+        message_uid: m.messageUid ?? m.message_uid ?? null,
+        timestamp: m.timestamp ?? null,
+      }));
+      setMessages(normalized);
+      toast.success(`Mensajes sincronizados (${normalized.length})`);
     } catch (err) {
       const msg = err.response?.data?.message || err.message;
       console.warn("Error cargando mensajes reales:", msg);

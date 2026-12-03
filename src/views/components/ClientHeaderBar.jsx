@@ -6,6 +6,17 @@ export default function ClientHeaderBar({ sidebarCollapsed = false, onToggleSide
   return (
     <header className="hot-context-header px-3 px-lg-4 py-2 d-flex flex-wrap align-items-center justify-content-between gap-2">
       <div className="d-flex align-items-center gap-2">
+        {sidebarCollapsed && onToggleSidebar && (
+          <button
+            type="button"
+            className="btn btn-outline-secondary btn-sm d-none d-lg-inline-flex align-items-center justify-content-center"
+            onClick={onToggleSidebar}
+            title="Mostrar menú"
+            aria-label="Mostrar menú"
+          >
+            <i className="bi bi-list fs-5"></i>
+          </button>
+        )}
 
         <span className="badge rounded-pill text-bg-dark border border-warning-subtle px-3 py-2">
           <i className="bi bi-briefcase-fill text-warning me-2"></i>

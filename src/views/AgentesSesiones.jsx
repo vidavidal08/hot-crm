@@ -41,10 +41,48 @@ export default function AgentesSesiones() {
   const fetchSessions = async () => {
     setLoading(true);
     try {
-      const res = await api.get("/hermes-agentes-monitoring/hermes/sessions");
-      const json = res.data;
-      setSessions(Array.isArray(json) ? json : json.sessions || []);
-      toast.success("Sesiones reales sincronizadas");
+      const { data } = await api.get("/hermes-agentes-monitoring/hermes/sessions", {
+        params: { limit: 200 },
+      });
+      const rawList = Array.isArray(data) ? data : data?.sessions;
+      if (Array.isArray(rawList)) {
+        setSessions(rawList);
+        toast.success(`Sesiones reales sincronizadas (${rawList.length})`);
+        return;
+      }
+
+      const registros = Array.isArray(data?.registros) ? data.registros : [];
+      const bySession = new Map();
+      for (const r of registros) {
+        const meta = r.sessionMeta || {};
+        const sid = r.sessionId || meta.sessionId;
+        if (!sid) continue;
+
+        if (!bySession.has(sid)) {
+          bySession.set(sid, {
+            session_id: sid,
+            source: meta.source ?? null,
+            title: meta.title ?? r.task ?? null,
+            user_id: meta.userId ?? null,
+            model: meta.model ?? r.model ?? null,
+            parent_session_id: meta.parentSessionId ?? null,
+            started_at: meta.startedAt ?? r.firstSeen ?? null,
+            ended_at: meta.endedAt ?? r.lastSeen ?? null,
+            message_count: meta.messageCount ?? r.apiCallCount ?? 0,
+            input_tokens: meta.inputTokens ?? r.inputTokens ?? 0,
+            output_tokens: meta.outputTokens ?? r.outputTokens ?? 0,
+            cache_read_tokens: meta.cacheReadTokens ?? r.cacheReadTokens ?? 0,
+            cache_write_tokens: meta.cacheWriteTokens ?? r.cacheWriteTokens ?? 0,
+            reasoning_tokens: meta.reasoningTokens ?? r.reasoningTokens ?? 0,
+            estimated_cost_usd: meta.estimatedCostUsd ?? r.estimatedCostUsd ?? 0,
+            actual_cost_usd: meta.actualCostUsd ?? r.actualCostUsd ?? null,
+          });
+        }
+      }
+
+      const list = Array.from(bySession.values());
+      setSessions(list);
+      toast.success(`Sesiones reales sincronizadas (${list.length})`);
     } catch (err) {
       const msg = err.response?.data?.message || err.message;
       console.warn("Error cargando sesiones reales:", msg);

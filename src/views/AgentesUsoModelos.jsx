@@ -92,11 +92,32 @@ export default function AgentesUsoModelos() {
   const fetchModelUsage = async () => {
     setLoading(true);
     try {
-      const res = await api.get("/hermes-agentes-monitoring/hermes/model-usage");
-      if (!res.ok) throw new Error("No se pudo conectar al endpoint de uso por modelo");
-      const json = await res.json();
-      setModelUsage(Array.isArray(json) ? json : json.usage || json.data || []);
-      toast.success("Uso de modelos reales sincronizado");
+      const { data } = await api.get("/hermes-agentes-monitoring/hermes/usage", {
+        params: { limit: 200 },
+      });
+      const registros = Array.isArray(data?.registros) ? data.registros : [];
+      const mapped = registros.map((r) => ({
+        session_id: r.sessionId,
+        model: r.model,
+        billing_provider: r.billingProvider,
+        billing_base_url: r.billingBaseUrl,
+        billing_mode: r.billingMode,
+        task: r.task,
+        api_call_count: r.apiCallCount ?? 0,
+        input_tokens: r.inputTokens ?? 0,
+        output_tokens: r.outputTokens ?? 0,
+        cache_read_tokens: r.cacheReadTokens ?? 0,
+        cache_write_tokens: r.cacheWriteTokens ?? 0,
+        reasoning_tokens: r.reasoningTokens ?? 0,
+        estimated_cost_usd: r.estimatedCostUsd ?? 0,
+        actual_cost_usd: r.actualCostUsd ?? null,
+        cost_status: r.costStatus,
+        cost_source: r.costSource,
+        first_seen: r.firstSeen,
+        last_seen: r.lastSeen,
+      }));
+      setModelUsage(mapped);
+      toast.success(`Uso de modelos sincronizado (${mapped.length} registros)`);
     } catch (err) {
       const msg = err.response?.data?.message || err.message;
       console.warn("Error cargando uso por modelo real:", msg);
