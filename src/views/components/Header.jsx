@@ -13,6 +13,9 @@ const AGENTES_SUBMENU = [
   { to: "/crm/agentes-monitoring/dashboard", icon: "bi-speedometer2", label: "Dashboard General" },
   { to: "/crm/agentes-monitoring/consulta", icon: "bi-search", label: "Consulta por Agente" },
   { to: "/crm/agentes-monitoring/consumo", icon: "bi-graph-up-arrow", label: "Consumo de Agentes" },
+  { to: "/crm/agentes-monitoring/sesiones", icon: "bi-collection", label: "Sesiones (DTO)" },
+  { to: "/crm/agentes-monitoring/mensajes", icon: "bi-chat-left-text", label: "Mensajes (DTO)" },
+  { to: "/crm/agentes-monitoring/uso-modelos", icon: "bi-cpu", label: "Uso de Modelos (DTO)" },
 ];
 
 const HOT_SCANNER_SUBMENU = [

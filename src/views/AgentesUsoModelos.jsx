@@ -1,0 +1,240 @@
+import { useState } from "react";
+
+// Datos dummy alineados con DtoSessionModelUsage (backend-nestjs-hot-crm/src/agentes-monitoring/dto-hermes-agen/dto-session-model-usage.ts)
+const DUMMY_MODEL_USAGE = [
+  {
+    session_id: "sess-1",
+    model: "anthropic/claude-sonnet-4",
+    billing_provider: "openrouter",
+    billing_base_url: "https://openrouter.ai/api/v1",
+    billing_mode: "api",
+    task: "chat",
+    api_call_count: 6,
+    input_tokens: 1840,
+    output_tokens: 640,
+    cache_read_tokens: 200,
+    cache_write_tokens: 0,
+    reasoning_tokens: 120,
+    estimated_cost_usd: 0.015,
+    actual_cost_usd: 0.014,
+    cost_status: "settled",
+    cost_source: "provider",
+    first_seen: 1764630000,
+    last_seen: 1764630600,
+  },
+  {
+    session_id: "sess-2",
+    model: "google/gemini-2.5-flash",
+    billing_provider: "google",
+    billing_base_url: "https://generativelanguage.googleapis.com/v1beta",
+    billing_mode: "api",
+    task: "qualification",
+    api_call_count: 4,
+    input_tokens: 1120,
+    output_tokens: 410,
+    cache_read_tokens: 150,
+    cache_write_tokens: 60,
+    reasoning_tokens: 45,
+    estimated_cost_usd: 0.006,
+    actual_cost_usd: 0.0058,
+    cost_status: "settled",
+    cost_source: "provider",
+    first_seen: 1764631200,
+    last_seen: 1764631850,
+  },
+  {
+    session_id: "sess-3",
+    model: "openai/gpt-4.1-mini",
+    billing_provider: "openrouter",
+    billing_base_url: "https://openrouter.ai/api/v1",
+    billing_mode: "api",
+    task: "diagnosis",
+    api_call_count: 3,
+    input_tokens: 790,
+    output_tokens: 295,
+    cache_read_tokens: 0,
+    cache_write_tokens: 90,
+    reasoning_tokens: 80,
+    estimated_cost_usd: 0.0045,
+    actual_cost_usd: null,
+    cost_status: "estimated",
+    cost_source: "calculated",
+    first_seen: 1764633000,
+    last_seen: 1764633420,
+  },
+];
+
+function formatUnix(ts) {
+  if (!ts) return "—";
+  const d = new Date(Number(ts) * 1000);
+  return Number.isNaN(d.getTime()) ? String(ts) : d.toLocaleString("es-MX");
+}
+
+export default function AgentesUsoModelos() {
+  const [search, setSearch] = useState("");
+  const [providerFilter, setProviderFilter] = useState("all");
+
+  const filtered = DUMMY_MODEL_USAGE.filter((row) => {
+    const matchesProvider =
+      providerFilter === "all" || row.billing_provider === providerFilter;
+    const q = search.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      row.session_id.toLowerCase().includes(q) ||
+      row.model.toLowerCase().includes(q) ||
+      (row.task || "").toLowerCase().includes(q);
+    return matchesProvider && matchesSearch;
+  });
+
+  const totalCalls = filtered.reduce((acc, r) => acc + (r.api_call_count || 0), 0);
+  const totalTokens = filtered.reduce(
+    (acc, r) => acc + (r.input_tokens || 0) + (r.output_tokens || 0) + (r.reasoning_tokens || 0),
+    0
+  );
+  const totalCost = filtered.reduce(
+    (acc, r) => acc + (r.actual_cost_usd ?? r.estimated_cost_usd ?? 0),
+    0
+  );
+
+  return (
+    <div className="container-fluid px-3 px-lg-4 py-4">
+      <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+          <div className="d-flex align-items-center gap-2">
+            <i className="bi bi-cpu text-warning fs-4"></i>
+            <h4 className="fw-bold mb-0">Uso de Modelos por Sesión</h4>
+            <span className="badge bg-secondary bg-opacity-25 text-secondary fw-normal">
+              DtoSessionModelUsage · Dummy
+            </span>
+          </div>
+          <p className="text-secondary small mb-0 mt-1">
+            Tabla alineada al modelo <code>DtoSessionModelUsage</code> (proveedor, llamadas API, tokens y facturación).
+          </p>
+        </div>
+
+        <div className="d-flex flex-wrap gap-2">
+          <input
+            type="text"
+            className="form-control form-control-sm"
+            placeholder="Buscar session_id, modelo o tarea..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            style={{ minWidth: 230 }}
+          />
+          <select
+            className="form-select form-select-sm"
+            value={providerFilter}
+            onChange={(e) => setProviderFilter(e.target.value)}
+            style={{ width: 160 }}
+          >
+            <option value="all">Todos los providers</option>
+            <option value="openrouter">openrouter</option>
+            <option value="google">google</option>
+          </select>
+        </div>
+      </div>
+
+      {/* KPIs rápidos */}
+      <div className="row g-3 mb-4">
+        <div className="col-6 col-md-4">
+          <div className="hot-card p-3">
+            <div className="small text-secondary">Llamadas API totales</div>
+            <div className="fs-4 fw-bold text-info">{totalCalls}</div>
+          </div>
+        </div>
+        <div className="col-6 col-md-4">
+          <div className="hot-card p-3">
+            <div className="small text-secondary">Tokens (In + Out + Reason)</div>
+            <div className="fs-4 fw-bold">{totalTokens.toLocaleString("es-MX")}</div>
+          </div>
+        </div>
+        <div className="col-12 col-md-4">
+          <div className="hot-card p-3">
+            <div className="small text-secondary">Costo total USD</div>
+            <div className="fs-4 fw-bold text-warning">${totalCost.toFixed(4)} USD</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Tabla DtoSessionModelUsage */}
+      <div className="hot-card p-3">
+        <div className="table-responsive">
+          <table className="table table-hover align-middle mb-0 small">
+            <thead>
+              <tr>
+                <th>session_id</th>
+                <th>model</th>
+                <th>billing_provider</th>
+                <th>billing_mode / task</th>
+                <th className="text-end">api_call_count</th>
+                <th className="text-end">input_tokens</th>
+                <th className="text-end">output_tokens</th>
+                <th className="text-end">cache_read / write</th>
+                <th className="text-end">reasoning_tokens</th>
+                <th className="text-end">estimated_cost_usd</th>
+                <th className="text-end">actual_cost_usd</th>
+                <th>cost_status / source</th>
+                <th>first_seen / last_seen</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={13} className="text-center text-secondary py-4">
+                    Sin registros de uso que coincidan con el filtro.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((row) => (
+                  <tr key={`${row.session_id}-${row.model}`}>
+                    <td className="fw-semibold text-nowrap">
+                      <code>{row.session_id}</code>
+                    </td>
+                    <td className="text-nowrap fw-semibold">{row.model}</td>
+                    <td>
+                      <span className="badge bg-info bg-opacity-25 text-info">
+                        {row.billing_provider || "—"}
+                      </span>
+                    </td>
+                    <td className="text-nowrap">
+                      <code>{row.billing_mode || "—"}</code> · {row.task || "—"}
+                    </td>
+                    <td className="text-end fw-semibold">{row.api_call_count}</td>
+                    <td className="text-end">{row.input_tokens.toLocaleString("es-MX")}</td>
+                    <td className="text-end">{row.output_tokens.toLocaleString("es-MX")}</td>
+                    <td className="text-end text-nowrap">
+                      {row.cache_read_tokens} / {row.cache_write_tokens}
+                    </td>
+                    <td className="text-end">{row.reasoning_tokens}</td>
+                    <td className="text-end text-nowrap">${row.estimated_cost_usd.toFixed(4)}</td>
+                    <td className="text-end text-nowrap fw-semibold text-warning">
+                      {row.actual_cost_usd !== null && row.actual_cost_usd !== undefined
+                        ? `$${row.actual_cost_usd.toFixed(4)}`
+                        : "Pendiente"}
+                    </td>
+                    <td className="text-nowrap">
+                      <span
+                        className={`badge me-1 ${
+                          row.cost_status === "settled"
+                            ? "bg-success bg-opacity-25 text-success"
+                            : "bg-warning bg-opacity-25 text-warning"
+                        }`}
+                      >
+                        {row.cost_status || "—"}
+                      </span>
+                      <span className="text-secondary">{row.cost_source || "—"}</span>
+                    </td>
+                    <td className="text-nowrap">
+                      <div>{formatUnix(row.first_seen)}</div>
+                      <div className="text-secondary">{formatUnix(row.last_seen)}</div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
