@@ -2,6 +2,12 @@ import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import { fetchUsdToMxnRate } from "../services/exchangeRate";
+import ResizableTh from "../componentes/ResizableTh";
+import { exportSessionsToXlsx } from "../utils/exportXlsx";
+import DateRangeFilter, {
+  dateRangeToUnixBounds,
+  getPresetRange,
+} from "../componentes/DateRangeFilter";
 
 function formatUnix(ts) {
   if (!ts) return "En curso";
@@ -10,24 +16,32 @@ function formatUnix(ts) {
 }
 
 function sourceBadge(source) {
-  switch (source) {
+  switch ((source || "").toLowerCase()) {
     case "telegram":
-      return "bg-info bg-opacity-25 text-info";
+      return "hot-badge-source-telegram";
     case "whatsapp":
-      return "bg-success bg-opacity-25 text-success";
+      return "hot-badge-source-whatsapp";
     case "messenger":
-      return "bg-primary bg-opacity-25 text-primary";
+      return "hot-badge-source-messenger";
+    case "cli":
+    case "gateway":
+      return "hot-badge-source-cli";
     default:
-      return "bg-secondary bg-opacity-25 text-secondary";
+      return "hot-badge-source-default";
   }
 }
 
 export default function AgentesSesiones() {
   const [sessions, setSessions] = useState([]);
+  const [rawRecords, setRawRecords] = useState([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [sourceFilter, setSourceFilter] = useState("all");
   const [mxnRate, setMxnRate] = useState(null);
+  const [sortConfig, setSortConfig] = useState({ key: null, direction: "desc" });
+  const [datePreset, setDatePreset] = useState("all");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
 
   const loadExchangeRate = async () => {
     try {
@@ -38,20 +52,52 @@ export default function AgentesSesiones() {
     }
   };
 
-  const fetchSessions = async () => {
+  const fetchSessions = async (overrideStart = startDate, overrideEnd = endDate) => {
     setLoading(true);
     try {
+      const { fromUnix, toUnix } = dateRangeToUnixBounds(overrideStart, overrideEnd);
+      const params = { limit: 200 };
+      if (fromUnix !== null) params.from = String(fromUnix);
+      if (toUnix !== null) params.to = String(toUnix);
+
       const { data } = await api.get("/hermes-agentes-monitoring/hermes/sessions", {
-        params: { limit: 200 },
+        params,
       });
       const rawList = Array.isArray(data) ? data : data?.sessions;
       if (Array.isArray(rawList)) {
         setSessions(rawList);
+        setRawRecords(rawList);
         toast.success(`Sesiones reales sincronizadas (${rawList.length})`);
         return;
       }
 
       const registros = Array.isArray(data?.registros) ? data.registros : [];
+      const mappedRecords = registros
+        .map((r) => {
+          const meta = r.sessionMeta || {};
+          const sid = r.sessionId || meta.sessionId;
+          if (!sid) return null;
+          return {
+            session_id: sid,
+            source: meta.source ?? null,
+            title: meta.title ?? r.task ?? null,
+            user_id: meta.userId ?? null,
+            model: r.model ?? meta.model ?? null,
+            parent_session_id: meta.parentSessionId ?? null,
+            started_at: r.firstSeen ?? meta.startedAt ?? null,
+            ended_at: r.lastSeen ?? meta.endedAt ?? null,
+            message_count: meta.messageCount ?? r.apiCallCount ?? 0,
+            input_tokens: r.inputTokens ?? meta.inputTokens ?? 0,
+            output_tokens: r.outputTokens ?? meta.outputTokens ?? 0,
+            cache_read_tokens: r.cacheReadTokens ?? meta.cacheReadTokens ?? 0,
+            cache_write_tokens: r.cacheWriteTokens ?? meta.cacheWriteTokens ?? 0,
+            reasoning_tokens: r.reasoningTokens ?? meta.reasoningTokens ?? 0,
+            estimated_cost_usd: r.estimatedCostUsd ?? meta.estimatedCostUsd ?? 0,
+            actual_cost_usd: r.actualCostUsd ?? meta.actualCostUsd ?? null,
+          };
+        })
+        .filter(Boolean);
+
       const bySession = new Map();
       for (const r of registros) {
         const meta = r.sessionMeta || {};
@@ -82,12 +128,14 @@ export default function AgentesSesiones() {
 
       const list = Array.from(bySession.values());
       setSessions(list);
-      toast.success(`Sesiones reales sincronizadas (${list.length})`);
+      setRawRecords(mappedRecords);
+      toast.success(`Sesiones reales sincronizadas (${list.length} sesiones, ${mappedRecords.length} registros)`);
     } catch (err) {
       const msg = err.response?.data?.message || err.message;
       console.warn("Error cargando sesiones reales:", msg);
       toast.error(`Error conectando con sesiones: ${msg}`);
       setSessions([]);
+      setRawRecords([]);
     } finally {
       setLoading(false);
     }
@@ -98,7 +146,33 @@ export default function AgentesSesiones() {
     fetchSessions();
   }, []);
 
-  const filtered = sessions.filter((row) => {
+  const handlePresetChange = (nextPreset) => {
+    setDatePreset(nextPreset);
+    if (nextPreset === "custom") {
+      if (!startDate && !endDate) {
+        const range = getPresetRange("week");
+        setStartDate(range.startDate);
+        setEndDate(range.endDate);
+        fetchSessions(range.startDate, range.endDate);
+      }
+      return;
+    }
+    const range = getPresetRange(nextPreset);
+    setStartDate(range.startDate);
+    setEndDate(range.endDate);
+    fetchSessions(range.startDate, range.endDate);
+  };
+
+  const handleCustomDateChange = (nextStart, nextEnd) => {
+    setDatePreset("custom");
+    setStartDate(nextStart);
+    setEndDate(nextEnd);
+    fetchSessions(nextStart, nextEnd);
+  };
+
+  const { fromUnix, toUnix } = dateRangeToUnixBounds(startDate, endDate);
+
+  const matchesFilters = (row) => {
     const matchesSource = sourceFilter === "all" || row.source === sourceFilter;
     const q = search.trim().toLowerCase();
     const matchesSearch =
@@ -107,8 +181,71 @@ export default function AgentesSesiones() {
       (row.title || "").toLowerCase().includes(q) ||
       (row.model || "").toLowerCase().includes(q) ||
       (row.user_id || "").toLowerCase().includes(q);
-    return matchesSource && matchesSearch;
-  });
+
+    const rowEnd = Number(row.ended_at ?? row.started_at ?? 0);
+    const rowStart = Number(row.started_at ?? row.ended_at ?? 0);
+    const matchesFrom = fromUnix === null || (rowEnd > 0 && rowEnd >= fromUnix);
+    const matchesTo = toUnix === null || (rowStart > 0 && rowStart <= toUnix);
+
+    return matchesSource && matchesSearch && matchesFrom && matchesTo;
+  };
+
+  const NUMERIC_SORT_KEYS = new Set([
+    "estimated_cost_usd",
+    "estimated_cost_mxn",
+    "actual_cost_usd",
+    "message_count",
+    "input_tokens",
+    "output_tokens",
+    "cache_read_tokens",
+    "reasoning_tokens",
+    "started_at",
+    "ended_at",
+  ]);
+
+  const handleSort = (key) => {
+    setSortConfig((prev) =>
+      prev.key === key
+        ? { key, direction: prev.direction === "desc" ? "asc" : "desc" }
+        : { key, direction: "desc" }
+    );
+  };
+
+  const sortRows = (rows) => {
+    if (!sortConfig.key) return rows;
+    const { key, direction } = sortConfig;
+    const dir = direction === "asc" ? 1 : -1;
+    const isNumeric = NUMERIC_SORT_KEYS.has(key);
+
+    return [...rows].sort((a, b) => {
+      if (isNumeric) {
+        const rawA = key === "estimated_cost_mxn" ? a.estimated_cost_usd : a[key];
+        const rawB = key === "estimated_cost_mxn" ? b.estimated_cost_usd : b[key];
+        const numA = rawA === null || rawA === undefined ? -Infinity : Number(rawA);
+        const numB = rawB === null || rawB === undefined ? -Infinity : Number(rawB);
+        if (numA === numB) return 0;
+        return numA > numB ? dir : -dir;
+      }
+
+      const strA = String(a[key] ?? "");
+      const strB = String(b[key] ?? "");
+      return strA.localeCompare(strB, "es", { numeric: true, sensitivity: "base" }) * dir;
+    });
+  };
+
+  const renderSortIcon = (key) => {
+    if (sortConfig.key !== key) {
+      return <i className="bi bi-arrow-down-up ms-1 text-secondary opacity-50"></i>;
+    }
+    return sortConfig.direction === "desc" ? (
+      <i className="bi bi-sort-down ms-1 text-warning"></i>
+    ) : (
+      <i className="bi bi-sort-up ms-1 text-warning"></i>
+    );
+  };
+
+  const filtered = sortRows(sessions.filter(matchesFilters));
+  const csvRows = sortRows(rawRecords.filter(matchesFilters));
 
   const totalMessages = filtered.reduce((acc, r) => acc + (r.message_count || 0), 0);
   const totalTokens = filtered.reduce(
@@ -119,6 +256,27 @@ export default function AgentesSesiones() {
     (acc, r) => acc + (r.actual_cost_usd ?? r.estimated_cost_usd ?? 0),
     0
   );
+
+  const handleDownloadExcel = async () => {
+    if (csvRows.length === 0) {
+      toast.error("No hay registros para descargar.");
+      return;
+    }
+
+    try {
+      const prepared = csvRows.map((r) => ({
+        ...r,
+        started_at_formatted: formatUnix(r.started_at),
+        ended_at_formatted: r.ended_at ? formatUnix(r.ended_at) : "Activa",
+      }));
+      const stamp = new Date().toISOString().slice(0, 10);
+      await exportSessionsToXlsx(`hermes-sesiones-${stamp}.xlsx`, prepared, mxnRate);
+      toast.success(`Excel descargado (${csvRows.length} registros)`);
+    } catch (err) {
+      console.error("Error exportando Excel:", err);
+      toast.error("No se pudo generar el archivo Excel.");
+    }
+  };
 
   return (
     <div className="container-fluid px-3 px-lg-4 py-4">
@@ -139,7 +297,7 @@ export default function AgentesSesiones() {
         <div className="d-flex flex-wrap gap-2">
           <button
             className="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1 shadow-sm"
-            onClick={fetchSessions}
+            onClick={() => fetchSessions()}
             disabled={loading}
           >
             <i className={`bi bi-arrow-clockwise ${loading ? "spinner-border spinner-border-sm" : ""}`}></i>
@@ -165,6 +323,17 @@ export default function AgentesSesiones() {
             <option value="messenger">messenger</option>
           </select>
         </div>
+      </div>
+
+      {/* Filtro de fechas: Todos, Hoy, Semanal, Mensual, Personalizado */}
+      <div className="hot-card p-3 mb-4">
+        <DateRangeFilter
+          preset={datePreset}
+          startDate={startDate}
+          endDate={endDate}
+          onPresetChange={handlePresetChange}
+          onCustomChange={handleCustomDateChange}
+        />
       </div>
 
       {/* KPIs rápidos */}
@@ -197,33 +366,109 @@ export default function AgentesSesiones() {
 
       {/* Tabla DtoSession Real */}
       <div className="hot-card p-3">
+        <div className="d-flex justify-content-end mb-3">
+          <button
+            className="btn btn-success btn-sm d-flex align-items-center gap-2 shadow-sm fw-semibold"
+            onClick={handleDownloadExcel}
+            disabled={loading || csvRows.length === 0}
+          >
+            <i className="bi bi-file-earmark-excel"></i>
+            Descargar Excel ({csvRows.length})
+          </button>
+        </div>
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0 small">
             <thead>
               <tr>
-                <th>session_id</th>
-                <th>source</th>
-                <th>title</th>
-                <th>user_id</th>
-                <th>model</th>
-                <th>parent_session_id</th>
-                <th>started_at</th>
-                <th>ended_at</th>
-                <th className="text-end">message_count</th>
-                <th className="text-end">input_tokens</th>
-                <th className="text-end">output_tokens</th>
-                <th className="text-end">cache_read / write</th>
-                <th className="text-end">reasoning_tokens</th>
-                <th className="text-end">estimated_cost_usd</th>
-                <th className="text-end">
-                  estimated_cost_mxn
+                <ResizableTh
+                  role="button"
+                  className="hot-sticky-col hot-session-col"
+                  onClick={() => handleSort("session_id")}
+                >
+                  session_id {renderSortIcon("session_id")}
+                </ResizableTh>
+                <ResizableTh role="button" onClick={() => handleSort("source")}>
+                  source {renderSortIcon("source")}
+                </ResizableTh>
+                <ResizableTh role="button" onClick={() => handleSort("model")}>
+                  model {renderSortIcon("model")}
+                </ResizableTh>
+                <ResizableTh role="button" onClick={() => handleSort("title")}>
+                  title {renderSortIcon("title")}
+                </ResizableTh>
+                <ResizableTh
+                  role="button"
+                  className="text-end"
+                  onClick={() => handleSort("estimated_cost_usd")}
+                >
+                  estimated_cost_usd {renderSortIcon("estimated_cost_usd")}
+                </ResizableTh>
+                <ResizableTh
+                  role="button"
+                  className="text-end"
+                  onClick={() => handleSort("estimated_cost_mxn")}
+                >
+                  estimated_cost_mxn {renderSortIcon("estimated_cost_mxn")}
                   {mxnRate ? (
                     <div className="fw-normal text-secondary" style={{ fontSize: "0.7rem" }}>
                       TC ${mxnRate.toFixed(2)}
                     </div>
                   ) : null}
-                </th>
-                <th className="text-end">actual_cost_usd</th>
+                </ResizableTh>
+                <ResizableTh
+                  role="button"
+                  className="text-end"
+                  onClick={() => handleSort("actual_cost_usd")}
+                >
+                  actual_cost_usd {renderSortIcon("actual_cost_usd")}
+                </ResizableTh>
+                <ResizableTh
+                  role="button"
+                  className="text-end"
+                  onClick={() => handleSort("message_count")}
+                >
+                  message_count {renderSortIcon("message_count")}
+                </ResizableTh>
+                <ResizableTh
+                  role="button"
+                  className="text-end"
+                  onClick={() => handleSort("input_tokens")}
+                >
+                  input_tokens {renderSortIcon("input_tokens")}
+                </ResizableTh>
+                <ResizableTh
+                  role="button"
+                  className="text-end"
+                  onClick={() => handleSort("output_tokens")}
+                >
+                  output_tokens {renderSortIcon("output_tokens")}
+                </ResizableTh>
+                <ResizableTh
+                  role="button"
+                  className="text-end"
+                  onClick={() => handleSort("cache_read_tokens")}
+                >
+                  cache_read / write {renderSortIcon("cache_read_tokens")}
+                </ResizableTh>
+                <ResizableTh
+                  role="button"
+                  className="text-end"
+                  onClick={() => handleSort("reasoning_tokens")}
+                >
+                  reasoning_tokens {renderSortIcon("reasoning_tokens")}
+                </ResizableTh>
+                <ResizableTh role="button" onClick={() => handleSort("user_id")}>
+                  user_id {renderSortIcon("user_id")}
+                </ResizableTh>
+                <ResizableTh role="button" onClick={() => handleSort("parent_session_id")}>
+                  parent_session_id {renderSortIcon("parent_session_id")}
+                </ResizableTh>
+                <ResizableTh role="button" onClick={() => handleSort("started_at")}>
+                  started_at {renderSortIcon("started_at")}
+                </ResizableTh>
+                <ResizableTh role="button" onClick={() => handleSort("ended_at")}>
+                  ended_at {renderSortIcon("ended_at")}
+                </ResizableTh>
               </tr>
             </thead>
             <tbody>
@@ -242,7 +487,7 @@ export default function AgentesSesiones() {
               ) : (
                 filtered.map((row) => (
                   <tr key={row.session_id}>
-                    <td className="fw-semibold text-nowrap">
+                    <td className="fw-semibold text-nowrap hot-sticky-col hot-session-col">
                       <code>{row.session_id}</code>
                     </td>
                     <td>
@@ -250,29 +495,8 @@ export default function AgentesSesiones() {
                         {row.source || "—"}
                       </span>
                     </td>
-                    <td style={{ minWidth: 200 }}>{row.title || "—"}</td>
-                    <td className="text-nowrap">
-                      <code>{row.user_id || "—"}</code>
-                    </td>
                     <td className="text-nowrap">{row.model || "—"}</td>
-                    <td className="text-nowrap">
-                      {row.parent_session_id ? <code>{row.parent_session_id}</code> : "—"}
-                    </td>
-                    <td className="text-nowrap">{formatUnix(row.started_at)}</td>
-                    <td className="text-nowrap">
-                      {row.ended_at ? (
-                        formatUnix(row.ended_at)
-                      ) : (
-                        <span className="badge bg-success bg-opacity-25 text-success">Activa</span>
-                      )}
-                    </td>
-                    <td className="text-end fw-semibold">{row.message_count ?? 0}</td>
-                    <td className="text-end">{(row.input_tokens ?? 0).toLocaleString("es-MX")}</td>
-                    <td className="text-end">{(row.output_tokens ?? 0).toLocaleString("es-MX")}</td>
-                    <td className="text-end text-nowrap">
-                      {row.cache_read_tokens ?? 0} / {row.cache_write_tokens ?? 0}
-                    </td>
-                    <td className="text-end">{row.reasoning_tokens ?? 0}</td>
+                    <td style={{ minWidth: 200 }}>{row.title || "—"}</td>
                     <td className="text-end text-nowrap">
                       ${(row.estimated_cost_usd ?? 0).toFixed(4)}
                     </td>
@@ -285,6 +509,27 @@ export default function AgentesSesiones() {
                       {row.actual_cost_usd !== null && row.actual_cost_usd !== undefined
                         ? `$${row.actual_cost_usd.toFixed(4)}`
                         : "Pendiente"}
+                    </td>
+                    <td className="text-end fw-semibold">{row.message_count ?? 0}</td>
+                    <td className="text-end">{(row.input_tokens ?? 0).toLocaleString("es-MX")}</td>
+                    <td className="text-end">{(row.output_tokens ?? 0).toLocaleString("es-MX")}</td>
+                    <td className="text-end text-nowrap">
+                      {row.cache_read_tokens ?? 0} / {row.cache_write_tokens ?? 0}
+                    </td>
+                    <td className="text-end">{row.reasoning_tokens ?? 0}</td>
+                    <td className="text-nowrap">
+                      <code>{row.user_id || "—"}</code>
+                    </td>
+                    <td className="text-nowrap">
+                      {row.parent_session_id ? <code>{row.parent_session_id}</code> : "—"}
+                    </td>
+                    <td className="text-nowrap">{formatUnix(row.started_at)}</td>
+                    <td className="text-nowrap">
+                      {row.ended_at ? (
+                        formatUnix(row.ended_at)
+                      ) : (
+                        <span className="badge bg-success bg-opacity-25 text-success">Activa</span>
+                      )}
                     </td>
                   </tr>
                 ))

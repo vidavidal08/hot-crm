@@ -43,4 +43,18 @@ export default defineConfig({
   build: {
     minify: "esbuild",
   },
+  server: {
+    proxy: {
+      "/api": {
+        target: "https://api-hot-crm.hot-marketing-digital.com",
+        changeOrigin: true,
+        secure: true,
+      },
+      "/socket.io": {
+        target: "https://api-hot-crm.hot-marketing-digital.com",
+        changeOrigin: true,
+        ws: true,
+      },
+    },
+  },
 });

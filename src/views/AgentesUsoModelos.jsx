@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import { fetchUsdToMxnRate } from "../services/exchangeRate";
+import ResizableTh from "../componentes/ResizableTh";
 
 // Datos dummy alineados con DtoSessionModelUsage (backend-nestjs-hot-crm/src/agentes-monitoring/dto-hermes-agen/dto-session-model-usage.ts)
 const DUMMY_MODEL_USAGE = [
@@ -229,27 +230,27 @@ export default function AgentesUsoModelos() {
           <table className="table table-hover align-middle mb-0 small">
             <thead>
               <tr>
-                <th>session_id</th>
-                <th>model</th>
-                <th>billing_provider</th>
-                <th>billing_mode / task</th>
-                <th className="text-end">api_call_count</th>
-                <th className="text-end">input_tokens</th>
-                <th className="text-end">output_tokens</th>
-                <th className="text-end">cache_read / write</th>
-                <th className="text-end">reasoning_tokens</th>
-                <th className="text-end">estimated_cost_usd</th>
-                <th className="text-end">
+                <ResizableTh>session_id</ResizableTh>
+                <ResizableTh>model</ResizableTh>
+                <ResizableTh>billing_provider</ResizableTh>
+                <ResizableTh>billing_mode / task</ResizableTh>
+                <ResizableTh className="text-end">api_call_count</ResizableTh>
+                <ResizableTh className="text-end">input_tokens</ResizableTh>
+                <ResizableTh className="text-end">output_tokens</ResizableTh>
+                <ResizableTh className="text-end">cache_read / write</ResizableTh>
+                <ResizableTh className="text-end">reasoning_tokens</ResizableTh>
+                <ResizableTh className="text-end">estimated_cost_usd</ResizableTh>
+                <ResizableTh className="text-end">
                   estimated_cost_mxn
                   {mxnRate ? (
                     <div className="fw-normal text-secondary" style={{ fontSize: "0.7rem" }}>
                       TC ${mxnRate.toFixed(2)}
                     </div>
                   ) : null}
-                </th>
-                <th className="text-end">actual_cost_usd</th>
-                <th>cost_status / source</th>
-                <th>first_seen / last_seen</th>
+                </ResizableTh>
+                <ResizableTh className="text-end">actual_cost_usd</ResizableTh>
+                <ResizableTh>cost_status / source</ResizableTh>
+                <ResizableTh>first_seen / last_seen</ResizableTh>
               </tr>
             </thead>
             <tbody>

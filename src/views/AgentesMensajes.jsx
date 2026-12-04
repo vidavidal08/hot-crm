@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import api from "../services/api";
+import ResizableTh from "../componentes/ResizableTh";
 
 function formatUnix(ts) {
   if (!ts) return "—";
@@ -213,18 +214,18 @@ export default function AgentesMensajes() {
           <table className="table table-hover align-middle mb-0 small">
             <thead>
               <tr>
-                <th>id</th>
-                <th>session_id</th>
-                <th>role</th>
-                <th>content</th>
-                <th>tool_name / tool_call_id</th>
-                <th>display_kind</th>
-                <th>finish_reason</th>
-                <th className="text-end">token_count</th>
-                <th>platform_message_id</th>
-                <th>active / compacted</th>
-                <th>message_uid</th>
-                <th>timestamp</th>
+                <ResizableTh>id</ResizableTh>
+                <ResizableTh>session_id</ResizableTh>
+                <ResizableTh>role</ResizableTh>
+                <ResizableTh>content</ResizableTh>
+                <ResizableTh>tool_name / tool_call_id</ResizableTh>
+                <ResizableTh>display_kind</ResizableTh>
+                <ResizableTh>finish_reason</ResizableTh>
+                <ResizableTh className="text-end">token_count</ResizableTh>
+                <ResizableTh>platform_message_id</ResizableTh>
+                <ResizableTh>active / compacted</ResizableTh>
+                <ResizableTh>message_uid</ResizableTh>
+                <ResizableTh>timestamp</ResizableTh>
               </tr>
             </thead>
             <tbody>
