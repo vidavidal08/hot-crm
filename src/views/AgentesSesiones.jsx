@@ -9,9 +9,19 @@ import DateRangeFilter, {
   getPresetRange,
 } from "../componentes/DateRangeFilter";
 
+function toUnixSeconds(val) {
+  if (val === null || val === undefined || val === "") return null;
+  const num = Number(val);
+  if (Number.isFinite(num)) return num;
+  const ms = Date.parse(String(val));
+  return Number.isNaN(ms) ? null : Math.floor(ms / 1000);
+}
+
 function formatUnix(ts) {
   if (!ts) return "En curso";
-  const d = new Date(Number(ts) * 1000);
+  const sec = toUnixSeconds(ts);
+  if (sec === null) return String(ts);
+  const d = new Date(sec * 1000);
   return Number.isNaN(d.getTime()) ? String(ts) : d.toLocaleString("es-MX");
 }
 
@@ -81,19 +91,19 @@ export default function AgentesSesiones() {
             session_id: sid,
             source: meta.source ?? null,
             title: meta.title ?? r.task ?? null,
-            user_id: meta.userId ?? null,
+            user_id: meta.userId ?? meta.user_id ?? null,
             model: r.model ?? meta.model ?? null,
-            parent_session_id: meta.parentSessionId ?? null,
-            started_at: r.firstSeen ?? meta.startedAt ?? null,
-            ended_at: r.lastSeen ?? meta.endedAt ?? null,
-            message_count: meta.messageCount ?? r.apiCallCount ?? 0,
-            input_tokens: r.inputTokens ?? meta.inputTokens ?? 0,
-            output_tokens: r.outputTokens ?? meta.outputTokens ?? 0,
-            cache_read_tokens: r.cacheReadTokens ?? meta.cacheReadTokens ?? 0,
-            cache_write_tokens: r.cacheWriteTokens ?? meta.cacheWriteTokens ?? 0,
-            reasoning_tokens: r.reasoningTokens ?? meta.reasoningTokens ?? 0,
-            estimated_cost_usd: r.estimatedCostUsd ?? meta.estimatedCostUsd ?? 0,
-            actual_cost_usd: r.actualCostUsd ?? meta.actualCostUsd ?? null,
+            parent_session_id: meta.parentSessionId ?? meta.parent_session_id ?? null,
+            started_at: r.firstSeen ?? meta.startedAt ?? meta.started_at ?? null,
+            ended_at: r.lastSeen ?? meta.endedAt ?? meta.ended_at ?? null,
+            message_count: meta.messageCount ?? meta.message_count ?? r.apiCallCount ?? 0,
+            input_tokens: r.inputTokens ?? meta.inputTokens ?? meta.input_tokens ?? 0,
+            output_tokens: r.outputTokens ?? meta.outputTokens ?? meta.output_tokens ?? 0,
+            cache_read_tokens: r.cacheReadTokens ?? meta.cacheReadTokens ?? meta.cache_read_tokens ?? 0,
+            cache_write_tokens: r.cacheWriteTokens ?? meta.cacheWriteTokens ?? meta.cache_write_tokens ?? 0,
+            reasoning_tokens: r.reasoningTokens ?? meta.reasoningTokens ?? meta.reasoning_tokens ?? 0,
+            estimated_cost_usd: r.estimatedCostUsd ?? meta.estimatedCostUsd ?? meta.estimated_cost_usd ?? 0,
+            actual_cost_usd: r.actualCostUsd ?? meta.actualCostUsd ?? meta.actual_cost_usd ?? null,
           };
         })
         .filter(Boolean);
@@ -109,19 +119,19 @@ export default function AgentesSesiones() {
             session_id: sid,
             source: meta.source ?? null,
             title: meta.title ?? r.task ?? null,
-            user_id: meta.userId ?? null,
+            user_id: meta.userId ?? meta.user_id ?? null,
             model: meta.model ?? r.model ?? null,
-            parent_session_id: meta.parentSessionId ?? null,
-            started_at: meta.startedAt ?? r.firstSeen ?? null,
-            ended_at: meta.endedAt ?? r.lastSeen ?? null,
-            message_count: meta.messageCount ?? r.apiCallCount ?? 0,
-            input_tokens: meta.inputTokens ?? r.inputTokens ?? 0,
-            output_tokens: meta.outputTokens ?? r.outputTokens ?? 0,
-            cache_read_tokens: meta.cacheReadTokens ?? r.cacheReadTokens ?? 0,
-            cache_write_tokens: meta.cacheWriteTokens ?? r.cacheWriteTokens ?? 0,
-            reasoning_tokens: meta.reasoningTokens ?? r.reasoningTokens ?? 0,
-            estimated_cost_usd: meta.estimatedCostUsd ?? r.estimatedCostUsd ?? 0,
-            actual_cost_usd: meta.actualCostUsd ?? r.actualCostUsd ?? null,
+            parent_session_id: meta.parentSessionId ?? meta.parent_session_id ?? null,
+            started_at: meta.startedAt ?? meta.started_at ?? r.firstSeen ?? null,
+            ended_at: meta.endedAt ?? meta.ended_at ?? r.lastSeen ?? null,
+            message_count: meta.messageCount ?? meta.message_count ?? r.apiCallCount ?? 0,
+            input_tokens: meta.inputTokens ?? meta.input_tokens ?? r.inputTokens ?? 0,
+            output_tokens: meta.outputTokens ?? meta.output_tokens ?? r.outputTokens ?? 0,
+            cache_read_tokens: meta.cacheReadTokens ?? meta.cache_read_tokens ?? r.cacheReadTokens ?? 0,
+            cache_write_tokens: meta.cacheWriteTokens ?? meta.cache_write_tokens ?? r.cacheWriteTokens ?? 0,
+            reasoning_tokens: meta.reasoningTokens ?? meta.reasoning_tokens ?? r.reasoningTokens ?? 0,
+            estimated_cost_usd: meta.estimatedCostUsd ?? meta.estimated_cost_usd ?? r.estimatedCostUsd ?? 0,
+            actual_cost_usd: meta.actualCostUsd ?? meta.actual_cost_usd ?? r.actualCostUsd ?? null,
           });
         }
       }
@@ -182,10 +192,10 @@ export default function AgentesSesiones() {
       (row.model || "").toLowerCase().includes(q) ||
       (row.user_id || "").toLowerCase().includes(q);
 
-    const rowEnd = Number(row.ended_at ?? row.started_at ?? 0);
-    const rowStart = Number(row.started_at ?? row.ended_at ?? 0);
-    const matchesFrom = fromUnix === null || (rowEnd > 0 && rowEnd >= fromUnix);
-    const matchesTo = toUnix === null || (rowStart > 0 && rowStart <= toUnix);
+    const rowEnd = toUnixSeconds(row.ended_at ?? row.started_at);
+    const rowStart = toUnixSeconds(row.started_at ?? row.ended_at);
+    const matchesFrom = fromUnix === null || (rowEnd !== null && rowEnd >= fromUnix);
+    const matchesTo = toUnix === null || (rowStart !== null && rowStart <= toUnix);
 
     return matchesSource && matchesSearch && matchesFrom && matchesTo;
   };
@@ -219,10 +229,15 @@ export default function AgentesSesiones() {
 
     return [...rows].sort((a, b) => {
       if (isNumeric) {
+        const isTimestamp = key === "started_at" || key === "ended_at";
         const rawA = key === "estimated_cost_mxn" ? a.estimated_cost_usd : a[key];
         const rawB = key === "estimated_cost_mxn" ? b.estimated_cost_usd : b[key];
-        const numA = rawA === null || rawA === undefined ? -Infinity : Number(rawA);
-        const numB = rawB === null || rawB === undefined ? -Infinity : Number(rawB);
+        const numA = isTimestamp
+          ? (toUnixSeconds(rawA) ?? -Infinity)
+          : (rawA === null || rawA === undefined ? -Infinity : Number(rawA));
+        const numB = isTimestamp
+          ? (toUnixSeconds(rawB) ?? -Infinity)
+          : (rawB === null || rawB === undefined ? -Infinity : Number(rawB));
         if (numA === numB) return 0;
         return numA > numB ? dir : -dir;
       }
