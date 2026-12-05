@@ -1,13 +1,28 @@
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import api from "../services/api";
+import { fetchUsdToMxnRate } from "../services/exchangeRate";
 import { fetchHermesProfiles } from "../services/hermesProfiles";
 import ResizableTh from "../componentes/ResizableTh";
 
 function formatUnix(ts) {
   if (!ts) return "—";
-  const d = new Date(Number(ts) * 1000);
+  const num = Number(ts);
+  const d = Number.isFinite(num) && num > 0 ? new Date(num * 1000) : new Date(ts);
   return Number.isNaN(d.getTime()) ? String(ts) : d.toLocaleString("es-MX");
+}
+
+function formatUsd(val, decimals = 4) {
+  const num = Number(val ?? 0);
+  if (!Number.isFinite(num)) return "$0.0000";
+  return `$${num.toFixed(decimals)}`;
+}
+
+function formatMxn(usdVal, rate, decimals = 4) {
+  if (!rate) return "—";
+  const num = Number(usdVal ?? 0) * rate;
+  if (!Number.isFinite(num)) return "—";
+  return `$${num.toFixed(decimals)}`;
 }
 
 function sourceBadge(source) {
@@ -46,6 +61,7 @@ export default function AgentesMensajes() {
   const [sourceFilter, setSourceFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [loadingList, setLoadingList] = useState(false);
+  const [mxnRate, setMxnRate] = useState(null);
 
   // Estado del modal de detalle de conversación
   const [activeConversation, setActiveConversation] = useState(null);
@@ -54,6 +70,15 @@ export default function AgentesMensajes() {
   const [modalSearch, setModalSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [viewMode, setViewMode] = useState("chat"); // 'chat' | 'table'
+
+  const loadExchangeRate = async () => {
+    try {
+      const rate = await fetchUsdToMxnRate();
+      setMxnRate(rate);
+    } catch (err) {
+      console.warn("No se pudo obtener tipo de cambio USD->MXN:", err.message);
+    }
+  };
 
   const fetchConversations = async (overrideAgent = agentFilter) => {
     setLoadingList(true);
@@ -66,8 +91,11 @@ export default function AgentesMensajes() {
 
       for (const r of registros) {
         const meta = r.sessionMeta || {};
-        const sid = r.sessionId || meta.sessionId;
+        const sid = r.sessionId || meta.sessionId || meta.id;
         if (!sid) continue;
+
+        const agentKey = r.agentId || (overrideAgent === "all" ? "default" : overrideAgent);
+        const mapKey = `${agentKey}:${sid}`;
 
         const rowTokens =
           (r.inputTokens || 0) +
@@ -76,32 +104,74 @@ export default function AgentesMensajes() {
           (r.cacheWriteTokens || 0) +
           (r.reasoningTokens || 0);
 
-        if (!seen.has(sid)) {
-          seen.set(sid, {
+        const actualRowCost =
+          r.actualCostUsd !== null && r.actualCostUsd !== undefined && Number(r.actualCostUsd) > 0
+            ? Number(r.actualCostUsd)
+            : null;
+        const estimatedRowCost = Number(r.estimatedCostUsd ?? 0);
+        const rowCostUsd = actualRowCost ?? estimatedRowCost;
+
+        if (!seen.has(mapKey)) {
+          const metaTokens =
+            (meta.input_tokens || meta.inputTokens || 0) +
+            (meta.output_tokens || meta.outputTokens || 0) +
+            (meta.cache_read_tokens || meta.cacheReadTokens || 0) +
+            (meta.cache_write_tokens || meta.cacheWriteTokens || 0) +
+            (meta.reasoning_tokens || meta.reasoningTokens || 0);
+
+          const metaActualCost =
+            meta.actual_cost_usd !== null && meta.actual_cost_usd !== undefined && Number(meta.actual_cost_usd) > 0
+              ? Number(meta.actual_cost_usd)
+              : null;
+          const metaEstimatedCost = Number(meta.estimated_cost_usd ?? meta.estimatedCostUsd ?? 0);
+
+          seen.set(mapKey, {
             session_id: sid,
-            agentId: r.agentId || (overrideAgent === "all" ? "default" : overrideAgent),
+            agentId: agentKey,
             source: meta.source || "default",
             title: meta.title || r.task || "Sin título",
             model: meta.model || r.model || "—",
-            user_id: meta.userId || "—",
-            message_count: meta.messageCount ?? r.apiCallCount ?? 0,
-            total_tokens:
-              (meta.inputTokens || 0) + (meta.outputTokens || 0) > 0
-                ? (meta.inputTokens || 0) +
-                  (meta.outputTokens || 0) +
-                  (meta.cacheReadTokens || 0) +
-                  (meta.cacheWriteTokens || 0) +
-                  (meta.reasoningTokens || 0)
-                : rowTokens,
-            started_at: meta.startedAt ?? r.firstSeen ?? null,
-            last_seen: meta.endedAt ?? r.lastSeen ?? null,
+            user_id: meta.user_id || meta.userId || "—",
+            message_count: Number(meta.message_count ?? meta.messageCount ?? r.apiCallCount ?? 0),
+            usage_tokens: rowTokens,
+            meta_tokens: metaTokens,
+            total_tokens: Math.max(metaTokens, rowTokens),
+            cost_usd: rowCostUsd,
+            meta_cost_usd: metaActualCost ?? metaEstimatedCost,
+            started_at: meta.started_at ?? meta.startedAt ?? r.firstSeen ?? null,
+            last_seen: meta.ended_at ?? meta.endedAt ?? r.lastSeen ?? null,
           });
+        } else {
+          const existing = seen.get(mapKey);
+          existing.usage_tokens += rowTokens;
+          existing.total_tokens = Math.max(existing.meta_tokens, existing.usage_tokens);
+          existing.cost_usd += rowCostUsd;
+          if (!existing.last_seen && (r.lastSeen || meta.ended_at)) {
+            existing.last_seen = meta.ended_at ?? r.lastSeen;
+          }
         }
       }
 
-      const list = Array.from(seen.values()).sort(
-        (a, b) => Number(b.last_seen || b.started_at || 0) - Number(a.last_seen || a.started_at || 0)
-      );
+      const list = Array.from(seen.values())
+        .map((item) => {
+          const finalCostUsd = item.cost_usd > 0 ? item.cost_usd : item.meta_cost_usd;
+          const msgCount = item.message_count > 0 ? item.message_count : 0;
+          return {
+            ...item,
+            cost_usd: finalCostUsd,
+            cost_per_msg_usd: msgCount > 0 ? finalCostUsd / msgCount : 0,
+          };
+        })
+        .sort((a, b) => {
+          const toMs = (v) => {
+            if (!v) return 0;
+            const n = Number(v);
+            if (Number.isFinite(n) && n > 0) return n * 1000;
+            const p = Date.parse(v);
+            return Number.isNaN(p) ? 0 : p;
+          };
+          return toMs(b.last_seen || b.started_at) - toMs(a.last_seen || a.started_at);
+        });
       setConversations(list);
     } catch (err) {
       const msg = err.response?.data?.message || err.message;
@@ -165,6 +235,7 @@ export default function AgentesMensajes() {
   };
 
   useEffect(() => {
+    loadExchangeRate();
     fetchHermesProfiles().then(setProfiles);
     fetchConversations();
   }, []);
@@ -205,6 +276,25 @@ export default function AgentesMensajes() {
     (acc, c) => acc + (Number(c.total_tokens) || 0),
     0
   );
+  const totalCostUsdSum = filteredConversations.reduce(
+    (acc, c) => acc + (Number(c.cost_usd) || 0),
+    0
+  );
+
+  // Peso proporcional por mensaje en el modal activo (por token_count o longitud de contenido)
+  const modalTotalTokens = messages.reduce((acc, m) => acc + (Number(m.token_count) || 0), 0);
+  const modalTotalChars = messages.reduce((acc, m) => acc + (m.content ? m.content.length : 0), 0);
+  const getMessageEstCostUsd = (msg) => {
+    const sessionCost = Number(activeConversation?.cost_usd || 0);
+    if (sessionCost <= 0 || messages.length === 0) return 0;
+    if (modalTotalTokens > 0) {
+      return sessionCost * ((Number(msg.token_count) || 0) / modalTotalTokens);
+    }
+    if (modalTotalChars > 0) {
+      return sessionCost * ((msg.content ? msg.content.length : 0) / modalTotalChars);
+    }
+    return sessionCost / messages.length;
+  };
 
   return (
     <div className="container-fluid px-3 px-lg-4 py-4">
@@ -269,22 +359,35 @@ export default function AgentesMensajes() {
 
       {/* KPIs rápidos */}
       <div className="row g-3 mb-4">
-        <div className="col-6 col-md-4">
+        <div className="col-6 col-md-3">
           <div className="hot-card p-3">
             <div className="small text-secondary">Conversaciones</div>
             <div className="fs-4 fw-bold">{filteredConversations.length}</div>
           </div>
         </div>
-        <div className="col-6 col-md-4">
+        <div className="col-6 col-md-3">
           <div className="hot-card p-3">
             <div className="small text-secondary">Mensajes totales</div>
             <div className="fs-4 fw-bold text-info">{totalMessagesSum.toLocaleString("es-MX")}</div>
           </div>
         </div>
-        <div className="col-12 col-md-4">
+        <div className="col-6 col-md-3">
           <div className="hot-card p-3">
             <div className="small text-secondary">Tokens acumulados</div>
             <div className="fs-4 fw-bold text-warning">{totalTokensSum.toLocaleString("es-MX")}</div>
+          </div>
+        </div>
+        <div className="col-6 col-md-3">
+          <div className="hot-card p-3">
+            <div className="small text-secondary">Costo total ($USD / $MXN)</div>
+            <div className="fs-4 fw-bold text-success">
+              {formatUsd(totalCostUsdSum)}
+              {mxnRate ? (
+                <span className="fs-6 fw-normal text-secondary ms-2">
+                  ({formatMxn(totalCostUsdSum, mxnRate, 2)} MXN)
+                </span>
+              ) : null}
+            </div>
           </div>
         </div>
       </div>
@@ -301,6 +404,15 @@ export default function AgentesMensajes() {
                 <ResizableTh>Título / Contexto</ResizableTh>
                 <ResizableTh>Modelo</ResizableTh>
                 <ResizableTh className="text-end">Mensajes</ResizableTh>
+                <ResizableTh className="text-end">$USD</ResizableTh>
+                <ResizableTh className="text-end">
+                  $MXN
+                  {mxnRate ? (
+                    <div className="fw-normal text-secondary" style={{ fontSize: "0.7rem" }}>
+                      TC ${mxnRate.toFixed(2)}
+                    </div>
+                  ) : null}
+                </ResizableTh>
                 <ResizableTh className="text-end">Tokens</ResizableTh>
                 <ResizableTh>Última actividad</ResizableTh>
                 <th className="text-end">Acción</th>
@@ -309,13 +421,13 @@ export default function AgentesMensajes() {
             <tbody>
               {loadingList && conversations.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="text-center text-secondary py-4">
+                  <td colSpan={11} className="text-center text-secondary py-4">
                     Cargando conversaciones reales...
                   </td>
                 </tr>
               ) : filteredConversations.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="text-center text-secondary py-4">
+                  <td colSpan={11} className="text-center text-secondary py-4">
                     Sin conversaciones que coincidan con el filtro.
                   </td>
                 </tr>
@@ -343,6 +455,24 @@ export default function AgentesMensajes() {
                     <td style={{ minWidth: 220 }}>{conv.title}</td>
                     <td className="text-nowrap">{conv.model}</td>
                     <td className="text-end fw-semibold">{conv.message_count}</td>
+                    <td className="text-end text-nowrap">
+                      <div className="fw-semibold">{formatUsd(conv.cost_usd)}</div>
+                      {conv.message_count > 0 ? (
+                        <div className="text-secondary" style={{ fontSize: "0.7rem" }}>
+                          {formatUsd(conv.cost_per_msg_usd, 5)}/msg
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="text-end text-nowrap text-success">
+                      <div className="fw-semibold">
+                        {mxnRate ? `${formatMxn(conv.cost_usd, mxnRate)} MXN` : "—"}
+                      </div>
+                      {mxnRate && conv.message_count > 0 ? (
+                        <div className="text-secondary" style={{ fontSize: "0.7rem" }}>
+                          {formatMxn(conv.cost_per_msg_usd, mxnRate, 4)}/msg
+                        </div>
+                      ) : null}
+                    </td>
                     <td className="text-end">{conv.total_tokens.toLocaleString("es-MX")}</td>
                     <td className="text-nowrap">{formatUnix(conv.last_seen || conv.started_at)}</td>
                     <td className="text-end text-nowrap">
@@ -396,6 +526,20 @@ export default function AgentesMensajes() {
                   </div>
                   <div className="small text-secondary mt-1">
                     <code>{activeConversation.session_id}</code> · {activeConversation.model}
+                    {" · "}
+                    <span className="text-body fw-semibold">
+                      {formatUsd(activeConversation.cost_usd)} USD
+                    </span>
+                    {mxnRate ? (
+                      <span className="text-success fw-semibold ms-1">
+                        ({formatMxn(activeConversation.cost_usd, mxnRate)} MXN)
+                      </span>
+                    ) : null}
+                    {activeConversation.message_count > 0 ? (
+                      <span className="ms-1">
+                        · Promedio {formatUsd(activeConversation.cost_per_msg_usd, 5)}/msg
+                      </span>
+                    ) : null}
                   </div>
                 </div>
 
@@ -538,11 +682,15 @@ export default function AgentesMensajes() {
                           <th>tool_name / tool_call_id</th>
                           <th>finish_reason</th>
                           <th className="text-end">token_count</th>
+                          <th className="text-end">~$USD (est.)</th>
+                          <th className="text-end">~$MXN (est.)</th>
                           <th>timestamp</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredMessages.map((row) => (
+                        {filteredMessages.map((row) => {
+                          const msgCostUsd = getMessageEstCostUsd(row);
+                          return (
                           <tr key={row.id}>
                             <td className="fw-semibold">#{row.id}</td>
                             <td>
@@ -562,9 +710,14 @@ export default function AgentesMensajes() {
                             </td>
                             <td>{row.finish_reason || "—"}</td>
                             <td className="text-end fw-semibold">{row.token_count ?? 0}</td>
+                            <td className="text-end text-nowrap">{formatUsd(msgCostUsd, 5)}</td>
+                            <td className="text-end text-nowrap text-success">
+                              {mxnRate ? `${formatMxn(msgCostUsd, mxnRate, 4)} MXN` : "—"}
+                            </td>
                             <td className="text-nowrap">{formatUnix(row.timestamp)}</td>
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
