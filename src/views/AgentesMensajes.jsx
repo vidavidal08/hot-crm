@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import api from "../services/api";
+import { fetchHermesProfiles } from "../services/hermesProfiles";
 import ResizableTh from "../componentes/ResizableTh";
 
 function formatUnix(ts) {
@@ -25,18 +26,26 @@ function roleBadge(role) {
 export default function AgentesMensajes() {
   const [sessions, setSessions] = useState([]);
   const [selectedSession, setSelectedSession] = useState("");
+  const [profiles, setProfiles] = useState([]);
+  const [agentFilter, setAgentFilter] = useState("all");
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
 
-  const fetchSessionMessages = async (sessionId) => {
+  const fetchSessionMessages = async (sessionId, sessionAgentId) => {
     if (!sessionId) return;
     setLoading(true);
     try {
+      const targetAgent =
+        sessionAgentId && sessionAgentId !== "all"
+          ? sessionAgentId
+          : agentFilter !== "all"
+            ? agentFilter
+            : undefined;
       const { data } = await api.get(
         `/hermes-agentes-monitoring/hermes/sessions/${encodeURIComponent(sessionId)}`,
-        { params: { limit: 100 } }
+        { params: { limit: 100, ...(targetAgent ? { agentId: targetAgent } : {}) } }
       );
       const rawMessages = Array.isArray(data?.messages) ? data.messages : [];
       const normalized = rawMessages.map((m, idx) => ({
@@ -68,25 +77,31 @@ export default function AgentesMensajes() {
     }
   };
 
-  const fetchSessionsAndMessages = async () => {
+  const fetchSessionsAndMessages = async (overrideAgent = agentFilter) => {
     setLoading(true);
     try {
       const { data } = await api.get("/hermes-agentes-monitoring/hermes/usage", {
-        params: { limit: 200 },
+        params: { limit: 200, agentId: overrideAgent },
       });
       const registros = Array.isArray(data?.registros) ? data.registros : [];
       const seen = new Map();
       for (const r of registros) {
         if (r.sessionId && !seen.has(r.sessionId)) {
-          seen.set(r.sessionId, r.sessionMeta?.title || r.task || r.sessionId);
+          seen.set(r.sessionId, {
+            id: r.sessionId,
+            label: r.sessionMeta?.title || r.task || r.sessionId,
+            agentId: r.agentId || (overrideAgent === "all" ? "default" : overrideAgent),
+          });
         }
       }
-      const list = Array.from(seen.entries()).map(([id, label]) => ({ id, label }));
+      const list = Array.from(seen.values());
       setSessions(list);
-      const targetId = selectedSession && seen.has(selectedSession) ? selectedSession : list[0]?.id || "";
+      const targetItem =
+        (selectedSession && seen.get(selectedSession)) || list[0] || null;
+      const targetId = targetItem?.id || "";
       setSelectedSession(targetId);
       if (targetId) {
-        await fetchSessionMessages(targetId);
+        await fetchSessionMessages(targetId, targetItem?.agentId);
       } else {
         setMessages([]);
         setLoading(false);
@@ -100,12 +115,20 @@ export default function AgentesMensajes() {
   };
 
   useEffect(() => {
+    fetchHermesProfiles().then(setProfiles);
     fetchSessionsAndMessages();
   }, []);
 
+  const handleAgentChange = (nextAgent) => {
+    setAgentFilter(nextAgent);
+    setSelectedSession("");
+    fetchSessionsAndMessages(nextAgent);
+  };
+
   const handleSessionChange = (newSessionId) => {
     setSelectedSession(newSessionId);
-    fetchSessionMessages(newSessionId);
+    const match = sessions.find((s) => s.id === newSessionId);
+    fetchSessionMessages(newSessionId, match?.agentId);
   };
 
   const filtered = messages.filter((row) => {
@@ -142,15 +165,29 @@ export default function AgentesMensajes() {
         <div className="d-flex flex-wrap gap-2">
           <select
             className="form-select form-select-sm"
+            value={agentFilter}
+            onChange={(e) => handleAgentChange(e.target.value)}
+            style={{ minWidth: 190 }}
+          >
+            <option value="all">Todos los agentes</option>
+            {profiles.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <select
+            className="form-select form-select-sm"
             value={selectedSession}
             onChange={(e) => handleSessionChange(e.target.value)}
-            style={{ minWidth: 220, maxWidth: 300 }}
+            style={{ minWidth: 220, maxWidth: 320 }}
           >
             {sessions.length === 0 ? (
               <option value="">Sin sesiones disponibles</option>
             ) : (
               sessions.map((s) => (
-                <option key={s.id} value={s.id}>
+                <option key={`${s.agentId}-${s.id}`} value={s.id}>
+                  {agentFilter === "all" ? `[${s.agentId}] ` : ""}
                   {s.id} — {s.label}
                 </option>
               ))
@@ -158,7 +195,10 @@ export default function AgentesMensajes() {
           </select>
           <button
             className="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1 shadow-sm"
-            onClick={() => fetchSessionMessages(selectedSession)}
+            onClick={() => {
+              const match = sessions.find((s) => s.id === selectedSession);
+              fetchSessionMessages(selectedSession, match?.agentId);
+            }}
             disabled={loading || !selectedSession}
           >
             <i className={`bi bi-arrow-clockwise ${loading ? "spinner-border spinner-border-sm" : ""}`}></i>

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import api from "../services/api";
+import { fetchHermesProfiles } from "../services/hermesProfiles";
 import { fetchUsdToMxnRate } from "../services/exchangeRate";
 import ResizableTh from "../componentes/ResizableTh";
 import { exportSessionsToXlsx } from "../utils/exportXlsx";
@@ -46,6 +47,8 @@ export default function AgentesSesiones() {
   const [rawRecords, setRawRecords] = useState([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
+  const [agentFilter, setAgentFilter] = useState("all");
+  const [profiles, setProfiles] = useState([]);
   const [sourceFilter, setSourceFilter] = useState("all");
   const [mxnRate, setMxnRate] = useState(null);
   const [sortConfig, setSortConfig] = useState({ key: null, direction: "desc" });
@@ -62,11 +65,15 @@ export default function AgentesSesiones() {
     }
   };
 
-  const fetchSessions = async (overrideStart = startDate, overrideEnd = endDate) => {
+  const fetchSessions = async (
+    overrideStart = startDate,
+    overrideEnd = endDate,
+    overrideAgent = agentFilter
+  ) => {
     setLoading(true);
     try {
       const { fromUnix, toUnix } = dateRangeToUnixBounds(overrideStart, overrideEnd);
-      const params = { limit: 200 };
+      const params = { limit: 200, agentId: overrideAgent };
       if (fromUnix !== null) params.from = String(fromUnix);
       if (toUnix !== null) params.to = String(toUnix);
 
@@ -89,6 +96,7 @@ export default function AgentesSesiones() {
           if (!sid) return null;
           return {
             session_id: sid,
+            agent_id: r.agentId ?? (overrideAgent === "all" ? "default" : overrideAgent),
             source: meta.source ?? null,
             title: meta.title ?? r.task ?? null,
             user_id: meta.userId ?? meta.user_id ?? null,
@@ -114,9 +122,11 @@ export default function AgentesSesiones() {
         const sid = r.sessionId || meta.sessionId;
         if (!sid) continue;
 
-        if (!bySession.has(sid)) {
-          bySession.set(sid, {
+        const rowKey = `${r.agentId ?? overrideAgent}:${sid}`;
+        if (!bySession.has(rowKey)) {
+          bySession.set(rowKey, {
             session_id: sid,
+            agent_id: r.agentId ?? (overrideAgent === "all" ? "default" : overrideAgent),
             source: meta.source ?? null,
             title: meta.title ?? r.task ?? null,
             user_id: meta.userId ?? meta.user_id ?? null,
@@ -153,8 +163,14 @@ export default function AgentesSesiones() {
 
   useEffect(() => {
     loadExchangeRate();
+    fetchHermesProfiles().then(setProfiles);
     fetchSessions();
   }, []);
+
+  const handleAgentChange = (nextAgent) => {
+    setAgentFilter(nextAgent);
+    fetchSessions(startDate, endDate, nextAgent);
+  };
 
   const handlePresetChange = (nextPreset) => {
     setDatePreset(nextPreset);
@@ -188,6 +204,7 @@ export default function AgentesSesiones() {
     const matchesSearch =
       !q ||
       String(row.session_id || "").toLowerCase().includes(q) ||
+      String(row.agent_id || "").toLowerCase().includes(q) ||
       (row.title || "").toLowerCase().includes(q) ||
       (row.model || "").toLowerCase().includes(q) ||
       (row.user_id || "").toLowerCase().includes(q);
@@ -328,6 +345,19 @@ export default function AgentesSesiones() {
           />
           <select
             className="form-select form-select-sm"
+            value={agentFilter}
+            onChange={(e) => handleAgentChange(e.target.value)}
+            style={{ minWidth: 190 }}
+          >
+            <option value="all">Todos los agentes</option>
+            {profiles.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          <select
+            className="form-select form-select-sm"
             value={sourceFilter}
             onChange={(e) => setSourceFilter(e.target.value)}
             style={{ width: 150 }}
@@ -401,6 +431,9 @@ export default function AgentesSesiones() {
                   onClick={() => handleSort("session_id")}
                 >
                   session_id {renderSortIcon("session_id")}
+                </ResizableTh>
+                <ResizableTh role="button" onClick={() => handleSort("agent_id")}>
+                  agente {renderSortIcon("agent_id")}
                 </ResizableTh>
                 <ResizableTh role="button" onClick={() => handleSort("source")}>
                   source {renderSortIcon("source")}
@@ -495,15 +528,20 @@ export default function AgentesSesiones() {
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={16} className="text-center text-secondary py-4">
+                  <td colSpan={17} className="text-center text-secondary py-4">
                     Sin sesiones registradas en la base de datos o que coincidan con el filtro.
                   </td>
                 </tr>
               ) : (
                 filtered.map((row) => (
-                  <tr key={row.session_id}>
+                  <tr key={`${row.agent_id || "default"}-${row.session_id}`}>
                     <td className="fw-semibold text-nowrap hot-sticky-col hot-session-col">
                       <code>{row.session_id}</code>
+                    </td>
+                    <td className="text-nowrap">
+                      <span className="badge bg-info bg-opacity-25 text-info">
+                        {row.agent_id || "default"}
+                      </span>
                     </td>
                     <td>
                       <span className={`badge ${sourceBadge(row.source)}`}>
