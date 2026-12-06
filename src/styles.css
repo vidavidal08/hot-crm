@@ -459,3 +459,41 @@ thead .hot-sticky-col {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Modal redimensionable horizontalmente arrastrando el borde derecho */
+.hot-modal-resizable {
+  position: relative;
+}
+
+.hot-modal-resizer {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  width: 10px;
+  cursor: ew-resize;
+  z-index: 20;
+  user-select: none;
+  touch-action: none;
+}
+
+.hot-modal-resizer::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 44px;
+  border-radius: 3px;
+  background: var(--bs-border-color);
+  opacity: 0.7;
+  transition: background-color 0.15s ease, height 0.15s ease, opacity 0.15s ease;
+}
+
+.hot-modal-resizer:hover::after,
+.hot-modal-resizer.resizing::after {
+  background: var(--hot-flame, #ff6b2b);
+  height: 72px;
+  opacity: 1;
+}

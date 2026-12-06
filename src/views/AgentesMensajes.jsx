@@ -1,9 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import { fetchUsdToMxnRate } from "../services/exchangeRate";
 import { fetchHermesProfiles } from "../services/hermesProfiles";
-import ResizableTh from "../componentes/ResizableTh";
+import HotTable from "../componentes/HotTable";
 
 function formatUnix(ts) {
   if (!ts) return "—";
@@ -70,6 +70,39 @@ export default function AgentesMensajes() {
   const [modalSearch, setModalSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [viewMode, setViewMode] = useState("chat"); // 'chat' | 'table'
+  const [modalWidth, setModalWidth] = useState(null);
+  const modalDialogRef = useRef(null);
+
+  const handleModalResizeStart = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const dialog = modalDialogRef.current;
+    if (!dialog) return;
+
+    const startX = e.clientX;
+    const startWidth = dialog.getBoundingClientRect().width;
+    const handle = e.currentTarget;
+    handle.classList.add("resizing");
+    document.body.style.cursor = "ew-resize";
+    document.body.style.userSelect = "none";
+
+    const onMouseMove = (moveEvent) => {
+      const maxW = Math.max(560, window.innerWidth - 32);
+      const nextWidth = Math.min(maxW, Math.max(520, startWidth + (moveEvent.clientX - startX) * 2));
+      setModalWidth(Math.round(nextWidth));
+    };
+
+    const onMouseUp = () => {
+      handle.classList.remove("resizing");
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+    };
+
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+  };
 
   const loadExchangeRate = async () => {
     try {
@@ -296,6 +329,191 @@ export default function AgentesMensajes() {
     return sessionCost / messages.length;
   };
 
+  const conversationColumns = [
+    {
+      key: "session_id",
+      label: "session_id",
+      sticky: true,
+      headerClassName: "hot-session-col",
+      cellClassName: "fw-semibold text-nowrap hot-session-col",
+      render: (conv) => <code>{conv.session_id}</code>,
+    },
+    {
+      key: "agentId",
+      label: "Agente",
+      cellClassName: "text-nowrap",
+      render: (conv) => (
+        <span className="badge bg-secondary bg-opacity-25 text-body">{conv.agentId}</span>
+      ),
+    },
+    {
+      key: "source",
+      label: "Canal",
+      render: (conv) => (
+        <span className={`badge ${sourceBadge(conv.source)}`}>{conv.source}</span>
+      ),
+    },
+    {
+      key: "title",
+      label: "Título / Contexto",
+      cellStyle: { minWidth: 220 },
+    },
+    {
+      key: "model",
+      label: "Modelo",
+      cellClassName: "text-nowrap",
+    },
+    {
+      key: "message_count",
+      label: "Mensajes",
+      align: "end",
+      cellClassName: "fw-semibold",
+    },
+    {
+      key: "total_tokens",
+      label: "Tokens",
+      align: "end",
+      render: (conv) => conv.total_tokens.toLocaleString("es-MX"),
+    },
+    {
+      key: "cost_usd",
+      label: "$USD",
+      align: "end",
+      cellClassName: "text-nowrap",
+      render: (conv) => (
+        <>
+          <div className="fw-semibold">{formatUsd(conv.cost_usd)}</div>
+          {conv.message_count > 0 ? (
+            <div className="text-secondary" style={{ fontSize: "0.7rem" }}>
+              {formatUsd(conv.cost_per_msg_usd, 5)}/msg
+            </div>
+          ) : null}
+        </>
+      ),
+    },
+    {
+      key: "cost_mxn",
+      label: (
+        <>
+          $MXN
+          {mxnRate ? (
+            <div className="fw-normal text-secondary" style={{ fontSize: "0.7rem" }}>
+              TC ${mxnRate.toFixed(2)}
+            </div>
+          ) : null}
+        </>
+      ),
+      align: "end",
+      cellClassName: "text-nowrap text-success",
+      render: (conv) => (
+        <>
+          <div className="fw-semibold">
+            {mxnRate ? `${formatMxn(conv.cost_usd, mxnRate)} MXN` : "—"}
+          </div>
+          {mxnRate && conv.message_count > 0 ? (
+            <div className="text-secondary" style={{ fontSize: "0.7rem" }}>
+              {formatMxn(conv.cost_per_msg_usd, mxnRate, 4)}/msg
+            </div>
+          ) : null}
+        </>
+      ),
+    },
+    {
+      key: "last_seen",
+      label: "Última actividad",
+      cellClassName: "text-nowrap",
+      render: (conv) => formatUnix(conv.last_seen || conv.started_at),
+    },
+    {
+      key: "actions",
+      label: "Acción",
+      align: "end",
+      resizable: false,
+      cellClassName: "text-nowrap",
+      render: (conv) => (
+        <button
+          type="button"
+          className="btn btn-sm btn-outline-success"
+          onClick={(e) => {
+            e.stopPropagation();
+            openConversation(conv);
+          }}
+        >
+          <i className="bi bi-chat-dots me-1"></i>
+          Ver chat
+        </button>
+      ),
+    },
+  ];
+
+  const messageTableColumns = [
+    {
+      key: "id",
+      label: "id",
+      sticky: true,
+      headerStyle: { width: 78, minWidth: 78 },
+      cellClassName: "fw-semibold text-nowrap",
+      render: (row) => `#${row.id}`,
+    },
+    {
+      key: "role",
+      label: "role",
+      render: (row) => <span className={`badge ${roleBadge(row.role)}`}>{row.role}</span>,
+    },
+    {
+      key: "content",
+      label: "content",
+      cellStyle: { minWidth: 260, whiteSpace: "pre-wrap" },
+      render: (row) => row.content || "—",
+    },
+    {
+      key: "tool_name",
+      label: "tool_name / tool_call_id",
+      cellClassName: "text-nowrap",
+      render: (row) =>
+        row.tool_name ? (
+          <span className="badge bg-warning bg-opacity-25 text-warning">{row.tool_name}</span>
+        ) : (
+          "—"
+        ),
+    },
+    {
+      key: "finish_reason",
+      label: "finish_reason",
+      render: (row) => row.finish_reason || "—",
+    },
+    {
+      key: "token_count",
+      label: "token_count",
+      align: "end",
+      cellClassName: "fw-semibold",
+      render: (row) => row.token_count ?? 0,
+    },
+    {
+      key: "cost_mxn",
+      label: "~$MXN (est.)",
+      align: "end",
+      cellClassName: "text-nowrap text-success fw-semibold",
+      render: (row) => {
+        const msgCostUsd = getMessageEstCostUsd(row);
+        return mxnRate ? `${formatMxn(msgCostUsd, mxnRate, 4)} MXN` : "—";
+      },
+    },
+    {
+      key: "cost_usd",
+      label: "~$USD (est.)",
+      align: "end",
+      cellClassName: "text-nowrap text-secondary",
+      render: (row) => formatUsd(getMessageEstCostUsd(row), 5),
+    },
+    {
+      key: "timestamp",
+      label: "timestamp",
+      cellClassName: "text-nowrap",
+      render: (row) => formatUnix(row.timestamp),
+    },
+  ];
+
   return (
     <div className="container-fluid px-3 px-lg-4 py-4">
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
@@ -394,106 +612,17 @@ export default function AgentesMensajes() {
 
       {/* Tabla general de conversaciones */}
       <div className="hot-card p-3">
-        <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0 small">
-            <thead>
-              <tr>
-                <ResizableTh className="hot-sticky-col hot-session-col">session_id</ResizableTh>
-                <ResizableTh>Agente</ResizableTh>
-                <ResizableTh>Canal</ResizableTh>
-                <ResizableTh>Título / Contexto</ResizableTh>
-                <ResizableTh>Modelo</ResizableTh>
-                <ResizableTh className="text-end">Mensajes</ResizableTh>
-                <ResizableTh className="text-end">Tokens</ResizableTh>
-                <ResizableTh className="text-end">$USD</ResizableTh>
-                <ResizableTh className="text-end">
-                  $MXN
-                  {mxnRate ? (
-                    <div className="fw-normal text-secondary" style={{ fontSize: "0.7rem" }}>
-                      TC ${mxnRate.toFixed(2)}
-                    </div>
-                  ) : null}
-                </ResizableTh>
-                <ResizableTh>Última actividad</ResizableTh>
-                <th className="text-end">Acción</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loadingList && conversations.length === 0 ? (
-                <tr>
-                  <td colSpan={11} className="text-center text-secondary py-4">
-                    Cargando conversaciones reales...
-                  </td>
-                </tr>
-              ) : filteredConversations.length === 0 ? (
-                <tr>
-                  <td colSpan={11} className="text-center text-secondary py-4">
-                    Sin conversaciones que coincidan con el filtro.
-                  </td>
-                </tr>
-              ) : (
-                filteredConversations.map((conv) => (
-                  <tr
-                    key={`${conv.agentId}-${conv.session_id}`}
-                    onDoubleClick={() => openConversation(conv)}
-                    style={{ cursor: "pointer" }}
-                    title="Doble clic para ver la conversación completa"
-                  >
-                    <td className="fw-semibold text-nowrap hot-sticky-col hot-session-col">
-                      <code>{conv.session_id}</code>
-                    </td>
-                    <td className="text-nowrap">
-                      <span className="badge bg-secondary bg-opacity-25 text-body">
-                        {conv.agentId}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={`badge ${sourceBadge(conv.source)}`}>
-                        {conv.source}
-                      </span>
-                    </td>
-                    <td style={{ minWidth: 220 }}>{conv.title}</td>
-                    <td className="text-nowrap">{conv.model}</td>
-                    <td className="text-end fw-semibold">{conv.message_count}</td>
-                    <td className="text-end">{conv.total_tokens.toLocaleString("es-MX")}</td>
-                    <td className="text-end text-nowrap">
-                      <div className="fw-semibold">{formatUsd(conv.cost_usd)}</div>
-                      {conv.message_count > 0 ? (
-                        <div className="text-secondary" style={{ fontSize: "0.7rem" }}>
-                          {formatUsd(conv.cost_per_msg_usd, 5)}/msg
-                        </div>
-                      ) : null}
-                    </td>
-                    <td className="text-end text-nowrap text-success">
-                      <div className="fw-semibold">
-                        {mxnRate ? `${formatMxn(conv.cost_usd, mxnRate)} MXN` : "—"}
-                      </div>
-                      {mxnRate && conv.message_count > 0 ? (
-                        <div className="text-secondary" style={{ fontSize: "0.7rem" }}>
-                          {formatMxn(conv.cost_per_msg_usd, mxnRate, 4)}/msg
-                        </div>
-                      ) : null}
-                    </td>
-                    <td className="text-nowrap">{formatUnix(conv.last_seen || conv.started_at)}</td>
-                    <td className="text-end text-nowrap">
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-success"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openConversation(conv);
-                        }}
-                      >
-                        <i className="bi bi-chat-dots me-1"></i>
-                        Ver chat
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <HotTable
+          columns={conversationColumns}
+          data={filteredConversations}
+          rowKey={(conv) => `${conv.agentId}-${conv.session_id}`}
+          loading={loadingList}
+          loadingText="Cargando conversaciones reales..."
+          emptyText="Sin conversaciones que coincidan con el filtro."
+          onRowDoubleClick={(conv) => openConversation(conv)}
+          rowStyle={{ cursor: "pointer" }}
+          rowTitle="Doble clic para ver la conversación completa"
+        />
       </div>
 
       {/* Modal de detalle de conversación */}
@@ -506,11 +635,21 @@ export default function AgentesMensajes() {
           onClick={() => setActiveConversation(null)}
         >
           <div
+            ref={modalDialogRef}
             className="modal-dialog modal-xl modal-dialog-scrollable"
             role="document"
+            style={modalWidth ? { maxWidth: `${modalWidth}px`, width: `${modalWidth}px` } : undefined}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="modal-content">
+            <div className="modal-content hot-modal-resizable">
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                title="Arrastra para ajustar el ancho del modal (doble clic para restablecer)"
+                className="hot-modal-resizer"
+                onMouseDown={handleModalResizeStart}
+                onDoubleClick={() => setModalWidth(null)}
+              />
               <div className="modal-header flex-wrap gap-2">
                 <div>
                   <div className="d-flex align-items-center gap-2 flex-wrap">
@@ -705,57 +844,12 @@ export default function AgentesMensajes() {
                     })}
                   </div>
                 ) : (
-                  <div className="table-responsive">
-                    <table className="table table-hover align-middle mb-0 small">
-                      <thead>
-                        <tr>
-                          <th>id</th>
-                          <th>role</th>
-                          <th>content</th>
-                          <th>tool_name / tool_call_id</th>
-                          <th>finish_reason</th>
-                          <th className="text-end">token_count</th>
-                          <th className="text-end">~$MXN (est.)</th>
-                          <th className="text-end">~$USD (est.)</th>
-                          <th>timestamp</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredMessages.map((row) => {
-                          const msgCostUsd = getMessageEstCostUsd(row);
-                          return (
-                          <tr key={row.id}>
-                            <td className="fw-semibold">#{row.id}</td>
-                            <td>
-                              <span className={`badge ${roleBadge(row.role)}`}>{row.role}</span>
-                            </td>
-                            <td style={{ minWidth: 260, whiteSpace: "pre-wrap" }}>
-                              {row.content || "—"}
-                            </td>
-                            <td className="text-nowrap">
-                              {row.tool_name ? (
-                                <span className="badge bg-warning bg-opacity-25 text-warning">
-                                  {row.tool_name}
-                                </span>
-                              ) : (
-                                "—"
-                              )}
-                            </td>
-                            <td>{row.finish_reason || "—"}</td>
-                            <td className="text-end fw-semibold">{row.token_count ?? 0}</td>
-                            <td className="text-end text-nowrap text-success fw-semibold">
-                              {mxnRate ? `${formatMxn(msgCostUsd, mxnRate, 4)} MXN` : "—"}
-                            </td>
-                            <td className="text-end text-nowrap text-secondary">
-                              {formatUsd(msgCostUsd, 5)}
-                            </td>
-                            <td className="text-nowrap">{formatUnix(row.timestamp)}</td>
-                          </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                  <HotTable
+                    columns={messageTableColumns}
+                    data={filteredMessages}
+                    rowKey="id"
+                    emptyText="No hay mensajes registrados para esta sesión o filtro."
+                  />
                 )}
               </div>
 
