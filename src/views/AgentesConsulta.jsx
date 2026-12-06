@@ -329,10 +329,10 @@ export default function AgentesConsulta() {
               showAllSensitive ? "btn-warning" : "btn-outline-secondary"
             }`}
             onClick={toggleAllSensitive}
-            title="Mostrar u ocultar puertos y consumos (útil al grabar pantalla)"
+            title="Mostrar u ocultar datos extra (puerto, consumo y ruta)"
           >
             <i className={`bi ${showAllSensitive ? "bi-eye-slash" : "bi-eye"}`}></i>
-            {showAllSensitive ? "Ocultar sensibles" : "Ver sensibles"}
+            {showAllSensitive ? "Ocultar datos extra" : "Ver datos extra"}
           </button>
 
           <button
@@ -471,18 +471,18 @@ export default function AgentesConsulta() {
                       </div>
                     )}
 
-                    {/* 4. Bloque sensible protegido con ojito (Puerto + Consumo) */}
+                    {/* 4. Bloque protegido con ojito (Puerto, Consumo y Ruta) */}
                     <div className="rounded-3 border border-secondary-subtle p-2 px-3 mt-3 bg-body-tertiary bg-opacity-25">
                       <div className="d-flex align-items-center justify-content-between mb-2">
                         <span className="text-secondary fw-semibold" style={{ fontSize: "0.72rem" }}>
                           <i className="bi bi-shield-lock me-1"></i>
-                          DATOS SENSIBLES (PUERTO Y CONSUMO)
+                          DATOS EXTRA
                         </span>
                         <button
                           type="button"
                           className="btn btn-sm btn-link p-0 text-secondary text-decoration-none"
                           onClick={() => toggleRevealCard(profile.id)}
-                          title={visible ? "Ocultar datos sensibles" : "Mostrar datos sensibles"}
+                          title={visible ? "Ocultar datos extra" : "Mostrar datos extra"}
                         >
                           <i className={`bi ${visible ? "bi-eye-slash text-warning" : "bi-eye"} fs-6`}></i>
                         </button>
@@ -573,8 +573,12 @@ export default function AgentesConsulta() {
                       <span>Última actividad:</span>
                       <span className="text-body">{formatDate(profile.stats?.lastActivity)}</span>
                     </div>
-                    <div className="font-monospace text-secondary text-truncate" style={{ fontSize: "0.73rem" }} title={profile.profilePath || profile.dbPath}>
-                      {profile.profilePath || profile.dbPath}
+                    <div
+                      className="font-monospace text-secondary text-truncate"
+                      style={{ fontSize: "0.73rem" }}
+                      title={visible ? profile.profilePath || profile.dbPath : "Ruta oculta"}
+                    >
+                      {visible ? profile.profilePath || profile.dbPath : "••••••••••••"}
                     </div>
                     <div className="d-flex gap-2 mt-1">
                       <button
