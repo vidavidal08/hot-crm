@@ -527,17 +527,27 @@ export default function AgentesMensajes() {
                   <div className="small text-secondary mt-1">
                     <code>{activeConversation.session_id}</code> · {activeConversation.model}
                     {" · "}
-                    <span className="text-body fw-semibold">
-                      {formatUsd(activeConversation.cost_usd)} USD
-                    </span>
                     {mxnRate ? (
-                      <span className="text-success fw-semibold ms-1">
-                        ({formatMxn(activeConversation.cost_usd, mxnRate)} MXN)
+                      <span className="text-success fw-semibold">
+                        {formatMxn(activeConversation.cost_usd, mxnRate)} MXN
                       </span>
                     ) : null}
+                    <span className={mxnRate ? "text-secondary ms-1" : "text-body fw-semibold"}>
+                      ({formatUsd(activeConversation.cost_usd)} USD)
+                    </span>
                     {activeConversation.message_count > 0 ? (
                       <span className="ms-1">
-                        · Promedio {formatUsd(activeConversation.cost_per_msg_usd, 5)}/msg
+                        · Promedio{" "}
+                        {mxnRate ? (
+                          <>
+                            <span className="text-success fw-semibold">
+                              {formatMxn(activeConversation.cost_per_msg_usd, mxnRate, 4)} MXN/msg
+                            </span>{" "}
+                            <span>({formatUsd(activeConversation.cost_per_msg_usd, 5)} USD)</span>
+                          </>
+                        ) : (
+                          <span>{formatUsd(activeConversation.cost_per_msg_usd, 5)} USD/msg</span>
+                        )}
                       </span>
                     ) : null}
                   </div>
@@ -607,6 +617,7 @@ export default function AgentesMensajes() {
                     {filteredMessages.map((msg) => {
                       const isUser = msg.role === "user";
                       const isTool = msg.role === "tool";
+                      const msgCostUsd = getMessageEstCostUsd(msg);
 
                       if (isTool) {
                         return (
@@ -632,6 +643,17 @@ export default function AgentesMensajes() {
                             >
                               {msg.content || "—"}
                             </pre>
+                            <div
+                              className="d-flex justify-content-end align-items-center gap-2 mt-2 pt-1 border-top border-warning border-opacity-25"
+                              style={{ fontSize: "0.73rem" }}
+                            >
+                              <span className="fw-semibold text-success">
+                                {mxnRate ? `~${formatMxn(msgCostUsd, mxnRate, 4)} MXN` : "— MXN"}
+                              </span>
+                              <span className="text-secondary">
+                                (~{formatUsd(msgCostUsd, 5)} USD)
+                              </span>
+                            </div>
                           </div>
                         );
                       }
@@ -666,6 +688,17 @@ export default function AgentesMensajes() {
                             <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
                               {msg.content || "—"}
                             </div>
+                            <div
+                              className="d-flex justify-content-end align-items-center gap-2 mt-2 pt-1 border-top border-secondary border-opacity-25"
+                              style={{ fontSize: "0.73rem" }}
+                            >
+                              <span className="fw-semibold text-success">
+                                {mxnRate ? `~${formatMxn(msgCostUsd, mxnRate, 4)} MXN` : "— MXN"}
+                              </span>
+                              <span className="text-secondary">
+                                (~{formatUsd(msgCostUsd, 5)} USD)
+                              </span>
+                            </div>
                           </div>
                         </div>
                       );
@@ -682,8 +715,8 @@ export default function AgentesMensajes() {
                           <th>tool_name / tool_call_id</th>
                           <th>finish_reason</th>
                           <th className="text-end">token_count</th>
-                          <th className="text-end">~$USD (est.)</th>
                           <th className="text-end">~$MXN (est.)</th>
+                          <th className="text-end">~$USD (est.)</th>
                           <th>timestamp</th>
                         </tr>
                       </thead>
@@ -710,9 +743,11 @@ export default function AgentesMensajes() {
                             </td>
                             <td>{row.finish_reason || "—"}</td>
                             <td className="text-end fw-semibold">{row.token_count ?? 0}</td>
-                            <td className="text-end text-nowrap">{formatUsd(msgCostUsd, 5)}</td>
-                            <td className="text-end text-nowrap text-success">
+                            <td className="text-end text-nowrap text-success fw-semibold">
                               {mxnRate ? `${formatMxn(msgCostUsd, mxnRate, 4)} MXN` : "—"}
+                            </td>
+                            <td className="text-end text-nowrap text-secondary">
+                              {formatUsd(msgCostUsd, 5)}
                             </td>
                             <td className="text-nowrap">{formatUnix(row.timestamp)}</td>
                           </tr>
