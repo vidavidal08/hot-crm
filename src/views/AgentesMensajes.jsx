@@ -404,6 +404,7 @@ export default function AgentesMensajes() {
         </>
       ),
       align: "end",
+      sortValue: (conv) => conv.cost_usd,
       cellClassName: "text-nowrap text-success",
       render: (conv) => (
         <>
@@ -421,6 +422,14 @@ export default function AgentesMensajes() {
     {
       key: "last_seen",
       label: "Última actividad",
+      sortValue: (conv) => {
+        const v = conv.last_seen || conv.started_at;
+        if (!v) return 0;
+        const n = Number(v);
+        if (Number.isFinite(n) && n > 0) return n * 1000;
+        const p = Date.parse(v);
+        return Number.isNaN(p) ? 0 : p;
+      },
       cellClassName: "text-nowrap",
       render: (conv) => formatUnix(conv.last_seen || conv.started_at),
     },
@@ -429,6 +438,7 @@ export default function AgentesMensajes() {
       label: "Acción",
       align: "end",
       resizable: false,
+      sortable: false,
       cellClassName: "text-nowrap",
       render: (conv) => (
         <button
@@ -493,6 +503,7 @@ export default function AgentesMensajes() {
       key: "cost_mxn",
       label: "~$MXN (est.)",
       align: "end",
+      sortValue: (row) => getMessageEstCostUsd(row),
       cellClassName: "text-nowrap text-success fw-semibold",
       render: (row) => {
         const msgCostUsd = getMessageEstCostUsd(row);
@@ -503,6 +514,7 @@ export default function AgentesMensajes() {
       key: "cost_usd",
       label: "~$USD (est.)",
       align: "end",
+      sortValue: (row) => getMessageEstCostUsd(row),
       cellClassName: "text-nowrap text-secondary",
       render: (row) => formatUsd(getMessageEstCostUsd(row), 5),
     },
