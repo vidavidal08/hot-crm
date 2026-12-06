@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../services/api";
@@ -90,6 +90,101 @@ export default function AgentesConsulta() {
   const [mxnRate, setMxnRate] = useState(null);
   const [showAllSensitive, setShowAllSensitive] = useState(false);
   const [revealedMap, setRevealedMap] = useState({});
+
+  // Estado del modal de chat en vivo con el agente
+  const [chatAgent, setChatAgent] = useState(null);
+  const [chatSessionId, setChatSessionId] = useState("");
+  const [chatMessages, setChatMessages] = useState([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const chatEndRef = useRef(null);
+
+  const canChatWithAgent = (profile) =>
+    profile?.gatewayStatus === "running" &&
+    Boolean(profile?.port) &&
+    (Array.isArray(profile?.platforms)
+      ? profile.platforms.some((pl) => pl.name === "api_server" && pl.state === "connected")
+      : true);
+
+  const openChatModal = (profile) => {
+    setChatAgent(profile);
+    setChatSessionId(`crm-chat-${Date.now()}`);
+    setChatMessages([]);
+    setChatInput("");
+    setChatLoading(false);
+  };
+
+  const handleNewChatSession = () => {
+    setChatSessionId(`crm-chat-${Date.now()}`);
+    setChatMessages([]);
+    setChatInput("");
+    toast.success("Nueva sesión iniciada");
+  };
+
+  const handleSendChatMessage = async (e) => {
+    e?.preventDefault();
+    const text = chatInput.trim();
+    if (!text || !chatAgent || chatLoading) return;
+
+    const userMsg = {
+      id: `u-${Date.now()}`,
+      role: "user",
+      content: text,
+      timestamp: new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }),
+    };
+
+    const historyForApi = chatMessages
+      .filter((m) => m.role === "user" || m.role === "assistant")
+      .map((m) => ({ role: m.role, content: m.content }));
+
+    setChatMessages((prev) => [...prev, userMsg]);
+    setChatInput("");
+    setChatLoading(true);
+
+    try {
+      const { data } = await api.post(
+        `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(chatAgent.id)}/chat`,
+        {
+          message: text,
+          sessionId: chatSessionId,
+          history: historyForApi,
+        }
+      );
+
+      if (data?.sessionId && data.sessionId !== chatSessionId) {
+        setChatSessionId(data.sessionId);
+      }
+
+      const assistantMsg = {
+        id: `a-${Date.now()}`,
+        role: "assistant",
+        content: data?.reply || "(Sin respuesta)",
+        model: data?.model || chatAgent.model,
+        tokens: data?.usage?.total_tokens ?? null,
+        timestamp: new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }),
+      };
+
+      setChatMessages((prev) => [...prev, assistantMsg]);
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`Error al hablar con ${chatAgent.name}: ${msg}`);
+      setChatMessages((prev) => [
+        ...prev,
+        {
+          id: `err-${Date.now()}`,
+          role: "error",
+          content: `No se pudo obtener respuesta: ${msg}`,
+          timestamp: new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" }),
+        },
+      ]);
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chatMessages, chatLoading]);
 
   const loadProfiles = async () => {
     setLoading(true);
@@ -270,8 +365,18 @@ export default function AgentesConsulta() {
       align: "end",
       resizable: false,
       sortable: false,
-      render: () => (
+      render: (p) => (
         <div className="d-inline-flex gap-1">
+          <button
+            type="button"
+            className="btn btn-sm btn-primary py-0 px-2"
+            disabled={!canChatWithAgent(p)}
+            onClick={() => openChatModal(p)}
+            title={canChatWithAgent(p) ? "Hablar con este agente" : "api_server no conectado"}
+          >
+            <i className="bi bi-chat-dots me-1"></i>
+            Hablar
+          </button>
           <button
             type="button"
             className="btn btn-sm btn-outline-info py-0 px-2"
@@ -583,6 +688,20 @@ export default function AgentesConsulta() {
                     <div className="d-flex gap-2 mt-1">
                       <button
                         type="button"
+                        className="btn btn-sm btn-primary flex-fill"
+                        disabled={!canChatWithAgent(profile)}
+                        onClick={() => openChatModal(profile)}
+                        title={
+                          canChatWithAgent(profile)
+                            ? "Abrir ventana de diálogo con este agente"
+                            : "api_server no disponible en este agente"
+                        }
+                      >
+                        <i className="bi bi-chat-dots-fill me-1"></i>
+                        Hablar
+                      </button>
+                      <button
+                        type="button"
                         className="btn btn-sm btn-outline-info flex-fill"
                         onClick={() => navigate(`/crm/agentes-monitoring/sesiones?agentId=${encodeURIComponent(profile.id)}`)}
                       >
@@ -618,6 +737,141 @@ export default function AgentesConsulta() {
             loadingText="Consultando agentes reales..."
             emptyText="No se encontraron agentes registrados."
           />
+        </div>
+      )}
+
+      {/* Modal de chat en vivo con el agente */}
+      {chatAgent && (
+        <div
+          className="modal fade show d-block"
+          tabIndex="-1"
+          role="dialog"
+          style={{ backgroundColor: "rgba(0, 0, 0, 0.65)" }}
+          onClick={() => !chatLoading && setChatAgent(null)}
+        >
+          <div
+            className="modal-dialog modal-lg modal-dialog-scrollable"
+            role="document"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-content">
+              <div className="modal-header flex-wrap gap-2">
+                <div>
+                  <div className="d-flex align-items-center gap-2 flex-wrap">
+                    <i className="bi bi-robot text-primary fs-5"></i>
+                    <h5 className="modal-title fw-bold mb-0">{chatAgent.name}</h5>
+                    <span className="badge bg-success bg-opacity-25 text-success">
+                      En línea
+                    </span>
+                  </div>
+                  <div className="small text-secondary mt-1">
+                    {chatAgent.model || "hermes-agent"} · Sesión: <code>{chatSessionId}</code>
+                  </div>
+                </div>
+
+                <div className="d-flex align-items-center gap-2 ms-auto">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    onClick={handleNewChatSession}
+                    disabled={chatLoading}
+                    title="Iniciar una nueva sesión de conversación"
+                  >
+                    <i className="bi bi-plus-circle me-1"></i>
+                    Nueva conversación
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-close"
+                    aria-label="Cerrar"
+                    onClick={() => setChatAgent(null)}
+                  ></button>
+                </div>
+              </div>
+
+              <div className="modal-body" style={{ minHeight: 340, maxHeight: "60vh" }}>
+                {chatMessages.length === 0 ? (
+                  <div className="text-center text-secondary py-5">
+                    <i className="bi bi-chat-dots fs-1 d-block mb-2 opacity-50"></i>
+                    <div>Escribe un mensaje para iniciar una nueva sesión con <strong>{chatAgent.name}</strong>.</div>
+                    <div className="small mt-1 opacity-75">
+                      La conversación se guardará automáticamente en Sesiones y Mensajes.
+                    </div>
+                  </div>
+                ) : (
+                  <div className="d-flex flex-column gap-3">
+                    {chatMessages.map((msg) => {
+                      const isUser = msg.role === "user";
+                      const isError = msg.role === "error";
+                      return (
+                        <div
+                          key={msg.id}
+                          className={`d-flex flex-column ${isUser ? "align-items-end" : "align-items-start"}`}
+                        >
+                          <div
+                            className={`rounded-3 p-3 shadow-sm ${
+                              isUser
+                                ? "bg-primary bg-opacity-25 border border-primary border-opacity-50"
+                                : isError
+                                  ? "bg-danger bg-opacity-10 border border-danger border-opacity-50 text-danger"
+                                  : "hot-card border"
+                            }`}
+                            style={{ maxWidth: "85%", minWidth: 180 }}
+                          >
+                            <div className="d-flex justify-content-between align-items-center gap-3 mb-1 small text-secondary">
+                              <span className="fw-semibold">
+                                {isUser ? "Tú" : isError ? "Error" : chatAgent.name}
+                              </span>
+                              <span style={{ fontSize: "0.72rem" }}>{msg.timestamp}</span>
+                            </div>
+                            <div style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                              {msg.content}
+                            </div>
+                            {msg.tokens ? (
+                              <div className="text-end text-secondary mt-1" style={{ fontSize: "0.7rem" }}>
+                                {msg.tokens} tokens
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {chatLoading && (
+                      <div className="d-flex align-items-start">
+                        <div className="hot-card border rounded-3 p-2 px-3 small text-secondary">
+                          <span className="spinner-border spinner-border-sm me-2"></span>
+                          {chatAgent.name} está escribiendo...
+                        </div>
+                      </div>
+                    )}
+                    <div ref={chatEndRef} />
+                  </div>
+                )}
+              </div>
+
+              <div className="modal-footer">
+                <form className="d-flex w-100 gap-2" onSubmit={handleSendChatMessage}>
+                  <input
+                    type="text"
+                    className="form-control"
+                    placeholder={`Escribe un mensaje para ${chatAgent.name}...`}
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    disabled={chatLoading}
+                    autoFocus
+                  />
+                  <button
+                    type="submit"
+                    className="btn btn-primary px-3"
+                    disabled={chatLoading || !chatInput.trim()}
+                  >
+                    <i className="bi bi-send-fill me-1"></i>
+                    Enviar
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>
