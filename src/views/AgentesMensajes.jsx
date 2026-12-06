@@ -404,6 +404,7 @@ export default function AgentesMensajes() {
                 <ResizableTh>Título / Contexto</ResizableTh>
                 <ResizableTh>Modelo</ResizableTh>
                 <ResizableTh className="text-end">Mensajes</ResizableTh>
+                <ResizableTh className="text-end">Tokens</ResizableTh>
                 <ResizableTh className="text-end">$USD</ResizableTh>
                 <ResizableTh className="text-end">
                   $MXN
@@ -413,7 +414,6 @@ export default function AgentesMensajes() {
                     </div>
                   ) : null}
                 </ResizableTh>
-                <ResizableTh className="text-end">Tokens</ResizableTh>
                 <ResizableTh>Última actividad</ResizableTh>
                 <th className="text-end">Acción</th>
               </tr>
@@ -455,6 +455,7 @@ export default function AgentesMensajes() {
                     <td style={{ minWidth: 220 }}>{conv.title}</td>
                     <td className="text-nowrap">{conv.model}</td>
                     <td className="text-end fw-semibold">{conv.message_count}</td>
+                    <td className="text-end">{conv.total_tokens.toLocaleString("es-MX")}</td>
                     <td className="text-end text-nowrap">
                       <div className="fw-semibold">{formatUsd(conv.cost_usd)}</div>
                       {conv.message_count > 0 ? (
@@ -473,7 +474,6 @@ export default function AgentesMensajes() {
                         </div>
                       ) : null}
                     </td>
-                    <td className="text-end">{conv.total_tokens.toLocaleString("es-MX")}</td>
                     <td className="text-nowrap">{formatUnix(conv.last_seen || conv.started_at)}</td>
                     <td className="text-end text-nowrap">
                       <button
