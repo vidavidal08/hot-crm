@@ -199,6 +199,7 @@ export default function AgentesSesiones() {
   const { fromUnix, toUnix } = dateRangeToUnixBounds(startDate, endDate);
 
   const matchesFilters = (row) => {
+    const matchesAgent = agentFilter === "all" || row.agent_id === agentFilter;
     const matchesSource = sourceFilter === "all" || row.source === sourceFilter;
     const q = search.trim().toLowerCase();
     const matchesSearch =
@@ -214,7 +215,7 @@ export default function AgentesSesiones() {
     const matchesFrom = fromUnix === null || (rowEnd !== null && rowEnd >= fromUnix);
     const matchesTo = toUnix === null || (rowStart !== null && rowStart <= toUnix);
 
-    return matchesSource && matchesSearch && matchesFrom && matchesTo;
+    return matchesAgent && matchesSource && matchesSearch && matchesFrom && matchesTo;
   };
 
   const NUMERIC_SORT_KEYS = new Set([
@@ -279,15 +280,11 @@ export default function AgentesSesiones() {
   const filtered = sortRows(sessions.filter(matchesFilters));
   const csvRows = sortRows(rawRecords.filter(matchesFilters));
 
-  const totalMessages = filtered.reduce((acc, r) => acc + (r.message_count || 0), 0);
-  const totalTokens = filtered.reduce(
-    (acc, r) => acc + (r.input_tokens || 0) + (r.output_tokens || 0) + (r.reasoning_tokens || 0),
-    0
-  );
-  const totalCost = filtered.reduce(
-    (acc, r) => acc + (r.actual_cost_usd ?? r.estimated_cost_usd ?? 0),
-    0
-  );
+  const totalMessages = filtered.reduce((acc, r) => acc + (Number(r.message_count) || 0), 0);
+  const totalInputTokens = filtered.reduce((acc, r) => acc + (Number(r.input_tokens) || 0), 0);
+  const totalOutputTokens = filtered.reduce((acc, r) => acc + (Number(r.output_tokens) || 0), 0);
+  const totalReasoningTokens = filtered.reduce((acc, r) => acc + (Number(r.reasoning_tokens) || 0), 0);
+  const totalTokens = totalInputTokens + totalOutputTokens + totalReasoningTokens;
 
   const handleDownloadExcel = async () => {
     if (csvRows.length === 0) {
@@ -335,19 +332,11 @@ export default function AgentesSesiones() {
             <i className={`bi bi-arrow-clockwise ${loading ? "spinner-border spinner-border-sm" : ""}`}></i>
             Actualizar
           </button>
-          <input
-            type="text"
-            className="form-control form-control-sm"
-            placeholder="Buscar session_id, título o modelo..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ minWidth: 230 }}
-          />
           <select
             className="form-select form-select-sm"
             value={agentFilter}
             onChange={(e) => handleAgentChange(e.target.value)}
-            style={{ minWidth: 190 }}
+            style={{ minWidth: 195 }}
           >
             <option value="all">Todos los agentes</option>
             {profiles.map((p) => (
@@ -360,12 +349,15 @@ export default function AgentesSesiones() {
             className="form-select form-select-sm"
             value={sourceFilter}
             onChange={(e) => setSourceFilter(e.target.value)}
-            style={{ width: 150 }}
+            style={{ minWidth: 195 }}
           >
             <option value="all">Todos los canales</option>
             <option value="telegram">telegram</option>
             <option value="whatsapp">whatsapp</option>
             <option value="messenger">messenger</option>
+            <option value="api_server">api_server</option>
+            <option value="tui">tui</option>
+            <option value="cli">cli</option>
           </select>
         </div>
       </div>
@@ -383,35 +375,69 @@ export default function AgentesSesiones() {
 
       {/* KPIs rápidos */}
       <div className="row g-3 mb-4">
-        <div className="col-6 col-md-3">
-          <div className="hot-card p-3">
+        <div className="col-6 col-md-4 col-xl-2">
+          <div className="hot-card p-3 h-100">
             <div className="small text-secondary">Sesiones</div>
             <div className="fs-4 fw-bold">{filtered.length}</div>
           </div>
         </div>
-        <div className="col-6 col-md-3">
-          <div className="hot-card p-3">
+        <div className="col-6 col-md-4 col-xl-2">
+          <div className="hot-card p-3 h-100">
             <div className="small text-secondary">Mensajes totales</div>
-            <div className="fs-4 fw-bold text-info">{totalMessages}</div>
+            <div className="fs-4 fw-bold text-info">{totalMessages.toLocaleString("es-MX")}</div>
           </div>
         </div>
-        <div className="col-6 col-md-3">
-          <div className="hot-card p-3">
-            <div className="small text-secondary">Tokens (In + Out + Reason)</div>
+        <div className="col-6 col-md-4 col-xl-2">
+          <div className="hot-card p-3 h-100">
+            <div className="small text-secondary">Tokens entrada</div>
+            <div className="fs-4 fw-bold text-primary">{totalInputTokens.toLocaleString("es-MX")}</div>
+          </div>
+        </div>
+        <div className="col-6 col-md-4 col-xl-2">
+          <div className="hot-card p-3 h-100">
+            <div className="small text-secondary">Tokens salida</div>
+            <div className="fs-4 fw-bold text-success">{totalOutputTokens.toLocaleString("es-MX")}</div>
+          </div>
+        </div>
+        <div className="col-6 col-md-4 col-xl-2">
+          <div className="hot-card p-3 h-100">
+            <div className="small text-secondary">Tokens Reason</div>
+            <div className="fs-4 fw-bold text-warning">{totalReasoningTokens.toLocaleString("es-MX")}</div>
+          </div>
+        </div>
+        <div className="col-6 col-md-4 col-xl-2">
+          <div className="hot-card p-3 h-100">
+            <div className="small text-secondary">Tokens totales</div>
             <div className="fs-4 fw-bold">{totalTokens.toLocaleString("es-MX")}</div>
-          </div>
-        </div>
-        <div className="col-6 col-md-3">
-          <div className="hot-card p-3">
-            <div className="small text-secondary">Costo acumulado</div>
-            <div className="fs-4 fw-bold text-warning">${totalCost.toFixed(4)} USD</div>
           </div>
         </div>
       </div>
 
       {/* Tabla DtoSession Real */}
       <div className="hot-card p-3">
-        <div className="d-flex justify-content-end mb-3">
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+          <div className="input-group input-group-sm" style={{ maxWidth: 340 }}>
+            <span className="input-group-text">
+              <i className="bi bi-search"></i>
+            </span>
+            <input
+              type="text"
+              className="form-control"
+              placeholder="Buscar session_id, título o modelo..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search ? (
+              <button
+                type="button"
+                className="btn btn-outline-secondary"
+                onClick={() => setSearch("")}
+                title="Limpiar búsqueda"
+              >
+                <i className="bi bi-x"></i>
+              </button>
+            ) : null}
+          </div>
           <button
             className="btn btn-success btn-sm d-flex align-items-center gap-2 shadow-sm fw-semibold"
             onClick={handleDownloadExcel}
