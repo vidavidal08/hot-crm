@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import { fetchUsdToMxnRate } from "../services/exchangeRate";
@@ -55,9 +56,12 @@ function roleBadge(role) {
 }
 
 export default function AgentesMensajes() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialAgent = searchParams.get("agentId") || "all";
+
   const [conversations, setConversations] = useState([]);
   const [profiles, setProfiles] = useState([]);
-  const [agentFilter, setAgentFilter] = useState("all");
+  const [agentFilter, setAgentFilter] = useState(initialAgent);
   const [sourceFilter, setSourceFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [loadingList, setLoadingList] = useState(false);
@@ -275,6 +279,12 @@ export default function AgentesMensajes() {
 
   const handleAgentChange = (nextAgent) => {
     setAgentFilter(nextAgent);
+    if (nextAgent === "all") {
+      searchParams.delete("agentId");
+      setSearchParams(searchParams, { replace: true });
+    } else {
+      setSearchParams({ agentId: nextAgent }, { replace: true });
+    }
     fetchConversations(nextAgent);
   };
 

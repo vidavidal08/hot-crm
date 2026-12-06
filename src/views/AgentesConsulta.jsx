@@ -275,14 +275,14 @@ export default function AgentesConsulta() {
           <button
             type="button"
             className="btn btn-sm btn-outline-info py-0 px-2"
-            onClick={() => navigate("/crm/agentes-monitoring/sesiones")}
+            onClick={() => navigate(`/crm/agentes-monitoring/sesiones?agentId=${encodeURIComponent(p.id)}`)}
           >
             Sesiones
           </button>
           <button
             type="button"
             className="btn btn-sm btn-outline-success py-0 px-2"
-            onClick={() => navigate("/crm/agentes-monitoring/mensajes")}
+            onClick={() => navigate(`/crm/agentes-monitoring/mensajes?agentId=${encodeURIComponent(p.id)}`)}
           >
             Mensajes
           </button>
@@ -580,7 +580,7 @@ export default function AgentesConsulta() {
                       <button
                         type="button"
                         className="btn btn-sm btn-outline-info flex-fill"
-                        onClick={() => navigate("/crm/agentes-monitoring/sesiones")}
+                        onClick={() => navigate(`/crm/agentes-monitoring/sesiones?agentId=${encodeURIComponent(profile.id)}`)}
                       >
                         <i className="bi bi-collection me-1"></i>
                         Sesiones
@@ -588,7 +588,7 @@ export default function AgentesConsulta() {
                       <button
                         type="button"
                         className="btn btn-sm btn-outline-success flex-fill"
-                        onClick={() => navigate("/crm/agentes-monitoring/mensajes")}
+                        onClick={() => navigate(`/crm/agentes-monitoring/mensajes?agentId=${encodeURIComponent(profile.id)}`)}
                       >
                         <i className="bi bi-chat-left-text me-1"></i>
                         Mensajes

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import { fetchHermesProfiles } from "../services/hermesProfiles";
@@ -43,11 +44,14 @@ function sourceBadge(source) {
 }
 
 export default function AgentesSesiones() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialAgent = searchParams.get("agentId") || "all";
+
   const [sessions, setSessions] = useState([]);
   const [rawRecords, setRawRecords] = useState([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
-  const [agentFilter, setAgentFilter] = useState("all");
+  const [agentFilter, setAgentFilter] = useState(initialAgent);
   const [profiles, setProfiles] = useState([]);
   const [sourceFilter, setSourceFilter] = useState("all");
   const [mxnRate, setMxnRate] = useState(null);
@@ -168,6 +172,12 @@ export default function AgentesSesiones() {
 
   const handleAgentChange = (nextAgent) => {
     setAgentFilter(nextAgent);
+    if (nextAgent === "all") {
+      searchParams.delete("agentId");
+      setSearchParams(searchParams, { replace: true });
+    } else {
+      setSearchParams({ agentId: nextAgent }, { replace: true });
+    }
     fetchSessions(startDate, endDate, nextAgent);
   };
 
