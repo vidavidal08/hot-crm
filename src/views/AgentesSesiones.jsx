@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import api from "../services/api";
 import { fetchHermesProfiles } from "../services/hermesProfiles";
 import { fetchUsdToMxnRate } from "../services/exchangeRate";
-import ResizableTh from "../componentes/ResizableTh";
+import HotTable from "../componentes/HotTable";
 import { exportSessionsToXlsx } from "../utils/exportXlsx";
 import DateRangeFilter, {
   dateRangeToUnixBounds,
@@ -51,7 +51,6 @@ export default function AgentesSesiones() {
   const [profiles, setProfiles] = useState([]);
   const [sourceFilter, setSourceFilter] = useState("all");
   const [mxnRate, setMxnRate] = useState(null);
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: "desc" });
   const [datePreset, setDatePreset] = useState("all");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -218,67 +217,8 @@ export default function AgentesSesiones() {
     return matchesAgent && matchesSource && matchesSearch && matchesFrom && matchesTo;
   };
 
-  const NUMERIC_SORT_KEYS = new Set([
-    "estimated_cost_usd",
-    "estimated_cost_mxn",
-    "actual_cost_usd",
-    "message_count",
-    "input_tokens",
-    "output_tokens",
-    "cache_read_tokens",
-    "reasoning_tokens",
-    "started_at",
-    "ended_at",
-  ]);
-
-  const handleSort = (key) => {
-    setSortConfig((prev) =>
-      prev.key === key
-        ? { key, direction: prev.direction === "desc" ? "asc" : "desc" }
-        : { key, direction: "desc" }
-    );
-  };
-
-  const sortRows = (rows) => {
-    if (!sortConfig.key) return rows;
-    const { key, direction } = sortConfig;
-    const dir = direction === "asc" ? 1 : -1;
-    const isNumeric = NUMERIC_SORT_KEYS.has(key);
-
-    return [...rows].sort((a, b) => {
-      if (isNumeric) {
-        const isTimestamp = key === "started_at" || key === "ended_at";
-        const rawA = key === "estimated_cost_mxn" ? a.estimated_cost_usd : a[key];
-        const rawB = key === "estimated_cost_mxn" ? b.estimated_cost_usd : b[key];
-        const numA = isTimestamp
-          ? (toUnixSeconds(rawA) ?? -Infinity)
-          : (rawA === null || rawA === undefined ? -Infinity : Number(rawA));
-        const numB = isTimestamp
-          ? (toUnixSeconds(rawB) ?? -Infinity)
-          : (rawB === null || rawB === undefined ? -Infinity : Number(rawB));
-        if (numA === numB) return 0;
-        return numA > numB ? dir : -dir;
-      }
-
-      const strA = String(a[key] ?? "");
-      const strB = String(b[key] ?? "");
-      return strA.localeCompare(strB, "es", { numeric: true, sensitivity: "base" }) * dir;
-    });
-  };
-
-  const renderSortIcon = (key) => {
-    if (sortConfig.key !== key) {
-      return <i className="bi bi-arrow-down-up ms-1 text-secondary opacity-50"></i>;
-    }
-    return sortConfig.direction === "desc" ? (
-      <i className="bi bi-sort-down ms-1 text-warning"></i>
-    ) : (
-      <i className="bi bi-sort-up ms-1 text-warning"></i>
-    );
-  };
-
-  const filtered = sortRows(sessions.filter(matchesFilters));
-  const csvRows = sortRows(rawRecords.filter(matchesFilters));
+  const filtered = sessions.filter(matchesFilters);
+  const csvRows = rawRecords.filter(matchesFilters);
 
   const totalMessages = filtered.reduce((acc, r) => acc + (Number(r.message_count) || 0), 0);
   const totalInputTokens = filtered.reduce((acc, r) => acc + (Number(r.input_tokens) || 0), 0);
@@ -306,6 +246,142 @@ export default function AgentesSesiones() {
       toast.error("No se pudo generar el archivo Excel.");
     }
   };
+
+  const sessionColumns = [
+    {
+      key: "session_id",
+      label: "session_id",
+      sticky: true,
+      headerClassName: "hot-session-col",
+      cellClassName: "fw-semibold text-nowrap hot-session-col",
+      render: (row) => <code>{row.session_id}</code>,
+    },
+    {
+      key: "agent_id",
+      label: "agente",
+      cellClassName: "text-nowrap",
+      render: (row) => (
+        <span className="badge bg-info bg-opacity-25 text-info">{row.agent_id || "default"}</span>
+      ),
+    },
+    {
+      key: "source",
+      label: "source",
+      render: (row) => (
+        <span className={`badge ${sourceBadge(row.source)}`}>{row.source || "—"}</span>
+      ),
+    },
+    {
+      key: "model",
+      label: "model",
+      cellClassName: "text-nowrap",
+      render: (row) => row.model || "—",
+    },
+    {
+      key: "title",
+      label: "title",
+      cellStyle: { minWidth: 200 },
+      render: (row) => row.title || "—",
+    },
+    {
+      key: "estimated_cost_usd",
+      label: "estimated_cost_usd",
+      align: "end",
+      cellClassName: "text-nowrap",
+      render: (row) => `$${(row.estimated_cost_usd ?? 0).toFixed(4)}`,
+    },
+    {
+      key: "estimated_cost_mxn",
+      label: (
+        <>
+          estimated_cost_mxn
+          {mxnRate ? (
+            <div className="fw-normal text-secondary" style={{ fontSize: "0.7rem" }}>
+              TC ${mxnRate.toFixed(2)}
+            </div>
+          ) : null}
+        </>
+      ),
+      align: "end",
+      sortValue: (row) => row.estimated_cost_usd ?? 0,
+      cellClassName: "text-nowrap text-success fw-semibold",
+      render: (row) =>
+        mxnRate ? `$${((row.estimated_cost_usd ?? 0) * mxnRate).toFixed(4)} MXN` : "—",
+    },
+    {
+      key: "actual_cost_usd",
+      label: "actual_cost_usd",
+      align: "end",
+      cellClassName: "text-nowrap fw-semibold text-warning",
+      render: (row) =>
+        row.actual_cost_usd !== null && row.actual_cost_usd !== undefined
+          ? `$${row.actual_cost_usd.toFixed(4)}`
+          : "Pendiente",
+    },
+    {
+      key: "message_count",
+      label: "message_count",
+      align: "end",
+      cellClassName: "fw-semibold",
+      render: (row) => row.message_count ?? 0,
+    },
+    {
+      key: "input_tokens",
+      label: "input_tokens",
+      align: "end",
+      render: (row) => (row.input_tokens ?? 0).toLocaleString("es-MX"),
+    },
+    {
+      key: "output_tokens",
+      label: "output_tokens",
+      align: "end",
+      render: (row) => (row.output_tokens ?? 0).toLocaleString("es-MX"),
+    },
+    {
+      key: "cache_read_tokens",
+      label: "cache_read / write",
+      align: "end",
+      cellClassName: "text-nowrap",
+      render: (row) => `${row.cache_read_tokens ?? 0} / ${row.cache_write_tokens ?? 0}`,
+    },
+    {
+      key: "reasoning_tokens",
+      label: "reasoning_tokens",
+      align: "end",
+      render: (row) => row.reasoning_tokens ?? 0,
+    },
+    {
+      key: "user_id",
+      label: "user_id",
+      cellClassName: "text-nowrap",
+      render: (row) => <code>{row.user_id || "—"}</code>,
+    },
+    {
+      key: "parent_session_id",
+      label: "parent_session_id",
+      cellClassName: "text-nowrap",
+      render: (row) => (row.parent_session_id ? <code>{row.parent_session_id}</code> : "—"),
+    },
+    {
+      key: "started_at",
+      label: "started_at",
+      sortValue: (row) => toUnixSeconds(row.started_at) ?? -Infinity,
+      cellClassName: "text-nowrap",
+      render: (row) => formatUnix(row.started_at),
+    },
+    {
+      key: "ended_at",
+      label: "ended_at",
+      sortValue: (row) => toUnixSeconds(row.ended_at) ?? -Infinity,
+      cellClassName: "text-nowrap",
+      render: (row) =>
+        row.ended_at ? (
+          formatUnix(row.ended_at)
+        ) : (
+          <span className="badge bg-success bg-opacity-25 text-success">Activa</span>
+        ),
+    },
+  ];
 
   return (
     <div className="container-fluid px-3 px-lg-4 py-4">
@@ -415,207 +491,27 @@ export default function AgentesSesiones() {
 
       {/* Tabla DtoSession Real */}
       <div className="hot-card p-3">
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          <div className="input-group input-group-sm" style={{ maxWidth: 340 }}>
-            <span className="input-group-text">
-              <i className="bi bi-search"></i>
-            </span>
-            <input
-              type="text"
-              className="form-control"
-              placeholder="Buscar session_id, título o modelo..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {search ? (
-              <button
-                type="button"
-                className="btn btn-outline-secondary"
-                onClick={() => setSearch("")}
-                title="Limpiar búsqueda"
-              >
-                <i className="bi bi-x"></i>
-              </button>
-            ) : null}
-          </div>
-          <button
-            className="btn btn-success btn-sm d-flex align-items-center gap-2 shadow-sm fw-semibold"
-            onClick={handleDownloadExcel}
-            disabled={loading || csvRows.length === 0}
-          >
-            <i className="bi bi-file-earmark-excel"></i>
-            Descargar Excel ({csvRows.length})
-          </button>
-        </div>
-        <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0 small">
-            <thead>
-              <tr>
-                <ResizableTh
-                  role="button"
-                  className="hot-sticky-col hot-session-col"
-                  onClick={() => handleSort("session_id")}
-                >
-                  session_id {renderSortIcon("session_id")}
-                </ResizableTh>
-                <ResizableTh role="button" onClick={() => handleSort("agent_id")}>
-                  agente {renderSortIcon("agent_id")}
-                </ResizableTh>
-                <ResizableTh role="button" onClick={() => handleSort("source")}>
-                  source {renderSortIcon("source")}
-                </ResizableTh>
-                <ResizableTh role="button" onClick={() => handleSort("model")}>
-                  model {renderSortIcon("model")}
-                </ResizableTh>
-                <ResizableTh role="button" onClick={() => handleSort("title")}>
-                  title {renderSortIcon("title")}
-                </ResizableTh>
-                <ResizableTh
-                  role="button"
-                  className="text-end"
-                  onClick={() => handleSort("estimated_cost_usd")}
-                >
-                  estimated_cost_usd {renderSortIcon("estimated_cost_usd")}
-                </ResizableTh>
-                <ResizableTh
-                  role="button"
-                  className="text-end"
-                  onClick={() => handleSort("estimated_cost_mxn")}
-                >
-                  estimated_cost_mxn {renderSortIcon("estimated_cost_mxn")}
-                  {mxnRate ? (
-                    <div className="fw-normal text-secondary" style={{ fontSize: "0.7rem" }}>
-                      TC ${mxnRate.toFixed(2)}
-                    </div>
-                  ) : null}
-                </ResizableTh>
-                <ResizableTh
-                  role="button"
-                  className="text-end"
-                  onClick={() => handleSort("actual_cost_usd")}
-                >
-                  actual_cost_usd {renderSortIcon("actual_cost_usd")}
-                </ResizableTh>
-                <ResizableTh
-                  role="button"
-                  className="text-end"
-                  onClick={() => handleSort("message_count")}
-                >
-                  message_count {renderSortIcon("message_count")}
-                </ResizableTh>
-                <ResizableTh
-                  role="button"
-                  className="text-end"
-                  onClick={() => handleSort("input_tokens")}
-                >
-                  input_tokens {renderSortIcon("input_tokens")}
-                </ResizableTh>
-                <ResizableTh
-                  role="button"
-                  className="text-end"
-                  onClick={() => handleSort("output_tokens")}
-                >
-                  output_tokens {renderSortIcon("output_tokens")}
-                </ResizableTh>
-                <ResizableTh
-                  role="button"
-                  className="text-end"
-                  onClick={() => handleSort("cache_read_tokens")}
-                >
-                  cache_read / write {renderSortIcon("cache_read_tokens")}
-                </ResizableTh>
-                <ResizableTh
-                  role="button"
-                  className="text-end"
-                  onClick={() => handleSort("reasoning_tokens")}
-                >
-                  reasoning_tokens {renderSortIcon("reasoning_tokens")}
-                </ResizableTh>
-                <ResizableTh role="button" onClick={() => handleSort("user_id")}>
-                  user_id {renderSortIcon("user_id")}
-                </ResizableTh>
-                <ResizableTh role="button" onClick={() => handleSort("parent_session_id")}>
-                  parent_session_id {renderSortIcon("parent_session_id")}
-                </ResizableTh>
-                <ResizableTh role="button" onClick={() => handleSort("started_at")}>
-                  started_at {renderSortIcon("started_at")}
-                </ResizableTh>
-                <ResizableTh role="button" onClick={() => handleSort("ended_at")}>
-                  ended_at {renderSortIcon("ended_at")}
-                </ResizableTh>
-              </tr>
-            </thead>
-            <tbody>
-              {loading && sessions.length === 0 ? (
-                <tr>
-                  <td colSpan={16} className="text-center text-secondary py-4">
-                    Cargando sesiones reales...
-                  </td>
-                </tr>
-              ) : filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={17} className="text-center text-secondary py-4">
-                    Sin sesiones registradas en la base de datos o que coincidan con el filtro.
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((row) => (
-                  <tr key={`${row.agent_id || "default"}-${row.session_id}`}>
-                    <td className="fw-semibold text-nowrap hot-sticky-col hot-session-col">
-                      <code>{row.session_id}</code>
-                    </td>
-                    <td className="text-nowrap">
-                      <span className="badge bg-info bg-opacity-25 text-info">
-                        {row.agent_id || "default"}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={`badge ${sourceBadge(row.source)}`}>
-                        {row.source || "—"}
-                      </span>
-                    </td>
-                    <td className="text-nowrap">{row.model || "—"}</td>
-                    <td style={{ minWidth: 200 }}>{row.title || "—"}</td>
-                    <td className="text-end text-nowrap">
-                      ${(row.estimated_cost_usd ?? 0).toFixed(4)}
-                    </td>
-                    <td className="text-end text-nowrap text-success fw-semibold">
-                      {mxnRate
-                        ? `$${((row.estimated_cost_usd ?? 0) * mxnRate).toFixed(4)} MXN`
-                        : "—"}
-                    </td>
-                    <td className="text-end text-nowrap fw-semibold text-warning">
-                      {row.actual_cost_usd !== null && row.actual_cost_usd !== undefined
-                        ? `$${row.actual_cost_usd.toFixed(4)}`
-                        : "Pendiente"}
-                    </td>
-                    <td className="text-end fw-semibold">{row.message_count ?? 0}</td>
-                    <td className="text-end">{(row.input_tokens ?? 0).toLocaleString("es-MX")}</td>
-                    <td className="text-end">{(row.output_tokens ?? 0).toLocaleString("es-MX")}</td>
-                    <td className="text-end text-nowrap">
-                      {row.cache_read_tokens ?? 0} / {row.cache_write_tokens ?? 0}
-                    </td>
-                    <td className="text-end">{row.reasoning_tokens ?? 0}</td>
-                    <td className="text-nowrap">
-                      <code>{row.user_id || "—"}</code>
-                    </td>
-                    <td className="text-nowrap">
-                      {row.parent_session_id ? <code>{row.parent_session_id}</code> : "—"}
-                    </td>
-                    <td className="text-nowrap">{formatUnix(row.started_at)}</td>
-                    <td className="text-nowrap">
-                      {row.ended_at ? (
-                        formatUnix(row.ended_at)
-                      ) : (
-                        <span className="badge bg-success bg-opacity-25 text-success">Activa</span>
-                      )}
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <HotTable
+          columns={sessionColumns}
+          data={filtered}
+          rowKey={(row) => `${row.agent_id || "default"}-${row.session_id}`}
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Buscar session_id, título o modelo..."
+          toolbarRight={
+            <button
+              className="btn btn-success btn-sm d-flex align-items-center gap-2 shadow-sm fw-semibold"
+              onClick={handleDownloadExcel}
+              disabled={loading || csvRows.length === 0}
+            >
+              <i className="bi bi-file-earmark-excel"></i>
+              Descargar Excel ({csvRows.length})
+            </button>
+          }
+          loading={loading}
+          loadingText="Cargando sesiones reales..."
+          emptyText="Sin sesiones registradas en la base de datos o que coincidan con el filtro."
+        />
       </div>
     </div>
   );

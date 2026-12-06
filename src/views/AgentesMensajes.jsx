@@ -568,22 +568,16 @@ export default function AgentesMensajes() {
             className="form-select form-select-sm"
             value={sourceFilter}
             onChange={(e) => setSourceFilter(e.target.value)}
-            style={{ width: 150 }}
+            style={{ minWidth: 185 }}
           >
             <option value="all">Todos los canales</option>
             <option value="telegram">telegram</option>
             <option value="whatsapp">whatsapp</option>
             <option value="messenger">messenger</option>
+            <option value="api_server">api_server</option>
+            <option value="tui">tui</option>
             <option value="cli">cli</option>
           </select>
-          <input
-            type="text"
-            className="form-control form-control-sm"
-            placeholder="Buscar session_id, título o modelo..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ minWidth: 220 }}
-          />
         </div>
       </div>
 
@@ -628,6 +622,9 @@ export default function AgentesMensajes() {
           columns={conversationColumns}
           data={filteredConversations}
           rowKey={(conv) => `${conv.agentId}-${conv.session_id}`}
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder="Buscar session_id, título o modelo..."
           loading={loadingList}
           loadingText="Cargando conversaciones reales..."
           emptyText="Sin conversaciones que coincidan con el filtro."
@@ -860,6 +857,7 @@ export default function AgentesMensajes() {
                     columns={messageTableColumns}
                     data={filteredMessages}
                     rowKey="id"
+                    searchable={false}
                     emptyText="No hay mensajes registrados para esta sesión o filtro."
                   />
                 )}

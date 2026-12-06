@@ -15,6 +15,12 @@ import ResizableTh from "./ResizableTh";
  *     headerClassName?: string, cellClassName?: string, headerStyle?: object, cellStyle?: object,
  *     render?: (row, rowIndex) => ReactNode }
  * @param {Array<Object>} props.data - Arreglo de filas a renderizar.
+ * @param {boolean} [props.searchable=true] - Muestra la barra de búsqueda arriba de la tabla.
+ * @param {string} [props.searchPlaceholder] - Placeholder del input de búsqueda.
+ * @param {string} [props.searchValue] - Valor controlado de búsqueda (opcional).
+ * @param {Function} [props.onSearchChange] - Callback controlado al cambiar búsqueda (opcional).
+ * @param {Array<string>} [props.searchKeys] - Claves a buscar cuando el filtrado es interno.
+ * @param {ReactNode} [props.toolbarRight] - Contenido opcional a la derecha de la barra superior (ej. botón Excel).
  * @param {string|Function} [props.rowKey] - Propiedad o función (row, index) => key única.
  * @param {boolean} [props.loading] - Indica si está cargando datos.
  * @param {string} [props.loadingText] - Mensaje mostrado cuando loading && data.length === 0.
@@ -30,6 +36,12 @@ export default function HotTable({
   columns = [],
   data = [],
   rowKey,
+  searchable = true,
+  searchPlaceholder = "Buscar en la tabla...",
+  searchValue,
+  onSearchChange,
+  searchKeys,
+  toolbarRight = null,
   loading = false,
   loadingText = "Cargando...",
   emptyText = "Sin registros para mostrar.",
@@ -41,6 +53,34 @@ export default function HotTable({
   wrapperClassName = "",
 }) {
   const [sortConfig, setSortConfig] = useState({ key: null, direction: "asc" });
+  const [internalSearch, setInternalSearch] = useState("");
+
+  const isControlledSearch = searchValue !== undefined && typeof onSearchChange === "function";
+  const activeSearch = isControlledSearch ? searchValue : internalSearch;
+  const handleSearchInput = (val) => {
+    if (isControlledSearch) {
+      onSearchChange(val);
+    } else {
+      setInternalSearch(val);
+    }
+  };
+
+  const filteredData = useMemo(() => {
+    if (isControlledSearch || !searchable) return data;
+    const q = activeSearch.trim().toLowerCase();
+    if (!q || !Array.isArray(data)) return data;
+
+    const keys = Array.isArray(searchKeys) && searchKeys.length > 0
+      ? searchKeys
+      : columns.map((c) => c.sortKey || c.key);
+
+    return data.filter((row) =>
+      keys.some((k) => {
+        const val = row?.[k];
+        return val !== null && val !== undefined && String(val).toLowerCase().includes(q);
+      })
+    );
+  }, [data, columns, searchable, isControlledSearch, activeSearch, searchKeys]);
 
   const handleSort = (col) => {
     if (col.sortable === false) return;
@@ -52,9 +92,9 @@ export default function HotTable({
   };
 
   const sortedData = useMemo(() => {
-    if (!sortConfig.key || !Array.isArray(data) || data.length === 0) return data;
+    if (!sortConfig.key || !Array.isArray(filteredData) || filteredData.length === 0) return filteredData;
     const activeCol = columns.find((c) => c.key === sortConfig.key);
-    if (!activeCol) return data;
+    if (!activeCol) return filteredData;
 
     const getVal = (row) => {
       if (typeof activeCol.sortValue === "function") return activeCol.sortValue(row);
@@ -64,7 +104,7 @@ export default function HotTable({
 
     const dir = sortConfig.direction === "asc" ? 1 : -1;
 
-    return [...data].sort((rowA, rowB) => {
+    return [...filteredData].sort((rowA, rowB) => {
       const a = getVal(rowA);
       const b = getVal(rowB);
 
@@ -83,7 +123,7 @@ export default function HotTable({
         sensitivity: "base",
       }) * dir;
     });
-  }, [data, columns, sortConfig]);
+  }, [filteredData, columns, sortConfig]);
 
   const resolveRowKey = (row, idx) => {
     if (typeof rowKey === "function") return rowKey(row, idx);
@@ -110,7 +150,39 @@ export default function HotTable({
   };
 
   return (
-    <div className={`table-responsive ${wrapperClassName}`.trim()}>
+    <>
+      {(searchable || toolbarRight) && (
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+          {searchable ? (
+            <div className="input-group input-group-sm" style={{ maxWidth: 340 }}>
+              <span className="input-group-text">
+                <i className="bi bi-search"></i>
+              </span>
+              <input
+                type="text"
+                className="form-control"
+                placeholder={searchPlaceholder}
+                value={activeSearch}
+                onChange={(e) => handleSearchInput(e.target.value)}
+              />
+              {activeSearch ? (
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary"
+                  onClick={() => handleSearchInput("")}
+                  title="Limpiar búsqueda"
+                >
+                  <i className="bi bi-x"></i>
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <div />
+          )}
+          {toolbarRight ? <div className="d-flex align-items-center gap-2">{toolbarRight}</div> : null}
+        </div>
+      )}
+      <div className={`table-responsive ${wrapperClassName}`.trim()}>
       <table className={`table table-hover align-middle mb-0 small ${tableClassName}`.trim()}>
         <thead>
           <tr>
@@ -210,6 +282,7 @@ export default function HotTable({
           )}
         </tbody>
       </table>
-    </div>
+      </div>
+    </>
   );
 }
