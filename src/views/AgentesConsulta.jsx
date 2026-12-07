@@ -49,6 +49,133 @@ function ProfileBadges({ profile }) {
           env
         </span>
       )}
+
+      {/* Modal de gestión de skills del agente */}
+      {skillsModalAgent && (
+        <div
+          className="modal fade show d-block"
+          tabIndex="-1"
+          role="dialog"
+          style={{ backgroundColor: "rgba(0, 0, 0, 0.65)" }}
+          onClick={() => !togglingSkillName && setSkillsModalAgent(null)}
+        >
+          <div
+            className="modal-dialog modal-lg modal-dialog-scrollable"
+            role="document"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-content">
+              <div className="modal-header flex-wrap gap-2">
+                <div>
+                  <div className="d-flex align-items-center gap-2">
+                    <i className="bi bi-lightning-charge-fill text-warning fs-5"></i>
+                    <h5 className="modal-title fw-bold mb-0">
+                      Skills · {skillsModalAgent.name}
+                    </h5>
+                  </div>
+                  <div className="small text-secondary mt-1">
+                    {skillsList.filter((s) => s.enabled).length} activas de{" "}
+                    {skillsList.length} (los cambios se guardan en{" "}
+                    <code>skills.disabled</code>)
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn-close"
+                  aria-label="Cerrar"
+                  onClick={() => !togglingSkillName && setSkillsModalAgent(null)}
+                ></button>
+              </div>
+
+              <div className="modal-body" style={{ maxHeight: "65vh" }}>
+                <div className="mb-3">
+                  <input
+                    type="text"
+                    className="form-control form-control-sm"
+                    placeholder="Buscar skill por nombre, categoría o descripción..."
+                    value={skillsSearch}
+                    onChange={(e) => setSkillsSearch(e.target.value)}
+                  />
+                </div>
+
+                {loadingSkills ? (
+                  <div className="text-center text-secondary py-5">
+                    <div className="spinner-border spinner-border-sm me-2"></div>
+                    Cargando skills del agente...
+                  </div>
+                ) : skillsList.length === 0 ? (
+                  <div className="text-center text-secondary py-4">
+                    No se encontraron skills en este perfil.
+                  </div>
+                ) : (
+                  <div className="d-flex flex-column gap-2">
+                    {skillsList
+                      .filter((s) => {
+                        const q = skillsSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          s.name.toLowerCase().includes(q) ||
+                          s.category.toLowerCase().includes(q) ||
+                          (s.description || "").toLowerCase().includes(q)
+                        );
+                      })
+                      .map((skill) => (
+                        <div
+                          key={`${skill.category}-${skill.name}`}
+                          className="hot-card border rounded-3 p-2 px-3 d-flex align-items-center justify-content-between gap-3"
+                        >
+                          <div style={{ minWidth: 0 }}>
+                            <div className="d-flex align-items-center gap-2 flex-wrap">
+                              <span className="fw-semibold">{skill.name}</span>
+                              <span className="badge bg-secondary bg-opacity-25 text-secondary fw-normal">
+                                {skill.category}
+                              </span>
+                              {skill.essential && (
+                                <span className="badge bg-info bg-opacity-25 text-info fw-normal">
+                                  esencial
+                                </span>
+                              )}
+                            </div>
+                            {skill.description && (
+                              <div className="small text-secondary mt-1">
+                                {skill.description}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="form-check form-switch m-0 flex-shrink-0">
+                            <input
+                              className="form-check-input"
+                              type="checkbox"
+                              role="switch"
+                              style={{ cursor: skill.essential ? "not-allowed" : "pointer" }}
+                              checked={Boolean(skill.enabled)}
+                              disabled={
+                                skill.essential || togglingSkillName === skill.name
+                              }
+                              onChange={() => handleToggleSkill(skill)}
+                              aria-label={`Activar o desactivar ${skill.name}`}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setSkillsModalAgent(null)}
+                >
+                  Cerrar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -107,6 +234,11 @@ export default function AgentesConsulta() {
   const [loadingChatModels, setLoadingChatModels] = useState(false);
   const [agentModelsMap, setAgentModelsMap] = useState({});
   const [savingModelId, setSavingModelId] = useState(null);
+  const [skillsModalAgent, setSkillsModalAgent] = useState(null);
+  const [skillsList, setSkillsList] = useState([]);
+  const [loadingSkills, setLoadingSkills] = useState(false);
+  const [skillsSearch, setSkillsSearch] = useState("");
+  const [togglingSkillName, setTogglingSkillName] = useState(null);
   const chatEndRef = useRef(null);
 
   const renderModelOptgroups = (groups, fallbackModel, isLoading) => {
@@ -334,6 +466,47 @@ export default function AgentesConsulta() {
       toast.error(`No se pudo guardar el modelo: ${msg}`);
     } finally {
       setSavingModelId(null);
+    }
+  };
+
+  const openSkillsModal = async (profile) => {
+    setSkillsModalAgent(profile);
+    setSkillsList([]);
+    setSkillsSearch("");
+    setLoadingSkills(true);
+    try {
+      const { data } = await api.get(
+        `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(profile.id)}/skills`
+      );
+      setSkillsList(Array.isArray(data?.skills) ? data.skills : []);
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`Error cargando skills: ${msg}`);
+    } finally {
+      setLoadingSkills(false);
+    }
+  };
+
+  const handleToggleSkill = async (skill) => {
+    if (!skillsModalAgent?.id || skill.essential || togglingSkillName) return;
+    const nextEnabled = !skill.enabled;
+    setTogglingSkillName(skill.name);
+    try {
+      await api.patch(
+        `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(skillsModalAgent.id)}/skills`,
+        { skillName: skill.name, enabled: nextEnabled }
+      );
+      setSkillsList((prev) =>
+        prev.map((s) => (s.name === skill.name ? { ...s, enabled: nextEnabled } : s))
+      );
+      toast.success(
+        `Skill "${skill.name}" ${nextEnabled ? "activada" : "desactivada"}`
+      );
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`No se pudo actualizar "${skill.name}": ${msg}`);
+    } finally {
+      setTogglingSkillName(null);
     }
   };
 
@@ -701,10 +874,16 @@ export default function AgentesConsulta() {
                           ></span>
                         )}
                       </div>
-                      <span className="badge bg-secondary bg-opacity-10 text-body border border-secondary-subtle fw-normal px-2 py-1">
+                      <button
+                        type="button"
+                        className="btn btn-sm bg-secondary bg-opacity-10 text-body border border-secondary-subtle fw-normal px-2 py-1"
+                        style={{ fontSize: "0.75rem", lineHeight: 1.2 }}
+                        onClick={() => openSkillsModal(profile)}
+                        title="Ver y activar/desactivar skills de este agente"
+                      >
                         <i className="bi bi-lightning-charge me-1 text-warning"></i>
                         {profile.skillsCount ?? 0} skills
-                      </span>
+                      </button>
                     </div>
 
                     {/* 3. Canales conectados */}
@@ -1042,6 +1221,133 @@ export default function AgentesConsulta() {
                     Enviar
                   </button>
                 </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de gestión de skills del agente */}
+      {skillsModalAgent && (
+        <div
+          className="modal fade show d-block"
+          tabIndex="-1"
+          role="dialog"
+          style={{ backgroundColor: "rgba(0, 0, 0, 0.65)" }}
+          onClick={() => !togglingSkillName && setSkillsModalAgent(null)}
+        >
+          <div
+            className="modal-dialog modal-lg modal-dialog-scrollable"
+            role="document"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-content">
+              <div className="modal-header flex-wrap gap-2">
+                <div>
+                  <div className="d-flex align-items-center gap-2">
+                    <i className="bi bi-lightning-charge-fill text-warning fs-5"></i>
+                    <h5 className="modal-title fw-bold mb-0">
+                      Skills · {skillsModalAgent.name}
+                    </h5>
+                  </div>
+                  <div className="small text-secondary mt-1">
+                    {skillsList.filter((s) => s.enabled).length} activas de{" "}
+                    {skillsList.length} (los cambios se guardan en{" "}
+                    <code>skills.disabled</code>)
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn-close"
+                  aria-label="Cerrar"
+                  onClick={() => !togglingSkillName && setSkillsModalAgent(null)}
+                ></button>
+              </div>
+
+              <div className="modal-body" style={{ maxHeight: "65vh" }}>
+                <div className="mb-3">
+                  <input
+                    type="text"
+                    className="form-control form-control-sm"
+                    placeholder="Buscar skill por nombre, categoría o descripción..."
+                    value={skillsSearch}
+                    onChange={(e) => setSkillsSearch(e.target.value)}
+                  />
+                </div>
+
+                {loadingSkills ? (
+                  <div className="text-center text-secondary py-5">
+                    <div className="spinner-border spinner-border-sm me-2"></div>
+                    Cargando skills del agente...
+                  </div>
+                ) : skillsList.length === 0 ? (
+                  <div className="text-center text-secondary py-4">
+                    No se encontraron skills en este perfil.
+                  </div>
+                ) : (
+                  <div className="d-flex flex-column gap-2">
+                    {skillsList
+                      .filter((s) => {
+                        const q = skillsSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          s.name.toLowerCase().includes(q) ||
+                          s.category.toLowerCase().includes(q) ||
+                          (s.description || "").toLowerCase().includes(q)
+                        );
+                      })
+                      .map((skill) => (
+                        <div
+                          key={`${skill.category}-${skill.name}`}
+                          className="hot-card border rounded-3 p-2 px-3 d-flex align-items-center justify-content-between gap-3"
+                        >
+                          <div style={{ minWidth: 0 }}>
+                            <div className="d-flex align-items-center gap-2 flex-wrap">
+                              <span className="fw-semibold">{skill.name}</span>
+                              <span className="badge bg-secondary bg-opacity-25 text-secondary fw-normal">
+                                {skill.category}
+                              </span>
+                              {skill.essential && (
+                                <span className="badge bg-info bg-opacity-25 text-info fw-normal">
+                                  esencial
+                                </span>
+                              )}
+                            </div>
+                            {skill.description && (
+                              <div className="small text-secondary mt-1">
+                                {skill.description}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="form-check form-switch m-0 flex-shrink-0">
+                            <input
+                              className="form-check-input"
+                              type="checkbox"
+                              role="switch"
+                              style={{ cursor: skill.essential ? "not-allowed" : "pointer" }}
+                              checked={Boolean(skill.enabled)}
+                              disabled={
+                                skill.essential || togglingSkillName === skill.name
+                              }
+                              onChange={() => handleToggleSkill(skill)}
+                              aria-label={`Activar o desactivar ${skill.name}`}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setSkillsModalAgent(null)}
+                >
+                  Cerrar
+                </button>
               </div>
             </div>
           </div>
