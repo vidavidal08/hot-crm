@@ -59,9 +59,8 @@ function GatewayStatus({ status, version }) {
   return (
     <div className="d-flex align-items-center justify-content-between gap-2">
       <div
-        className={`d-inline-flex align-items-center gap-2 small fw-medium ${
-          isRunning ? "text-success" : "text-warning"
-        }`}
+        className={`d-inline-flex align-items-center gap-2 small fw-medium ${isRunning ? "text-success" : "text-warning"
+          }`}
       >
         <span
           className="rounded-circle d-inline-block"
@@ -430,8 +429,8 @@ export default function AgentesConsulta() {
       !isAllClients && selectedClientId
         ? String(selectedClientId)
         : clients[0]?.id_cliente
-        ? String(clients[0].id_cliente)
-        : "";
+          ? String(clients[0].id_cliente)
+          : "";
     const matchedClient = clients.find(
       (c) => String(c.id_cliente) === preselectedId
     );
@@ -505,6 +504,8 @@ export default function AgentesConsulta() {
         port: data?.port,
         isActive: isReady,
       });
+      setShowCreateModal(false);
+      setCreatedAgentInfo(null);
       toast.success(
         `Agente "${data?.name || createForm.name}" creado y listo en puerto ${data?.port || ""}`
       );
@@ -553,7 +554,7 @@ export default function AgentesConsulta() {
     loadProfiles();
     fetchUsdToMxnRate()
       .then(setMxnRate)
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const isRevealed = (id) => showAllSensitive || Boolean(revealedMap[id]);
@@ -788,9 +789,8 @@ export default function AgentesConsulta() {
 
           <button
             type="button"
-            className={`btn btn-sm d-flex align-items-center gap-1 ${
-              showAllSensitive ? "btn-warning" : "btn-outline-secondary"
-            }`}
+            className={`btn btn-sm d-flex align-items-center gap-1 ${showAllSensitive ? "btn-warning" : "btn-outline-secondary"
+              }`}
             onClick={toggleAllSensitive}
             title="Mostrar u ocultar datos extra (puerto, consumo y ruta)"
           >
@@ -983,17 +983,15 @@ export default function AgentesConsulta() {
                           return (
                             <span
                               key={pl.name}
-                              className={`badge rounded-pill fw-normal px-2 py-1 ${
-                                connected
-                                  ? "bg-success bg-opacity-25 text-success"
-                                  : "bg-secondary bg-opacity-10 text-secondary"
-                              }`}
+                              className={`badge rounded-pill fw-normal px-2 py-1 ${connected
+                                ? "bg-success bg-opacity-25 text-success"
+                                : "bg-secondary bg-opacity-10 text-secondary"
+                                }`}
                               style={{ fontSize: "0.72rem" }}
                             >
                               <i
-                                className={`bi ${
-                                  connected ? "bi-plug-fill" : "bi-plug"
-                                } me-1`}
+                                className={`bi ${connected ? "bi-plug-fill" : "bi-plug"
+                                  } me-1`}
                               ></i>
                               {pl.name}: {pl.state}
                             </span>
@@ -1250,13 +1248,12 @@ export default function AgentesConsulta() {
                           className={`d-flex flex-column ${isUser ? "align-items-end" : "align-items-start"}`}
                         >
                           <div
-                            className={`rounded-3 p-3 shadow-sm ${
-                              isUser
-                                ? "bg-primary bg-opacity-25 border border-primary border-opacity-50"
-                                : isError
-                                  ? "bg-danger bg-opacity-10 border border-danger border-opacity-50 text-danger"
-                                  : "hot-card border"
-                            }`}
+                            className={`rounded-3 p-3 shadow-sm ${isUser
+                              ? "bg-primary bg-opacity-25 border border-primary border-opacity-50"
+                              : isError
+                                ? "bg-danger bg-opacity-10 border border-danger border-opacity-50 text-danger"
+                                : "hot-card border"
+                              }`}
                             style={{ maxWidth: "85%", minWidth: 180 }}
                           >
                             <div className="d-flex justify-content-between align-items-center gap-3 mb-1 small text-secondary">
@@ -1697,9 +1694,8 @@ export default function AgentesConsulta() {
                     onClick={() => setShowCreateAdvanced((prev) => !prev)}
                   >
                     <i
-                      className={`bi ${
-                        showCreateAdvanced ? "bi-chevron-up" : "bi-chevron-down"
-                      } me-1`}
+                      className={`bi ${showCreateAdvanced ? "bi-chevron-up" : "bi-chevron-down"
+                        } me-1`}
                     ></i>
                     Opciones avanzadas (API Key propia)
                   </button>
