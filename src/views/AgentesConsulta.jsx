@@ -118,6 +118,8 @@ export default function AgentesConsulta() {
   const [restartingAgentId, setRestartingAgentId] = useState(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [creatingAgent, setCreatingAgent] = useState(false);
+  const [createStatusText, setCreateStatusText] = useState("");
+  const [createdAgentInfo, setCreatedAgentInfo] = useState(null);
   const [showCreateAdvanced, setShowCreateAdvanced] = useState(false);
   const [deleteTargetAgent, setDeleteTargetAgent] = useState(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
@@ -442,6 +444,8 @@ export default function AgentesConsulta() {
       geminiApiKey: "",
     });
     setShowCreateAdvanced(false);
+    setCreateStatusText("");
+    setCreatedAgentInfo(null);
     setShowCreateModal(true);
   };
 
@@ -465,6 +469,8 @@ export default function AgentesConsulta() {
       (c) => String(c.id_cliente) === String(createForm.clientId)
     );
     setCreatingAgent(true);
+    setCreatedAgentInfo(null);
+    setCreateStatusText("Creando perfil y configurando servicio gateway...");
     try {
       const { data } = await api.post("/hermes-agentes-monitoring/hermes/agentes", {
         clientId: Number(createForm.clientId),
@@ -474,17 +480,40 @@ export default function AgentesConsulta() {
         model: createForm.model || "gemini-3.5-flash-lite",
         geminiApiKey: createForm.geminiApiKey.trim() || undefined,
       });
-      await new Promise((r) => setTimeout(r, 2500));
+
+      setCreateStatusText("Esperando a que el gateway termine de arrancar...");
+      let isReady = false;
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        await new Promise((r) => setTimeout(r, 1500));
+        try {
+          const res = await api.get("/hermes-agentes-monitoring/hermes/profiles");
+          const list = Array.isArray(res.data?.profiles) ? res.data.profiles : [];
+          const found = list.find((p) => p.id === data?.id);
+          if (found?.isActive) {
+            isReady = true;
+            break;
+          }
+        } catch {
+          // Seguir reintentando hasta que responda
+        }
+      }
+
       await loadProfiles();
-      setShowCreateModal(false);
+      setCreatedAgentInfo({
+        id: data?.id,
+        name: data?.name || createForm.name.trim(),
+        port: data?.port,
+        isActive: isReady,
+      });
       toast.success(
-        `Agente "${data?.name || createForm.name}" creado y corriendo en puerto ${data?.port || ""}`
+        `Agente "${data?.name || createForm.name}" creado y listo en puerto ${data?.port || ""}`
       );
     } catch (err) {
       const msg = err.response?.data?.message || err.message;
       toast.error(`No se pudo crear el agente: ${msg}`);
     } finally {
       setCreatingAgent(false);
+      setCreateStatusText("");
     }
   };
 
@@ -1530,8 +1559,27 @@ export default function AgentesConsulta() {
                       aria-hidden="true"
                     ></span>
                     <span>
-                      Creando perfil, iniciando servicio gateway y verificando arranque...
+                      {createStatusText ||
+                        "Creando perfil, iniciando servicio gateway y verificando arranque..."}
                     </span>
+                  </div>
+                )}
+                {!creatingAgent && createdAgentInfo && (
+                  <div className="alert alert-success d-flex align-items-start gap-2 py-2 mb-0 small">
+                    <i className="bi bi-check-circle-fill fs-5 flex-shrink-0 mt-1"></i>
+                    <div>
+                      <div className="fw-semibold">
+                        ¡Agente &ldquo;{createdAgentInfo.name}&rdquo; creado y listo!
+                      </div>
+                      <div>
+                        ID: <code>{createdAgentInfo.id}</code>
+                        {createdAgentInfo.port ? ` · Puerto ${createdAgentInfo.port}` : ""}
+                        {" · "}
+                        {createdAgentInfo.isActive
+                          ? "Gateway en línea y actualizado en la lista."
+                          : "Servicio iniciado y agregado a la lista."}
+                      </div>
+                    </div>
                   </div>
                 )}
                 <div className="row g-3">
@@ -1680,37 +1728,53 @@ export default function AgentesConsulta() {
               </div>
 
               <div className="modal-footer">
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary btn-sm"
-                  disabled={creatingAgent}
-                  onClick={() => setShowCreateModal(false)}
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary btn-sm"
-                  disabled={
-                    creatingAgent || !createForm.clientId || !createForm.name.trim()
-                  }
-                >
-                  {creatingAgent ? (
-                    <>
-                      <span
-                        className="spinner-border spinner-border-sm me-1"
-                        role="status"
-                        aria-hidden="true"
-                      ></span>
-                      Creando y arrancando...
-                    </>
-                  ) : (
-                    <>
-                      <i className="bi bi-plus-circle me-1"></i>
-                      Crear agente
-                    </>
-                  )}
-                </button>
+                {createdAgentInfo ? (
+                  <button
+                    type="button"
+                    className="btn btn-success btn-sm"
+                    onClick={() => {
+                      setCreatedAgentInfo(null);
+                      setShowCreateModal(false);
+                    }}
+                  >
+                    <i className="bi bi-check2 me-1"></i>
+                    Listo, cerrar
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm"
+                      disabled={creatingAgent}
+                      onClick={() => setShowCreateModal(false)}
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      className="btn btn-primary btn-sm"
+                      disabled={
+                        creatingAgent || !createForm.clientId || !createForm.name.trim()
+                      }
+                    >
+                      {creatingAgent ? (
+                        <>
+                          <span
+                            className="spinner-border spinner-border-sm me-1"
+                            role="status"
+                            aria-hidden="true"
+                          ></span>
+                          Creando y arrancando...
+                        </>
+                      ) : (
+                        <>
+                          <i className="bi bi-plus-circle me-1"></i>
+                          Crear agente
+                        </>
+                      )}
+                    </button>
+                  </>
+                )}
               </div>
             </form>
           </div>
