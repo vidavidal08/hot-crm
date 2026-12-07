@@ -183,7 +183,19 @@ export default function Header({
               </NavLink>
             </li>
 
-            {/* 2. Submenú Agentes Monitoring */}
+            {/* 2. Clientes */}
+            <li className="nav-item">
+              <NavLink
+                className="nav-link hot-nav-link hot-sidebar-link"
+                to="/crm/clientes"
+                onClick={closeMobile}
+              >
+                <i className="bi bi-building-check"></i>
+                <span>{t.clients}</span>
+              </NavLink>
+            </li>
+
+            {/* 3. Submenú Agentes Monitoring */}
             <li className="nav-item">
               <button
                 type="button"
@@ -216,17 +228,6 @@ export default function Header({
                   ))}
                 </ul>
               )}
-            </li>
-
-            <li className="nav-item">
-              <NavLink
-                className="nav-link hot-nav-link hot-sidebar-link"
-                to="/crm/clientes"
-                onClick={closeMobile}
-              >
-                <i className="bi bi-building-check"></i>
-                <span>{t.clients}</span>
-              </NavLink>
             </li>
 
             {/* Submenú Hot Scanner */}

@@ -97,6 +97,14 @@ export default function AgentesConsulta() {
   const [chatMessages, setChatMessages] = useState([]);
   const [chatInput, setChatInput] = useState("");
   const [chatLoading, setChatLoading] = useState(false);
+  const [chatModel, setChatModel] = useState("");
+  const [chatBaseModel, setChatBaseModel] = useState("");
+  const [chatModelGroups, setChatModelGroups] = useState({
+    economicos: [],
+    intermedios: [],
+    gama_alta: [],
+  });
+  const [loadingChatModels, setLoadingChatModels] = useState(false);
   const chatEndRef = useRef(null);
 
   const canChatWithAgent = (profile) =>
@@ -106,18 +114,66 @@ export default function AgentesConsulta() {
       ? profile.platforms.some((pl) => pl.name === "api_server" && pl.state === "connected")
       : true);
 
-  const openChatModal = (profile) => {
+  const syncAgentCardModel = (agentId, nextModel) => {
+    setProfiles((prev) =>
+      prev.map((p) => (p.id === agentId ? { ...p, model: nextModel } : p))
+    );
+  };
+
+  const openChatModal = async (profile) => {
+    const initialModel = profile?.model || "gemini-3.5-flash-lite";
     setChatAgent(profile);
     setChatSessionId(`crm-chat-${Date.now()}`);
     setChatMessages([]);
     setChatInput("");
     setChatLoading(false);
+    setChatModel(initialModel);
+    setChatBaseModel(initialModel);
+    setChatModelGroups({ economicos: [], intermedios: [], gama_alta: [] });
+    setLoadingChatModels(true);
+
+    try {
+      const { data } = await api.get(
+        `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(profile.id)}/models`
+      );
+      if (data?.groups) {
+        setChatModelGroups(data.groups);
+      }
+      if (data?.defaultModel) {
+        setChatModel(data.defaultModel);
+        setChatBaseModel(data.defaultModel);
+      }
+    } catch {
+      // Si falla el listado, mantenemos el modelo actual del perfil
+    } finally {
+      setLoadingChatModels(false);
+    }
+  };
+
+  const closeChatModal = () => {
+    if (chatLoading) return;
+    if (chatAgent?.id && chatBaseModel) {
+      syncAgentCardModel(chatAgent.id, chatBaseModel);
+    }
+    setChatAgent(null);
+  };
+
+  const handleChatModelChange = (nextModel) => {
+    setChatModel(nextModel);
+    if (chatAgent?.id) {
+      setChatAgent((prev) => (prev ? { ...prev, model: nextModel } : prev));
+      syncAgentCardModel(chatAgent.id, nextModel);
+    }
   };
 
   const handleNewChatSession = () => {
+    const resetModel = chatBaseModel || chatModel;
     setChatSessionId(`crm-chat-${Date.now()}`);
     setChatMessages([]);
     setChatInput("");
+    if (resetModel) {
+      handleChatModelChange(resetModel);
+    }
     toast.success("Nueva sesión iniciada");
   };
 
@@ -148,6 +204,7 @@ export default function AgentesConsulta() {
           message: text,
           sessionId: chatSessionId,
           history: historyForApi,
+          model: chatModel || undefined,
         }
       );
 
@@ -747,7 +804,7 @@ export default function AgentesConsulta() {
           tabIndex="-1"
           role="dialog"
           style={{ backgroundColor: "rgba(0, 0, 0, 0.65)" }}
-          onClick={() => !chatLoading && setChatAgent(null)}
+          onClick={closeChatModal}
         >
           <div
             className="modal-dialog modal-lg modal-dialog-scrollable"
@@ -765,11 +822,57 @@ export default function AgentesConsulta() {
                     </span>
                   </div>
                   <div className="small text-secondary mt-1">
-                    {chatAgent.model || "hermes-agent"} · Sesión: <code>{chatSessionId}</code>
+                    {chatModel || chatAgent.model || "hermes-agent"} · Sesión: <code>{chatSessionId}</code>
                   </div>
                 </div>
 
-                <div className="d-flex align-items-center gap-2 ms-auto">
+                <div className="d-flex align-items-center gap-2 ms-auto flex-wrap">
+                  <select
+                    className="form-select form-select-sm"
+                    style={{ minWidth: 210, maxWidth: 260 }}
+                    value={chatModel}
+                    onChange={(e) => handleChatModelChange(e.target.value)}
+                    disabled={chatLoading || loadingChatModels}
+                    title="Cambiar modelo para esta conversación"
+                    aria-label="Modelo de la conversación"
+                  >
+                    {chatModelGroups.economicos?.length > 0 && (
+                      <optgroup label="Económicos / rápidos">
+                        {chatModelGroups.economicos.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.id}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {chatModelGroups.intermedios?.length > 0 && (
+                      <optgroup label="Intermedios / Pro">
+                        {chatModelGroups.intermedios.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.id}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {chatModelGroups.gama_alta?.length > 0 && (
+                      <optgroup label="Gama alta">
+                        {chatModelGroups.gama_alta.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.id}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {!chatModelGroups.economicos?.length &&
+                      !chatModelGroups.intermedios?.length &&
+                      !chatModelGroups.gama_alta?.length && (
+                        <option value={chatModel || "gemini-3.5-flash-lite"}>
+                          {loadingChatModels
+                            ? "Cargando modelos..."
+                            : chatModel || "gemini-3.5-flash-lite"}
+                        </option>
+                      )}
+                  </select>
                   <button
                     type="button"
                     className="btn btn-outline-secondary btn-sm"
@@ -784,7 +887,7 @@ export default function AgentesConsulta() {
                     type="button"
                     className="btn-close"
                     aria-label="Cerrar"
-                    onClick={() => setChatAgent(null)}
+                    onClick={closeChatModal}
                   ></button>
                 </div>
               </div>
