@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import { fetchUsdToMxnRate } from "../services/exchangeRate";
+import { useClient } from "../context/ClientContext";
 import HotTable from "../componentes/HotTable";
 
 function formatDate(val) {
@@ -83,6 +84,7 @@ function GatewayStatus({ status, version }) {
 
 export default function AgentesConsulta() {
   const navigate = useNavigate();
+  const { clients, selectedClientId, isAllClients } = useClient();
   const [profiles, setProfiles] = useState([]);
   const [loading, setLoading] = useState(false);
   const [viewMode, setViewMode] = useState("cards"); // "cards" | "list"
@@ -114,6 +116,17 @@ export default function AgentesConsulta() {
   const [togglingSkillName, setTogglingSkillName] = useState(null);
   const [restartTargetAgent, setRestartTargetAgent] = useState(null);
   const [restartingAgentId, setRestartingAgentId] = useState(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [creatingAgent, setCreatingAgent] = useState(false);
+  const [showCreateAdvanced, setShowCreateAdvanced] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    clientId: "",
+    name: "",
+    businessContext: "",
+    model: "gemini-3.5-flash-lite",
+    geminiApiKey: "",
+    telegramBotToken: "",
+  });
   const chatEndRef = useRef(null);
 
   const renderModelOptgroups = (groups, fallbackModel, isLoading) => {
@@ -404,6 +417,74 @@ export default function AgentesConsulta() {
     }
   };
 
+  const getClientDisplayName = (c) =>
+    c?.nombre_comercial || c?.nombre_contacto || `Cliente #${c?.id_cliente}`;
+
+  const openCreateAgentModal = () => {
+    const preselectedId =
+      !isAllClients && selectedClientId
+        ? String(selectedClientId)
+        : clients[0]?.id_cliente
+        ? String(clients[0].id_cliente)
+        : "";
+    const matchedClient = clients.find(
+      (c) => String(c.id_cliente) === preselectedId
+    );
+    setCreateForm({
+      clientId: preselectedId,
+      name: matchedClient ? `Agente ${getClientDisplayName(matchedClient)}` : "",
+      businessContext: "",
+      model: "gemini-3.5-flash-lite",
+      geminiApiKey: "",
+      telegramBotToken: "",
+    });
+    setShowCreateAdvanced(false);
+    setShowCreateModal(true);
+  };
+
+  const handleCreateClientSelect = (nextClientId) => {
+    const matchedClient = clients.find(
+      (c) => String(c.id_cliente) === String(nextClientId)
+    );
+    setCreateForm((prev) => ({
+      ...prev,
+      clientId: nextClientId,
+      name: matchedClient
+        ? `Agente ${getClientDisplayName(matchedClient)}`
+        : prev.name,
+    }));
+  };
+
+  const handleCreateAgentSubmit = async (e) => {
+    e.preventDefault();
+    if (!createForm.clientId || !createForm.name.trim() || creatingAgent) return;
+    const matchedClient = clients.find(
+      (c) => String(c.id_cliente) === String(createForm.clientId)
+    );
+    setCreatingAgent(true);
+    try {
+      const { data } = await api.post("/hermes-agentes-monitoring/hermes/agentes", {
+        clientId: Number(createForm.clientId),
+        clientName: matchedClient ? getClientDisplayName(matchedClient) : undefined,
+        name: createForm.name.trim(),
+        businessContext: createForm.businessContext.trim() || undefined,
+        model: createForm.model || "gemini-3.5-flash-lite",
+        geminiApiKey: createForm.geminiApiKey.trim() || undefined,
+        telegramBotToken: createForm.telegramBotToken.trim() || undefined,
+      });
+      toast.success(
+        `Agente "${data?.name || createForm.name}" creado en puerto ${data?.port || ""}`
+      );
+      setShowCreateModal(false);
+      await loadProfiles();
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`No se pudo crear el agente: ${msg}`);
+    } finally {
+      setCreatingAgent(false);
+    }
+  };
+
   useEffect(() => {
     loadProfiles();
     fetchUsdToMxnRate()
@@ -633,6 +714,16 @@ export default function AgentesConsulta() {
         <div className="d-flex flex-wrap align-items-center gap-2">
           <button
             type="button"
+            className="btn btn-primary btn-sm d-flex align-items-center gap-1"
+            onClick={openCreateAgentModal}
+            title="Crear un nuevo agente Hermes asociado a un cliente"
+          >
+            <i className="bi bi-plus-circle"></i>
+            Nuevo agente
+          </button>
+
+          <button
+            type="button"
             className={`btn btn-sm d-flex align-items-center gap-1 ${
               showAllSensitive ? "btn-warning" : "btn-outline-secondary"
             }`}
@@ -734,6 +825,12 @@ export default function AgentesConsulta() {
                         <div className="d-flex flex-wrap align-items-center gap-2">
                           <span className="fw-bold fs-5">{profile.name}</span>
                           <ProfileBadges profile={profile} />
+                          {profile.clientName && (
+                            <span className="badge bg-primary bg-opacity-15 text-primary border border-primary border-opacity-25 fw-normal px-2 py-1">
+                              <i className="bi bi-building me-1"></i>
+                              {profile.clientName}
+                            </span>
+                          )}
                         </div>
                         <GatewayStatus status={profile.gatewayStatus} version={profile.version} />
                       </div>
@@ -1341,6 +1438,212 @@ export default function AgentesConsulta() {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal para crear un nuevo agente */}
+      {showCreateModal && (
+        <div
+          className="modal fade show d-block"
+          tabIndex="-1"
+          role="dialog"
+          style={{ backgroundColor: "rgba(0, 0, 0, 0.65)" }}
+          onClick={() => !creatingAgent && setShowCreateModal(false)}
+        >
+          <div
+            className="modal-dialog modal-dialog-centered modal-lg"
+            role="document"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <form className="modal-content" onSubmit={handleCreateAgentSubmit}>
+              <div className="modal-header">
+                <div className="d-flex align-items-center gap-2">
+                  <i className="bi bi-robot text-primary fs-5"></i>
+                  <h5 className="modal-title fw-bold mb-0">Nuevo agente Hermes</h5>
+                </div>
+                <button
+                  type="button"
+                  className="btn-close"
+                  aria-label="Cerrar"
+                  disabled={creatingAgent}
+                  onClick={() => setShowCreateModal(false)}
+                ></button>
+              </div>
+
+              <div className="modal-body d-flex flex-column gap-3">
+                <div className="row g-3">
+                  <div className="col-12 col-md-6">
+                    <label className="form-label small fw-semibold">
+                      Cliente asociado *
+                    </label>
+                    <select
+                      className="form-select form-select-sm"
+                      value={createForm.clientId}
+                      onChange={(e) => handleCreateClientSelect(e.target.value)}
+                      required
+                      disabled={creatingAgent}
+                    >
+                      <option value="">Selecciona un cliente...</option>
+                      {clients.map((c) => (
+                        <option key={c.id_cliente} value={c.id_cliente}>
+                          {getClientDisplayName(c)} (#{c.id_cliente})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="col-12 col-md-6">
+                    <label className="form-label small fw-semibold">
+                      Nombre del agente *
+                    </label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder="Ej. Agente Torre Brasil"
+                      value={createForm.name}
+                      onChange={(e) =>
+                        setCreateForm((prev) => ({ ...prev, name: e.target.value }))
+                      }
+                      required
+                      disabled={creatingAgent}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="form-label small fw-semibold">
+                    Modelo inicial (recomendado económico)
+                  </label>
+                  <select
+                    className="form-select form-select-sm"
+                    value={createForm.model}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({ ...prev, model: e.target.value }))
+                    }
+                    disabled={creatingAgent}
+                  >
+                    {renderModelOptgroups(
+                      Object.values(agentModelsMap)[0] || null,
+                      createForm.model,
+                      false
+                    )}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="form-label small fw-semibold">
+                    Giro / Contexto del negocio (opcional)
+                  </label>
+                  <textarea
+                    className="form-control form-control-sm"
+                    rows={3}
+                    placeholder="Ej. Inmobiliaria en Mérida enfocada en departamentos; responde precios, ubicaciones y agenda citas."
+                    value={createForm.businessContext}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        businessContext: e.target.value,
+                      }))
+                    }
+                    disabled={creatingAgent}
+                  />
+                  <div className="form-text small">
+                    Se guarda en <code>SOUL.md</code> para que el agente conozca su rol desde el primer mensaje.
+                  </div>
+                </div>
+
+                <div>
+                  <button
+                    type="button"
+                    className="btn btn-link btn-sm p-0 text-decoration-none"
+                    onClick={() => setShowCreateAdvanced((prev) => !prev)}
+                  >
+                    <i
+                      className={`bi ${
+                        showCreateAdvanced ? "bi-chevron-up" : "bi-chevron-down"
+                      } me-1`}
+                    ></i>
+                    Opciones avanzadas (API Key propia / Telegram)
+                  </button>
+
+                  {showCreateAdvanced && (
+                    <div className="row g-3 mt-1 pt-2 border-top">
+                      <div className="col-12 col-md-6">
+                        <label className="form-label small">
+                          API Key de Gemini (opcional)
+                        </label>
+                        <input
+                          type="password"
+                          className="form-control form-control-sm"
+                          placeholder="Si la dejas vacía hereda la del sistema"
+                          value={createForm.geminiApiKey}
+                          onChange={(e) =>
+                            setCreateForm((prev) => ({
+                              ...prev,
+                              geminiApiKey: e.target.value,
+                            }))
+                          }
+                          disabled={creatingAgent}
+                        />
+                      </div>
+                      <div className="col-12 col-md-6">
+                        <label className="form-label small">
+                          Token de Telegram (opcional)
+                        </label>
+                        <input
+                          type="password"
+                          className="form-control form-control-sm"
+                          placeholder="123456:ABC-DEF..."
+                          value={createForm.telegramBotToken}
+                          onChange={(e) =>
+                            setCreateForm((prev) => ({
+                              ...prev,
+                              telegramBotToken: e.target.value,
+                            }))
+                          }
+                          disabled={creatingAgent}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm"
+                  disabled={creatingAgent}
+                  onClick={() => setShowCreateModal(false)}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary btn-sm"
+                  disabled={
+                    creatingAgent || !createForm.clientId || !createForm.name.trim()
+                  }
+                >
+                  {creatingAgent ? (
+                    <>
+                      <span
+                        className="spinner-border spinner-border-sm me-1"
+                        role="status"
+                        aria-hidden="true"
+                      ></span>
+                      Creando y arrancando...
+                    </>
+                  ) : (
+                    <>
+                      <i className="bi bi-plus-circle me-1"></i>
+                      Crear agente
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
