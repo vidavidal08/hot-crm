@@ -105,7 +105,54 @@ export default function AgentesConsulta() {
     gama_alta: [],
   });
   const [loadingChatModels, setLoadingChatModels] = useState(false);
+  const [agentModelsMap, setAgentModelsMap] = useState({});
+  const [savingModelId, setSavingModelId] = useState(null);
   const chatEndRef = useRef(null);
+
+  const renderModelOptgroups = (groups, fallbackModel, isLoading) => {
+    const hasGroups =
+      groups?.economicos?.length > 0 ||
+      groups?.intermedios?.length > 0 ||
+      groups?.gama_alta?.length > 0;
+    if (!hasGroups) {
+      return (
+        <option value={fallbackModel || "gemini-3.5-flash-lite"}>
+          {isLoading ? "Cargando modelos..." : fallbackModel || "gemini-3.5-flash-lite"}
+        </option>
+      );
+    }
+    return (
+      <>
+        {groups.economicos?.length > 0 && (
+          <optgroup label="Económicos / rápidos">
+            {groups.economicos.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.id}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {groups.intermedios?.length > 0 && (
+          <optgroup label="Intermedios / Pro">
+            {groups.intermedios.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.id}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {groups.gama_alta?.length > 0 && (
+          <optgroup label="Gama alta">
+            {groups.gama_alta.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.id}
+              </option>
+            ))}
+          </optgroup>
+        )}
+      </>
+    );
+  };
 
   const canChatWithAgent = (profile) =>
     profile?.gatewayStatus === "running" &&
@@ -123,7 +170,13 @@ export default function AgentesConsulta() {
     setChatLoading(false);
     setChatModel(initialModel);
     setChatBaseModel(initialModel);
-    setChatModelGroups({ economicos: [], intermedios: [], gama_alta: [] });
+    setChatModelGroups(
+      agentModelsMap[profile.id] || { economicos: [], intermedios: [], gama_alta: [] }
+    );
+    if (agentModelsMap[profile.id]) {
+      setLoadingChatModels(false);
+      return;
+    }
     setLoadingChatModels(true);
 
     try {
@@ -132,6 +185,7 @@ export default function AgentesConsulta() {
       );
       if (data?.groups) {
         setChatModelGroups(data.groups);
+        setAgentModelsMap((prev) => ({ ...prev, [profile.id]: data.groups }));
       }
       if (data?.defaultModel) {
         setChatModel(data.defaultModel);
@@ -236,12 +290,50 @@ export default function AgentesConsulta() {
       const { data } = await api.get("/hermes-agentes-monitoring/hermes/profiles");
       const list = Array.isArray(data?.profiles) ? data.profiles : [];
       setProfiles(list);
+
+      const entries = await Promise.allSettled(
+        list.map(async (p) => {
+          const res = await api.get(
+            `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(p.id)}/models`
+          );
+          return [p.id, res.data?.groups || null];
+        })
+      );
+      const nextMap = {};
+      for (const item of entries) {
+        if (item.status === "fulfilled" && item.value[1]) {
+          nextMap[item.value[0]] = item.value[1];
+        }
+      }
+      if (Object.keys(nextMap).length > 0) {
+        setAgentModelsMap((prev) => ({ ...prev, ...nextMap }));
+      }
     } catch (err) {
       const msg = err.response?.data?.message || err.message;
       toast.error(`Error cargando agentes: ${msg}`);
       setProfiles([]);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCardDefaultModelChange = async (agentId, nextModel) => {
+    if (!agentId || !nextModel || savingModelId === agentId) return;
+    setSavingModelId(agentId);
+    try {
+      await api.patch(
+        `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(agentId)}/model`,
+        { model: nextModel }
+      );
+      setProfiles((prev) =>
+        prev.map((p) => (p.id === agentId ? { ...p, model: nextModel } : p))
+      );
+      toast.success(`Modelo default de ${agentId} guardado: ${nextModel}`);
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`No se pudo guardar el modelo: ${msg}`);
+    } finally {
+      setSavingModelId(null);
     }
   };
 
@@ -582,11 +674,33 @@ export default function AgentesConsulta() {
 
                     {/* 2. Modelo, Proveedor y Skills */}
                     <div className="d-flex flex-wrap align-items-center gap-2 small mt-2">
-                      <span className="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 fw-normal px-2 py-1">
-                        <i className="bi bi-cpu me-1"></i>
-                        {profile.model || "Sin modelo"}
-                        {profile.provider ? ` · ${profile.provider}` : ""}
-                      </span>
+                      <div className="d-inline-flex align-items-center gap-1 bg-info bg-opacity-10 border border-info border-opacity-25 rounded px-2 py-1">
+                        <i className="bi bi-cpu text-info"></i>
+                        <select
+                          className="form-select form-select-sm border-0 bg-transparent text-info fw-normal py-0 ps-1 pe-4"
+                          style={{ width: "auto", maxWidth: 215, boxShadow: "none" }}
+                          value={profile.model || ""}
+                          onChange={(e) =>
+                            handleCardDefaultModelChange(profile.id, e.target.value)
+                          }
+                          disabled={savingModelId === profile.id}
+                          title="Modelo default fijo del agente (se guarda en config.yaml)"
+                          aria-label={`Modelo default de ${profile.name}`}
+                        >
+                          {renderModelOptgroups(
+                            agentModelsMap[profile.id],
+                            profile.model,
+                            false
+                          )}
+                        </select>
+                        {savingModelId === profile.id && (
+                          <span
+                            className="spinner-border spinner-border-sm text-info"
+                            role="status"
+                            aria-hidden="true"
+                          ></span>
+                        )}
+                      </div>
                       <span className="badge bg-secondary bg-opacity-10 text-body border border-secondary-subtle fw-normal px-2 py-1">
                         <i className="bi bi-lightning-charge me-1 text-warning"></i>
                         {profile.skillsCount ?? 0} skills
@@ -823,42 +937,11 @@ export default function AgentesConsulta() {
                     title="Cambiar modelo para esta conversación"
                     aria-label="Modelo de la conversación"
                   >
-                    {chatModelGroups.economicos?.length > 0 && (
-                      <optgroup label="Económicos / rápidos">
-                        {chatModelGroups.economicos.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.id}
-                          </option>
-                        ))}
-                      </optgroup>
+                    {renderModelOptgroups(
+                      chatModelGroups,
+                      chatModel,
+                      loadingChatModels
                     )}
-                    {chatModelGroups.intermedios?.length > 0 && (
-                      <optgroup label="Intermedios / Pro">
-                        {chatModelGroups.intermedios.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.id}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                    {chatModelGroups.gama_alta?.length > 0 && (
-                      <optgroup label="Gama alta">
-                        {chatModelGroups.gama_alta.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.id}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                    {!chatModelGroups.economicos?.length &&
-                      !chatModelGroups.intermedios?.length &&
-                      !chatModelGroups.gama_alta?.length && (
-                        <option value={chatModel || "gemini-3.5-flash-lite"}>
-                          {loadingChatModels
-                            ? "Cargando modelos..."
-                            : chatModel || "gemini-3.5-flash-lite"}
-                        </option>
-                      )}
                   </select>
                   <button
                     type="button"
