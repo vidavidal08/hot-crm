@@ -112,6 +112,8 @@ export default function AgentesConsulta() {
   const [loadingSkills, setLoadingSkills] = useState(false);
   const [skillsSearch, setSkillsSearch] = useState("");
   const [togglingSkillName, setTogglingSkillName] = useState(null);
+  const [restartTargetAgent, setRestartTargetAgent] = useState(null);
+  const [restartingAgentId, setRestartingAgentId] = useState(null);
   const chatEndRef = useRef(null);
 
   const renderModelOptgroups = (groups, fallbackModel, isLoading) => {
@@ -380,6 +382,25 @@ export default function AgentesConsulta() {
       toast.error(`No se pudo actualizar "${skill.name}": ${msg}`);
     } finally {
       setTogglingSkillName(null);
+    }
+  };
+
+  const handleConfirmRestartGateway = async () => {
+    if (!restartTargetAgent?.id || restartingAgentId) return;
+    const target = restartTargetAgent;
+    setRestartingAgentId(target.id);
+    try {
+      await api.post(
+        `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(target.id)}/restart`
+      );
+      toast.success(`Gateway de ${target.name} reiniciado correctamente`);
+      setRestartTargetAgent(null);
+      await loadProfiles();
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`Error al reiniciar ${target.name}: ${msg}`);
+    } finally {
+      setRestartingAgentId(null);
     }
   };
 
@@ -716,6 +737,25 @@ export default function AgentesConsulta() {
                         </div>
                         <GatewayStatus status={profile.gatewayStatus} version={profile.version} />
                       </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                        style={{ width: 32, height: 32 }}
+                        onClick={() => setRestartTargetAgent(profile)}
+                        disabled={restartingAgentId === profile.id}
+                        title="Reiniciar gateway de este agente"
+                        aria-label={`Reiniciar gateway de ${profile.name}`}
+                      >
+                        {restartingAgentId === profile.id ? (
+                          <span
+                            className="spinner-border spinner-border-sm"
+                            role="status"
+                            aria-hidden="true"
+                          ></span>
+                        ) : (
+                          <i className="bi bi-arrow-repeat"></i>
+                        )}
+                      </button>
                     </div>
 
                     {/* 2. Modelo, Proveedor y Skills */}
@@ -1220,6 +1260,84 @@ export default function AgentesConsulta() {
                   onClick={() => setSkillsModalAgent(null)}
                 >
                   Cerrar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de confirmación para reiniciar gateway */}
+      {restartTargetAgent && (
+        <div
+          className="modal fade show d-block"
+          tabIndex="-1"
+          role="dialog"
+          style={{ backgroundColor: "rgba(0, 0, 0, 0.65)" }}
+          onClick={() => !restartingAgentId && setRestartTargetAgent(null)}
+        >
+          <div
+            className="modal-dialog modal-dialog-centered"
+            role="document"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-content">
+              <div className="modal-header">
+                <div className="d-flex align-items-center gap-2">
+                  <i className="bi bi-arrow-repeat text-warning fs-5"></i>
+                  <h5 className="modal-title fw-bold mb-0">
+                    Reiniciar gateway
+                  </h5>
+                </div>
+                <button
+                  type="button"
+                  className="btn-close"
+                  aria-label="Cerrar"
+                  disabled={Boolean(restartingAgentId)}
+                  onClick={() => setRestartTargetAgent(null)}
+                ></button>
+              </div>
+              <div className="modal-body">
+                <p className="mb-2">
+                  ¿Seguro que quieres reiniciar el gateway de{" "}
+                  <strong>{restartTargetAgent.name}</strong>?
+                </p>
+                <p className="small text-secondary mb-0">
+                  No se pierde la configuración ni el historial; solo reinicia el
+                  proceso de este agente para destrabarlo o aplicar cambios de{" "}
+                  <code>config.yaml</code>.
+                </p>
+              </div>
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm"
+                  disabled={Boolean(restartingAgentId)}
+                  onClick={() => setRestartTargetAgent(null)}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-warning btn-sm"
+                  disabled={Boolean(restartingAgentId)}
+                  onClick={handleConfirmRestartGateway}
+                >
+                  {restartingAgentId ? (
+                    <>
+                      <span
+                        className="spinner-border spinner-border-sm me-1"
+                        role="status"
+                        aria-hidden="true"
+                      ></span>
+                      Reiniciando...
+                    </>
+                  ) : (
+                    <>
+                      <i className="bi bi-arrow-repeat me-1"></i>
+                      Sí, reiniciar
+                    </>
+                  )}
                 </button>
               </div>
             </div>
