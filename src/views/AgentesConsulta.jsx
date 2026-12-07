@@ -119,6 +119,9 @@ export default function AgentesConsulta() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [creatingAgent, setCreatingAgent] = useState(false);
   const [showCreateAdvanced, setShowCreateAdvanced] = useState(false);
+  const [deleteTargetAgent, setDeleteTargetAgent] = useState(null);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deletingAgentId, setDeletingAgentId] = useState(null);
   const [createForm, setCreateForm] = useState({
     clientId: "",
     name: "",
@@ -471,16 +474,49 @@ export default function AgentesConsulta() {
         model: createForm.model || "gemini-3.5-flash-lite",
         geminiApiKey: createForm.geminiApiKey.trim() || undefined,
       });
-      toast.success(
-        `Agente "${data?.name || createForm.name}" creado en puerto ${data?.port || ""}`
-      );
-      setShowCreateModal(false);
+      await new Promise((r) => setTimeout(r, 2500));
       await loadProfiles();
+      setShowCreateModal(false);
+      toast.success(
+        `Agente "${data?.name || createForm.name}" creado y corriendo en puerto ${data?.port || ""}`
+      );
     } catch (err) {
       const msg = err.response?.data?.message || err.message;
       toast.error(`No se pudo crear el agente: ${msg}`);
     } finally {
       setCreatingAgent(false);
+    }
+  };
+
+  const openDeleteAgentModal = (profile) => {
+    setDeleteTargetAgent(profile);
+    setDeleteConfirmText("");
+  };
+
+  const handleConfirmDeleteAgent = async (e) => {
+    e?.preventDefault();
+    if (
+      !deleteTargetAgent?.id ||
+      deletingAgentId ||
+      deleteConfirmText !== deleteTargetAgent.name
+    ) {
+      return;
+    }
+    const target = deleteTargetAgent;
+    setDeletingAgentId(target.id);
+    try {
+      await api.delete(
+        `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(target.id)}`
+      );
+      toast.success(`Agente "${target.name}" eliminado correctamente`);
+      setDeleteTargetAgent(null);
+      setDeleteConfirmText("");
+      await loadProfiles();
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`No se pudo eliminar "${target.name}": ${msg}`);
+    } finally {
+      setDeletingAgentId(null);
     }
   };
 
@@ -833,25 +869,40 @@ export default function AgentesConsulta() {
                         </div>
                         <GatewayStatus status={profile.gatewayStatus} version={profile.version} />
                       </div>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-secondary rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
-                        style={{ width: 32, height: 32 }}
-                        onClick={() => setRestartTargetAgent(profile)}
-                        disabled={restartingAgentId === profile.id}
-                        title="Reiniciar gateway de este agente"
-                        aria-label={`Reiniciar gateway de ${profile.name}`}
-                      >
-                        {restartingAgentId === profile.id ? (
-                          <span
-                            className="spinner-border spinner-border-sm"
-                            role="status"
-                            aria-hidden="true"
-                          ></span>
-                        ) : (
-                          <i className="bi bi-arrow-repeat"></i>
+                      <div className="d-flex align-items-center gap-1 flex-shrink-0">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary rounded-circle d-inline-flex align-items-center justify-content-center"
+                          style={{ width: 32, height: 32 }}
+                          onClick={() => setRestartTargetAgent(profile)}
+                          disabled={restartingAgentId === profile.id}
+                          title="Reiniciar gateway de este agente"
+                          aria-label={`Reiniciar gateway de ${profile.name}`}
+                        >
+                          {restartingAgentId === profile.id ? (
+                            <span
+                              className="spinner-border spinner-border-sm"
+                              role="status"
+                              aria-hidden="true"
+                            ></span>
+                          ) : (
+                            <i className="bi bi-arrow-repeat"></i>
+                          )}
+                        </button>
+                        {!profile.isDefault && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-danger rounded-circle d-inline-flex align-items-center justify-content-center"
+                            style={{ width: 32, height: 32 }}
+                            onClick={() => openDeleteAgentModal(profile)}
+                            disabled={deletingAgentId === profile.id}
+                            title="Eliminar este agente"
+                            aria-label={`Eliminar ${profile.name}`}
+                          >
+                            <i className="bi bi-trash3"></i>
+                          </button>
                         )}
-                      </button>
+                      </div>
                     </div>
 
                     {/* 2. Modelo, Proveedor y Skills */}
@@ -1471,6 +1522,18 @@ export default function AgentesConsulta() {
               </div>
 
               <div className="modal-body d-flex flex-column gap-3">
+                {creatingAgent && (
+                  <div className="alert alert-info d-flex align-items-center gap-2 py-2 mb-0 small">
+                    <span
+                      className="spinner-border spinner-border-sm flex-shrink-0"
+                      role="status"
+                      aria-hidden="true"
+                    ></span>
+                    <span>
+                      Creando perfil, iniciando servicio gateway y verificando arranque...
+                    </span>
+                  </div>
+                )}
                 <div className="row g-3">
                   <div className="col-12 col-md-6">
                     <label className="form-label small fw-semibold">
@@ -1645,6 +1708,100 @@ export default function AgentesConsulta() {
                     <>
                       <i className="bi bi-plus-circle me-1"></i>
                       Crear agente
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de confirmación estricta para eliminar agente */}
+      {deleteTargetAgent && (
+        <div
+          className="modal fade show d-block"
+          tabIndex="-1"
+          role="dialog"
+          style={{ backgroundColor: "rgba(0, 0, 0, 0.65)" }}
+          onClick={() => !deletingAgentId && setDeleteTargetAgent(null)}
+        >
+          <div
+            className="modal-dialog modal-dialog-centered"
+            role="document"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <form className="modal-content" onSubmit={handleConfirmDeleteAgent}>
+              <div className="modal-header">
+                <div className="d-flex align-items-center gap-2">
+                  <i className="bi bi-exclamation-triangle-fill text-danger fs-5"></i>
+                  <h5 className="modal-title fw-bold mb-0">Eliminar agente</h5>
+                </div>
+                <button
+                  type="button"
+                  className="btn-close"
+                  aria-label="Cerrar"
+                  disabled={Boolean(deletingAgentId)}
+                  onClick={() => setDeleteTargetAgent(null)}
+                ></button>
+              </div>
+
+              <div className="modal-body d-flex flex-column gap-3">
+                <p className="mb-0">
+                  ¿Estás seguro de eliminar a{" "}
+                  <strong>{deleteTargetAgent.name}</strong>?
+                </p>
+                <div className="small text-secondary">
+                  Esto detendrá su gateway y eliminará permanentemente su perfil,
+                  configuración e historial en el servidor.
+                </div>
+                <div>
+                  <label className="form-label small fw-semibold">
+                    Escribe exactamente <code>{deleteTargetAgent.name}</code> para
+                    confirmar:
+                  </label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm"
+                    placeholder={deleteTargetAgent.name}
+                    value={deleteConfirmText}
+                    onChange={(e) => setDeleteConfirmText(e.target.value)}
+                    disabled={Boolean(deletingAgentId)}
+                    autoFocus
+                  />
+                </div>
+              </div>
+
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary btn-sm"
+                  disabled={Boolean(deletingAgentId)}
+                  onClick={() => setDeleteTargetAgent(null)}
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-danger btn-sm"
+                  disabled={
+                    Boolean(deletingAgentId) ||
+                    deleteConfirmText !== deleteTargetAgent.name
+                  }
+                >
+                  {deletingAgentId ? (
+                    <>
+                      <span
+                        className="spinner-border spinner-border-sm me-1"
+                        role="status"
+                        aria-hidden="true"
+                      ></span>
+                      Eliminando...
+                    </>
+                  ) : (
+                    <>
+                      <i className="bi bi-trash3 me-1"></i>
+                      Sí, eliminar
                     </>
                   )}
                 </button>
