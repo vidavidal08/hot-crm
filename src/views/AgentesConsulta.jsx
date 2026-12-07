@@ -114,12 +114,6 @@ export default function AgentesConsulta() {
       ? profile.platforms.some((pl) => pl.name === "api_server" && pl.state === "connected")
       : true);
 
-  const syncAgentCardModel = (agentId, nextModel) => {
-    setProfiles((prev) =>
-      prev.map((p) => (p.id === agentId ? { ...p, model: nextModel } : p))
-    );
-  };
-
   const openChatModal = async (profile) => {
     const initialModel = profile?.model || "gemini-3.5-flash-lite";
     setChatAgent(profile);
@@ -152,18 +146,11 @@ export default function AgentesConsulta() {
 
   const closeChatModal = () => {
     if (chatLoading) return;
-    if (chatAgent?.id && chatBaseModel) {
-      syncAgentCardModel(chatAgent.id, chatBaseModel);
-    }
     setChatAgent(null);
   };
 
   const handleChatModelChange = (nextModel) => {
     setChatModel(nextModel);
-    if (chatAgent?.id) {
-      setChatAgent((prev) => (prev ? { ...prev, model: nextModel } : prev));
-      syncAgentCardModel(chatAgent.id, nextModel);
-    }
   };
 
   const handleNewChatSession = () => {
@@ -172,7 +159,7 @@ export default function AgentesConsulta() {
     setChatMessages([]);
     setChatInput("");
     if (resetModel) {
-      handleChatModelChange(resetModel);
+      setChatModel(resetModel);
     }
     toast.success("Nueva sesión iniciada");
   };
