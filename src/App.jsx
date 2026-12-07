@@ -11,6 +11,7 @@ import Login from "./views/components/Login";
 import NotFound from "./views/components/NotFound";
 import Dashboard from "./views/Dashboard";
 import Clientes from "./views/Clientes";
+import DetallesCliente from "./views/DetallesCliente";
 import Prospeccion from "./views/Prospeccion";
 import HotScannerZona from "./views/HotScannerZona";
 import HotScannerLinkedIn from "./views/HotScannerLinkedIn";
@@ -90,6 +91,7 @@ export default function App() {
                 <Route path="/crm" element={<Navigate to="/crm/dashboard" replace />} />
                 <Route path="/crm/dashboard" element={<Dashboard t={t} />} />
                 <Route path="/crm/clientes" element={<Clientes t={t} />} />
+                <Route path="/crm/clientes/:id/detalle" element={<DetallesCliente />} />
                 <Route path="/crm/prospeccion" element={<Prospeccion t={t} />} />
                 <Route path="/crm/hot-scanner/zona" element={<HotScannerZona />} />
                 <Route path="/crm/hot-scanner/linkedin" element={<HotScannerLinkedIn />} />

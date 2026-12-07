@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import Paginador from "../componentes/Paginador";
 import { useClient } from "../context/ClientContext";
@@ -15,6 +16,7 @@ const INITIAL_FORM = {
 };
 
 export default function Clientes({ t }) {
+  const navigate = useNavigate();
   const {
     clients,
     categories,
@@ -198,18 +200,19 @@ export default function Clientes({ t }) {
                 <th>Correo</th>
                 <th>País</th>
                 <th>Fecha alta</th>
+                <th className="text-center">Información cliente</th>
               </tr>
             </thead>
             <tbody>
               {loadingClients ? (
                 <tr>
-                  <td colSpan="9" className="text-center text-secondary py-4">
+                  <td colSpan="10" className="text-center text-secondary py-4">
                     Cargando clientes...
                   </td>
                 </tr>
               ) : paginated.length === 0 ? (
                 <tr>
-                  <td colSpan="9" className="text-center text-secondary py-4">
+                  <td colSpan="10" className="text-center text-secondary py-4">
                     {clients.length === 0
                       ? 'Aún no hay clientes registrados. Haz clic en "Nuevo cliente" para dar de alta el primero.'
                       : "No se encontraron clientes con ese criterio."}
@@ -238,6 +241,17 @@ export default function Clientes({ t }) {
                       {client.fecha_alta
                         ? new Date(client.fecha_alta).toLocaleDateString("es-MX")
                         : "—"}
+                    </td>
+                    <td className="text-center">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-info"
+                        onClick={() => navigate(`/crm/clientes/${client.id_cliente}/detalle`)}
+                        title="Ver detalles y conocimiento del negocio"
+                        aria-label="Información cliente"
+                      >
+                        <i className="bi bi-eye"></i>
+                      </button>
                     </td>
                   </tr>
                 ))
