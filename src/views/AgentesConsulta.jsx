@@ -122,10 +122,10 @@ export default function AgentesConsulta() {
   const [createForm, setCreateForm] = useState({
     clientId: "",
     name: "",
+    provider: "gemini",
     businessContext: "",
     model: "gemini-3.5-flash-lite",
     geminiApiKey: "",
-    telegramBotToken: "",
   });
   const chatEndRef = useRef(null);
 
@@ -433,10 +433,10 @@ export default function AgentesConsulta() {
     setCreateForm({
       clientId: preselectedId,
       name: matchedClient ? `Agente ${getClientDisplayName(matchedClient)}` : "",
+      provider: "gemini",
       businessContext: "",
       model: "gemini-3.5-flash-lite",
       geminiApiKey: "",
-      telegramBotToken: "",
     });
     setShowCreateAdvanced(false);
     setShowCreateModal(true);
@@ -470,7 +470,6 @@ export default function AgentesConsulta() {
         businessContext: createForm.businessContext.trim() || undefined,
         model: createForm.model || "gemini-3.5-flash-lite",
         geminiApiKey: createForm.geminiApiKey.trim() || undefined,
-        telegramBotToken: createForm.telegramBotToken.trim() || undefined,
       });
       toast.success(
         `Agente "${data?.name || createForm.name}" creado en puerto ${data?.port || ""}`
@@ -1511,24 +1510,51 @@ export default function AgentesConsulta() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="form-label small fw-semibold">
-                    Modelo inicial (recomendado económico)
-                  </label>
-                  <select
-                    className="form-select form-select-sm"
-                    value={createForm.model}
-                    onChange={(e) =>
-                      setCreateForm((prev) => ({ ...prev, model: e.target.value }))
-                    }
-                    disabled={creatingAgent}
-                  >
-                    {renderModelOptgroups(
-                      Object.values(agentModelsMap)[0] || null,
-                      createForm.model,
-                      false
-                    )}
-                  </select>
+                <div className="row g-3">
+                  <div className="col-12 col-md-5">
+                    <label className="form-label small fw-semibold">
+                      Proveedor de IA
+                    </label>
+                    <select
+                      className="form-select form-select-sm"
+                      value={createForm.provider}
+                      onChange={(e) =>
+                        setCreateForm((prev) => ({
+                          ...prev,
+                          provider: e.target.value,
+                        }))
+                      }
+                      disabled={creatingAgent}
+                    >
+                      <option value="gemini">Google Gemini (activo)</option>
+                      <option value="anthropic" disabled>
+                        Claude / Anthropic (próximamente)
+                      </option>
+                      <option value="deepseek" disabled>
+                        DeepSeek (próximamente)
+                      </option>
+                    </select>
+                  </div>
+
+                  <div className="col-12 col-md-7">
+                    <label className="form-label small fw-semibold">
+                      Modelo inicial (recomendado económico)
+                    </label>
+                    <select
+                      className="form-select form-select-sm"
+                      value={createForm.model}
+                      onChange={(e) =>
+                        setCreateForm((prev) => ({ ...prev, model: e.target.value }))
+                      }
+                      disabled={creatingAgent}
+                    >
+                      {renderModelOptgroups(
+                        Object.values(agentModelsMap)[0] || null,
+                        createForm.model,
+                        false
+                      )}
+                    </select>
+                  </div>
                 </div>
 
                 <div>
@@ -1564,47 +1590,27 @@ export default function AgentesConsulta() {
                         showCreateAdvanced ? "bi-chevron-up" : "bi-chevron-down"
                       } me-1`}
                     ></i>
-                    Opciones avanzadas (API Key propia / Telegram)
+                    Opciones avanzadas (API Key propia)
                   </button>
 
                   {showCreateAdvanced && (
-                    <div className="row g-3 mt-1 pt-2 border-top">
-                      <div className="col-12 col-md-6">
-                        <label className="form-label small">
-                          API Key de Gemini (opcional)
-                        </label>
-                        <input
-                          type="password"
-                          className="form-control form-control-sm"
-                          placeholder="Si la dejas vacía hereda la del sistema"
-                          value={createForm.geminiApiKey}
-                          onChange={(e) =>
-                            setCreateForm((prev) => ({
-                              ...prev,
-                              geminiApiKey: e.target.value,
-                            }))
-                          }
-                          disabled={creatingAgent}
-                        />
-                      </div>
-                      <div className="col-12 col-md-6">
-                        <label className="form-label small">
-                          Token de Telegram (opcional)
-                        </label>
-                        <input
-                          type="password"
-                          className="form-control form-control-sm"
-                          placeholder="123456:ABC-DEF..."
-                          value={createForm.telegramBotToken}
-                          onChange={(e) =>
-                            setCreateForm((prev) => ({
-                              ...prev,
-                              telegramBotToken: e.target.value,
-                            }))
-                          }
-                          disabled={creatingAgent}
-                        />
-                      </div>
+                    <div className="mt-1 pt-2 border-top">
+                      <label className="form-label small">
+                        API Key de Gemini (opcional)
+                      </label>
+                      <input
+                        type="password"
+                        className="form-control form-control-sm"
+                        placeholder="Si la dejas vacía hereda la del sistema"
+                        value={createForm.geminiApiKey}
+                        onChange={(e) =>
+                          setCreateForm((prev) => ({
+                            ...prev,
+                            geminiApiKey: e.target.value,
+                          }))
+                        }
+                        disabled={creatingAgent}
+                      />
                     </div>
                   )}
                 </div>
