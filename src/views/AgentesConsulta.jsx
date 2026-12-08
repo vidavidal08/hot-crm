@@ -113,6 +113,18 @@ export default function AgentesConsulta() {
   const [loadingSkills, setLoadingSkills] = useState(false);
   const [skillsSearch, setSkillsSearch] = useState("");
   const [togglingSkillName, setTogglingSkillName] = useState(null);
+  const [thresholdDrafts, setThresholdDrafts] = useState({});
+  const [savingThresholdId, setSavingThresholdId] = useState(null);
+  const [logsModalAgent, setLogsModalAgent] = useState(null);
+  const [logsFile, setLogsFile] = useState("agent.log");
+  const [logsSearch, setLogsSearch] = useState("");
+  const [logsData, setLogsData] = useState({
+    lines: [],
+    availableFiles: [],
+    totalLines: 0,
+    matchedLines: 0,
+  });
+  const [loadingLogs, setLoadingLogs] = useState(false);
   const [restartTargetAgent, setRestartTargetAgent] = useState(null);
   const [restartingAgentId, setRestartingAgentId] = useState(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -400,6 +412,90 @@ export default function AgentesConsulta() {
     } finally {
       setTogglingSkillName(null);
     }
+  };
+
+  const handleSaveThreshold = async (profile, clearToNull = false) => {
+    if (!profile?.id || savingThresholdId === profile.id) return;
+    const rawDraft =
+      thresholdDrafts[profile.id] !== undefined
+        ? String(thresholdDrafts[profile.id]).trim()
+        : profile.compressionThresholdTokens != null
+          ? String(profile.compressionThresholdTokens)
+          : "";
+
+    let nextValue = null;
+    if (!clearToNull && rawDraft !== "") {
+      const parsed = Number(rawDraft);
+      if (!Number.isInteger(parsed) || parsed < 1000) {
+        toast.error("Ingresa un número entero >= 1000 (o deja vacío para automático).");
+        return;
+      }
+      nextValue = parsed;
+    }
+
+    setSavingThresholdId(profile.id);
+    try {
+      const { data } = await api.patch(
+        `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(profile.id)}/compression`,
+        { thresholdTokens: nextValue }
+      );
+      const saved = data?.thresholdTokens ?? nextValue;
+      setProfiles((prev) =>
+        prev.map((p) =>
+          p.id === profile.id ? { ...p, compressionThresholdTokens: saved } : p
+        )
+      );
+      setThresholdDrafts((prev) => ({
+        ...prev,
+        [profile.id]: saved != null ? String(saved) : "",
+      }));
+      toast.success(
+        saved != null
+          ? `Umbral de ${profile.id} guardado: ${saved.toLocaleString("es-MX")} tokens`
+          : `Umbral de ${profile.id} en modo automático (null)`
+      );
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`No se pudo guardar el umbral: ${msg}`);
+    } finally {
+      setSavingThresholdId(null);
+    }
+  };
+
+  const fetchAgentLogs = async (agentId, file = "agent.log", search = "") => {
+    if (!agentId) return;
+    setLoadingLogs(true);
+    try {
+      const { data } = await api.get(
+        `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(agentId)}/logs`,
+        {
+          params: {
+            file,
+            lines: 200,
+            ...(search.trim() ? { search: search.trim() } : {}),
+          },
+        }
+      );
+      setLogsData({
+        lines: Array.isArray(data?.lines) ? data.lines : [],
+        availableFiles: Array.isArray(data?.availableFiles) ? data.availableFiles : [],
+        totalLines: Number(data?.totalLines || 0),
+        matchedLines: Number(data?.matchedLines || 0),
+      });
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`Error cargando logs: ${msg}`);
+    } finally {
+      setLoadingLogs(false);
+    }
+  };
+
+  const openLogsModal = (profile) => {
+    setLogsModalAgent(profile);
+    setLogsFile("agent.log");
+    setLogsSearch("");
+    setLogsData({ lines: [], availableFiles: [], totalLines: 0, matchedLines: 0 });
+    fetchAgentLogs(profile.id, "agent.log", "");
   };
 
   const handleConfirmRestartGateway = async () => {
@@ -973,6 +1069,61 @@ export default function AgentesConsulta() {
                         <i className="bi bi-lightning-charge me-1 text-warning"></i>
                         {profile.skillsCount ?? 0} skills
                       </button>
+                      <div
+                        className="d-inline-flex align-items-center gap-1 bg-warning bg-opacity-10 border border-warning border-opacity-25 rounded px-2 py-1"
+                        title="Umbral de compactación (compression.threshold_tokens en config.yaml). Vacío = automático."
+                      >
+                        <i className="bi bi-sliders2 text-warning"></i>
+                        <span className="text-secondary" style={{ fontSize: "0.72rem" }}>
+                          Umbral:
+                        </span>
+                        <input
+                          type="number"
+                          min={1000}
+                          step={5000}
+                          className="form-control form-control-sm border-0 bg-transparent text-body fw-semibold py-0 px-1"
+                          style={{ width: 82, fontSize: "0.75rem", boxShadow: "none" }}
+                          placeholder="Auto"
+                          value={
+                            thresholdDrafts[profile.id] !== undefined
+                              ? thresholdDrafts[profile.id]
+                              : profile.compressionThresholdTokens != null
+                                ? String(profile.compressionThresholdTokens)
+                                : ""
+                          }
+                          onChange={(e) =>
+                            setThresholdDrafts((prev) => ({
+                              ...prev,
+                              [profile.id]: e.target.value,
+                            }))
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleSaveThreshold(profile);
+                            }
+                          }}
+                          disabled={savingThresholdId === profile.id}
+                          aria-label={`Umbral de tokens de ${profile.name}`}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-link p-0 text-warning text-decoration-none"
+                          onClick={() => handleSaveThreshold(profile)}
+                          disabled={savingThresholdId === profile.id}
+                          title="Guardar threshold_tokens en config.yaml"
+                        >
+                          {savingThresholdId === profile.id ? (
+                            <span
+                              className="spinner-border spinner-border-sm"
+                              role="status"
+                              aria-hidden="true"
+                            ></span>
+                          ) : (
+                            <i className="bi bi-check-lg"></i>
+                          )}
+                        </button>
+                      </div>
                     </div>
 
                     {/* 3. Canales conectados */}
@@ -1139,6 +1290,15 @@ export default function AgentesConsulta() {
                       >
                         <i className="bi bi-chat-left-text me-1"></i>
                         Mensajes
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-warning"
+                        onClick={() => openLogsModal(profile)}
+                        title="Ver logs recientes de este agente"
+                      >
+                        <i className="bi bi-terminal me-1"></i>
+                        Logs
                       </button>
                     </div>
                   </div>
@@ -1307,6 +1467,152 @@ export default function AgentesConsulta() {
                     Enviar
                   </button>
                 </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de logs del agente */}
+      {logsModalAgent && (
+        <div
+          className="modal fade show d-block"
+          tabIndex="-1"
+          role="dialog"
+          style={{ backgroundColor: "rgba(0, 0, 0, 0.65)" }}
+          onClick={() => !loadingLogs && setLogsModalAgent(null)}
+        >
+          <div
+            className="modal-dialog modal-xl modal-dialog-scrollable"
+            role="document"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-content">
+              <div className="modal-header flex-wrap gap-2">
+                <div>
+                  <div className="d-flex align-items-center gap-2">
+                    <i className="bi bi-terminal-fill text-warning fs-5"></i>
+                    <h5 className="modal-title fw-bold mb-0">
+                      Logs · {logsModalAgent.name}
+                    </h5>
+                  </div>
+                  <div className="small text-secondary mt-1">
+                    Mostrando últimas {logsData.lines.length} líneas de{" "}
+                    <code>{logsFile}</code> ({logsData.matchedLines} coincidencias de{" "}
+                    {logsData.totalLines} totales)
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn-close"
+                  aria-label="Cerrar"
+                  onClick={() => !loadingLogs && setLogsModalAgent(null)}
+                ></button>
+              </div>
+
+              <div className="modal-body d-flex flex-column gap-3" style={{ maxHeight: "72vh" }}>
+                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                  <div className="btn-group btn-group-sm" role="group" aria-label="Archivo de log">
+                    {["agent.log", "errors.log", "gateway.log"].map((fileOption) => {
+                      const active = logsFile === fileOption;
+                      const exists =
+                        logsData.availableFiles.length === 0 ||
+                        logsData.availableFiles.includes(fileOption);
+                      return (
+                        <button
+                          key={fileOption}
+                          type="button"
+                          className={`btn ${active ? "btn-warning" : "btn-outline-secondary"}`}
+                          disabled={!exists && !active}
+                          onClick={() => {
+                            setLogsFile(fileOption);
+                            fetchAgentLogs(logsModalAgent.id, fileOption, logsSearch);
+                          }}
+                        >
+                          {fileOption}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <form
+                    className="d-flex align-items-center gap-2 flex-grow-1"
+                    style={{ maxWidth: 420 }}
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      fetchAgentLogs(logsModalAgent.id, logsFile, logsSearch);
+                    }}
+                  >
+                    <input
+                      type="text"
+                      className="form-control form-control-sm"
+                      placeholder="Filtrar (ej. ERROR, WARNING, compression, model...)"
+                      value={logsSearch}
+                      onChange={(e) => setLogsSearch(e.target.value)}
+                    />
+                    <button
+                      type="submit"
+                      className="btn btn-sm btn-outline-primary text-nowrap"
+                      disabled={loadingLogs}
+                    >
+                      <i className="bi bi-search me-1"></i>
+                      Filtrar
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-secondary text-nowrap"
+                      disabled={loadingLogs}
+                      onClick={() => fetchAgentLogs(logsModalAgent.id, logsFile, logsSearch)}
+                      title="Recargar logs"
+                    >
+                      <i className="bi bi-arrow-clockwise"></i>
+                    </button>
+                  </form>
+                </div>
+
+                {loadingLogs ? (
+                  <div className="text-center text-secondary py-5">
+                    <div className="spinner-border spinner-border-sm me-2" role="status"></div>
+                    Leyendo logs de {logsModalAgent.id}...
+                  </div>
+                ) : logsData.lines.length === 0 ? (
+                  <div className="text-center text-secondary py-5 small">
+                    No hay líneas registradas en <code>{logsFile}</code> para este filtro.
+                  </div>
+                ) : (
+                  <div
+                    className="rounded-3 border border-secondary-subtle bg-dark text-light p-3 font-monospace small overflow-auto"
+                    style={{ maxHeight: "52vh", whiteSpace: "pre-wrap", wordBreak: "break-word", fontSize: "0.75rem" }}
+                  >
+                    {logsData.lines.map((line, idx) => {
+                      const isErr = /\b(ERROR|CRITICAL|TRACEBACK|EXCEPTION)\b/i.test(line);
+                      const isWarn = /\bWARNING\b/i.test(line);
+                      const isComp = /compression|compaction/i.test(line);
+                      const cls = isErr
+                        ? "text-danger"
+                        : isWarn
+                          ? "text-warning"
+                          : isComp
+                            ? "text-info"
+                            : "text-light";
+                      return (
+                        <div key={idx} className={`${cls} py-0`}>
+                          {line}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setLogsModalAgent(null)}
+                >
+                  Cerrar
+                </button>
               </div>
             </div>
           </div>
