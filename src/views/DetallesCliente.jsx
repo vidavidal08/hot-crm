@@ -716,48 +716,52 @@ export default function DetallesCliente() {
               </button>
             </div>
 
-            <div className="d-flex flex-column gap-3">
+            <div className="row g-3">
               {(Array.isArray(form.items_json) ? form.items_json : []).length === 0 ? (
-                <div className="text-center text-secondary small py-3 border rounded-3">
-                  Sin ítems personalizados. Haz clic en &ldquo;+ Agregar ítem&rdquo;.
+                <div className="col-12">
+                  <div className="text-center text-secondary small py-3 border rounded-3">
+                    Sin ítems personalizados. Haz clic en &ldquo;+ Agregar ítem&rdquo;.
+                  </div>
                 </div>
               ) : (
                 (Array.isArray(form.items_json) ? form.items_json : []).map((item, idx) => (
-                  <div key={item.id} className="border rounded-3 p-3">
-                    <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
-                      <div className="flex-grow-1">
-                        <label className="form-label small fw-semibold mb-1">
-                          Llave #{idx + 1}
-                        </label>
-                        <input
-                          type="text"
+                  <div key={item.id} className="col-12 col-md-6 col-lg-4">
+                    <div className="border rounded-3 p-3 h-100">
+                      <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                        <div className="flex-grow-1">
+                          <label className="form-label small fw-semibold mb-1">
+                            Llave #{idx + 1}
+                          </label>
+                          <input
+                            type="text"
+                            className="form-control form-control-sm"
+                            placeholder="Ej. promociones, sucursales..."
+                            value={item.llave}
+                            onChange={(e) =>
+                              handleJsonItemChange(item.id, "llave", e.target.value)
+                            }
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-outline-danger btn-sm align-self-end"
+                          onClick={() => handleRemoveJsonItem(item.id)}
+                          title="Quitar ítem"
+                        >
+                          <i className="bi bi-trash"></i>
+                        </button>
+                      </div>
+                      <div>
+                        <textarea
                           className="form-control form-control-sm"
-                          placeholder="Ej. promociones, metodos_pago, sucursales, garantias..."
-                          value={item.llave}
+                          rows={2}
+                          placeholder="Contenido o respuesta asociada a esta llave..."
+                          value={item.valor}
                           onChange={(e) =>
-                            handleJsonItemChange(item.id, "llave", e.target.value)
+                            handleJsonItemChange(item.id, "valor", e.target.value)
                           }
                         />
                       </div>
-                      <button
-                        type="button"
-                        className="btn btn-outline-danger btn-sm align-self-end"
-                        onClick={() => handleRemoveJsonItem(item.id)}
-                        title="Quitar ítem"
-                      >
-                        <i className="bi bi-trash"></i>
-                      </button>
-                    </div>
-                    <div>
-                      <textarea
-                        className="form-control form-control-sm"
-                        rows={2}
-                        placeholder="Contenido o respuesta asociada a esta llave..."
-                        value={item.valor}
-                        onChange={(e) =>
-                          handleJsonItemChange(item.id, "valor", e.target.value)
-                        }
-                      />
                     </div>
                   </div>
                 ))
