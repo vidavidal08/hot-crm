@@ -25,6 +25,7 @@ const EMPTY_KNOWLEDGE = {
   horarios_ubicacion: "",
   tono_comunicacion: "Consultivo y profesional",
   faq_reglas: "",
+  negociacion_oferta: "",
   hermes_agent_id: "default",
   items_json: [
     {
@@ -341,6 +342,7 @@ export default function DetallesCliente() {
       horarios_ubicacion: form.horarios_ubicacion || "",
       tono_comunicacion: form.tono_comunicacion || "Consultivo y profesional",
       faq_reglas: form.faq_reglas || "",
+      negociacion_oferta: form.negociacion_oferta || "",
       items_json: Array.isArray(form.items_json) ? form.items_json : [],
       negociacion_ofertas: Array.isArray(form.negociacion_ofertas)
         ? form.negociacion_ofertas
@@ -732,6 +734,19 @@ export default function DetallesCliente() {
                   placeholder="Ej. No prometer descuentos sin autorización; si piden factura o queja pasar a asesor..."
                   value={form.faq_reglas}
                   onChange={(e) => handleFieldChange("faq_reglas", e.target.value)}
+                />
+              </div>
+
+              <div className="col-12">
+                <label className="form-label small fw-semibold">
+                  Negociación / Oferta (<code>negociacion_oferta</code>)
+                </label>
+                <textarea
+                  className="form-control"
+                  rows={3}
+                  placeholder="Ej. Margen máximo de descuento 10% en pago de contado, meses sin intereses, bono de bienvenida..."
+                  value={form.negociacion_oferta}
+                  onChange={(e) => handleFieldChange("negociacion_oferta", e.target.value)}
                 />
               </div>
             </div>
