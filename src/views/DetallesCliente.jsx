@@ -16,12 +16,22 @@ const PLATFORMS = [
 const EMPTY_KNOWLEDGE = {
   id_conocimiento: null,
   logo_url: "",
+  nombre_contacto_negocio: "",
+  numero_contacto_negocio: "",
+  mensaje_default: "",
   giro_descripcion: "",
   servicios_productos: "",
   horarios_ubicacion: "",
   tono_comunicacion: "Consultivo y profesional",
   faq_reglas: "",
   hermes_agent_id: "default",
+  items_json: [
+    {
+      id: 1,
+      llave: "",
+      valor: "",
+    },
+  ],
   redes_sociales: [
     {
       id: 1,
@@ -183,6 +193,34 @@ export default function DetallesCliente() {
     setForm((prev) => ({
       ...prev,
       redes_sociales: prev.redes_sociales.filter((item) => item.id !== rowId),
+    }));
+  };
+
+  const handleAddJsonItem = () => {
+    setForm((prev) => ({
+      ...prev,
+      items_json: [
+        ...(Array.isArray(prev.items_json) ? prev.items_json : []),
+        { id: Date.now(), llave: "", valor: "" },
+      ],
+    }));
+  };
+
+  const handleJsonItemChange = (itemId, field, value) => {
+    setForm((prev) => ({
+      ...prev,
+      items_json: (Array.isArray(prev.items_json) ? prev.items_json : []).map((it) =>
+        it.id === itemId ? { ...it, [field]: value } : it
+      ),
+    }));
+  };
+
+  const handleRemoveJsonItem = (itemId) => {
+    setForm((prev) => ({
+      ...prev,
+      items_json: (Array.isArray(prev.items_json) ? prev.items_json : []).filter(
+        (it) => it.id !== itemId
+      ),
     }));
   };
 
@@ -492,6 +530,49 @@ export default function DetallesCliente() {
             </div>
 
             <div className="row g-3">
+              <div className="col-12 col-md-6">
+                <label className="form-label small fw-semibold">
+                  Nombre de contacto
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Ej. Guadalupe Vidal / Recepción"
+                  value={form.nombre_contacto_negocio}
+                  onChange={(e) =>
+                    handleFieldChange("nombre_contacto_negocio", e.target.value)
+                  }
+                />
+              </div>
+
+              <div className="col-12 col-md-6">
+                <label className="form-label small fw-semibold">
+                  Número de contacto
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Ej. +52 33 1806 3508"
+                  value={form.numero_contacto_negocio}
+                  onChange={(e) =>
+                    handleFieldChange("numero_contacto_negocio", e.target.value)
+                  }
+                />
+              </div>
+
+              <div className="col-12">
+                <label className="form-label small fw-semibold">
+                  Mensaje default (primer mensaje con el que contestará el robot)
+                </label>
+                <textarea
+                  className="form-control"
+                  rows={3}
+                  placeholder="Ej. ¡Hola! 👋 Gracias por comunicarte con nosotros. ¿En qué servicio te podemos ayudar hoy?"
+                  value={form.mensaje_default}
+                  onChange={(e) => handleFieldChange("mensaje_default", e.target.value)}
+                />
+              </div>
+
               <div className="col-12 col-lg-6">
                 <label className="form-label small fw-semibold">
                   Descripción del negocio (¿Qué hace y a quién atiende?)
@@ -558,6 +639,78 @@ export default function DetallesCliente() {
                   onChange={(e) => handleFieldChange("faq_reglas", e.target.value)}
                 />
               </div>
+            </div>
+          </div>
+
+          {/* Items dinámicos para el JSON (llave + textarea) */}
+          <div className="hot-card p-3 p-md-4">
+            <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+              <div>
+                <h5 className="fw-bold mb-0">
+                  <i className="bi bi-braces text-warning me-2"></i>
+                  Ítems personalizados para JSON
+                </h5>
+                <p className="text-secondary small mb-0 mt-1">
+                  Agrega pares de <strong>llave</strong> y su contenido para armar el JSON puntual de este cliente.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-outline-warning btn-sm"
+                onClick={handleAddJsonItem}
+                title="Agregar nuevo ítem"
+              >
+                <i className="bi bi-plus-lg me-1"></i>
+                Agregar ítem
+              </button>
+            </div>
+
+            <div className="d-flex flex-column gap-3">
+              {(Array.isArray(form.items_json) ? form.items_json : []).length === 0 ? (
+                <div className="text-center text-secondary small py-3 border rounded-3">
+                  Sin ítems personalizados. Haz clic en &ldquo;+ Agregar ítem&rdquo;.
+                </div>
+              ) : (
+                (Array.isArray(form.items_json) ? form.items_json : []).map((item, idx) => (
+                  <div key={item.id} className="border rounded-3 p-3">
+                    <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                      <div className="flex-grow-1">
+                        <label className="form-label small fw-semibold mb-1">
+                          Llave #{idx + 1}
+                        </label>
+                        <input
+                          type="text"
+                          className="form-control form-control-sm"
+                          placeholder="Ej. promociones, metodos_pago, sucursales, garantias..."
+                          value={item.llave}
+                          onChange={(e) =>
+                            handleJsonItemChange(item.id, "llave", e.target.value)
+                          }
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-outline-danger btn-sm align-self-end"
+                        onClick={() => handleRemoveJsonItem(item.id)}
+                        title="Quitar ítem"
+                      >
+                        <i className="bi bi-trash"></i>
+                      </button>
+                    </div>
+                    <div>
+                      <textarea
+                        className="form-control form-control-sm"
+                        rows={2}
+                        placeholder="Contenido o respuesta asociada a esta llave..."
+                        value={item.valor}
+                        onChange={(e) =>
+                          handleJsonItemChange(item.id, "valor", e.target.value)
+                        }
+                      />
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
