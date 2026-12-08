@@ -473,9 +473,8 @@ export default function DetallesCliente() {
             <li className="nav-item" key={tab.id}>
               <button
                 type="button"
-                className={`nav-link d-flex align-items-center gap-2 ${
-                  activeTab === tab.id ? "active fw-semibold" : "text-secondary"
-                }`}
+                className={`nav-link d-flex align-items-center gap-2 ${activeTab === tab.id ? "active fw-semibold" : "text-secondary"
+                  }`}
                 onClick={() => setActiveTab(tab.id)}
               >
                 <i className={`bi ${tab.icon}`}></i>
@@ -828,100 +827,7 @@ export default function DetallesCliente() {
             </div>
           </div>
 
-          {/* Negociación y ofertas (JSON) */}
-          <div className="hot-card p-3 p-md-4">
-            <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-              <div>
-                <h5 className="fw-bold mb-0">
-                  <i className="bi bi-tags text-warning me-2"></i>
-                  Negociación y ofertas (<code>negociacion_ofertas</code>)
-                </h5>
-                <p className="text-secondary small mb-0 mt-1">
-                  Define escenarios, descuentos o promociones que el agente puede ofrecer y sus límites.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="btn btn-outline-warning btn-sm"
-                onClick={handleAddNegociacionItem}
-                title="Agregar nueva oferta o regla de negociación"
-              >
-                <i className="bi bi-plus-lg me-1"></i>
-                Agregar oferta
-              </button>
-            </div>
-
-            <div className="d-flex flex-column gap-3">
-              {(Array.isArray(form.negociacion_ofertas) ? form.negociacion_ofertas : []).length ===
-              0 ? (
-                <div className="text-center text-secondary small py-3 border rounded-3">
-                  Sin reglas de negociación ni ofertas. Haz clic en &ldquo;+ Agregar oferta&rdquo;.
-                </div>
-              ) : (
-                (Array.isArray(form.negociacion_ofertas) ? form.negociacion_ofertas : []).map(
-                  (item, idx) => (
-                    <div key={item.id} className="border rounded-3 p-3">
-                      <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
-                        <span className="small fw-semibold text-secondary">
-                          Oferta / Regla #{idx + 1}
-                        </span>
-                        <button
-                          type="button"
-                          className="btn btn-outline-danger btn-sm"
-                          onClick={() => handleRemoveNegociacionItem(item.id)}
-                          title="Quitar oferta"
-                        >
-                          <i className="bi bi-trash"></i>
-                        </button>
-                      </div>
-                      <div className="row g-2">
-                        <div className="col-12 col-md-4">
-                          <label className="form-label small fw-semibold mb-1">Escenario</label>
-                          <input
-                            type="text"
-                            className="form-control form-control-sm"
-                            placeholder="Ej. Pago de contado / Cliente recurrente"
-                            value={item.escenario || ""}
-                            onChange={(e) =>
-                              handleNegociacionItemChange(item.id, "escenario", e.target.value)
-                            }
-                          />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <label className="form-label small fw-semibold mb-1">
-                            Oferta o beneficio
-                          </label>
-                          <input
-                            type="text"
-                            className="form-control form-control-sm"
-                            placeholder="Ej. 10% descuento o 3 MSI"
-                            value={item.oferta || ""}
-                            onChange={(e) =>
-                              handleNegociacionItemChange(item.id, "oferta", e.target.value)
-                            }
-                          />
-                        </div>
-                        <div className="col-12 col-md-4">
-                          <label className="form-label small fw-semibold mb-1">
-                            Límite / condición
-                          </label>
-                          <input
-                            type="text"
-                            className="form-control form-control-sm"
-                            placeholder="Ej. Mínimo $5,000 MXN, válido este mes"
-                            value={item.limite || ""}
-                            onChange={(e) =>
-                              handleNegociacionItemChange(item.id, "limite", e.target.value)
-                            }
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )
-                )
-              )}
-            </div>
-          </div>
+    >
 
           <div className="hot-card p-3 p-md-4">
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
@@ -1166,11 +1072,10 @@ export default function DetallesCliente() {
                       </td>
                       <td>
                         <span
-                          className={`badge ${
-                            c.estatus === "Pagado"
+                          className={`badge ${c.estatus === "Pagado"
                               ? "bg-success bg-opacity-25 text-success"
                               : "bg-warning bg-opacity-25 text-warning"
-                          }`}
+                            }`}
                         >
                           {c.estatus}
                         </span>
@@ -1267,11 +1172,10 @@ export default function DetallesCliente() {
 
                         <div className="d-flex align-items-center justify-content-between small mb-2">
                           <span
-                            className={`fw-semibold ${
-                              profile.gatewayStatus === "running"
+                            className={`fw-semibold ${profile.gatewayStatus === "running"
                                 ? "text-success"
                                 : "text-danger"
-                            }`}
+                              }`}
                           >
                             ● Gateway {profile.gatewayStatus || "stopped"}
                           </span>
@@ -1298,11 +1202,10 @@ export default function DetallesCliente() {
                             {platforms.map((pl) => (
                               <span
                                 key={pl.name}
-                                className={`badge ${
-                                  pl.state === "connected"
+                                className={`badge ${pl.state === "connected"
                                     ? "bg-success bg-opacity-25 text-success"
                                     : "bg-secondary bg-opacity-25 text-secondary"
-                                }`}
+                                  }`}
                               >
                                 {pl.name}: {pl.state}
                               </span>
