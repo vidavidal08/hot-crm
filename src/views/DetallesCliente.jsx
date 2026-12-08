@@ -827,7 +827,7 @@ export default function DetallesCliente() {
             </div>
           </div>
 
-    >
+
 
           <div className="hot-card p-3 p-md-4">
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
@@ -1073,8 +1073,8 @@ export default function DetallesCliente() {
                       <td>
                         <span
                           className={`badge ${c.estatus === "Pagado"
-                              ? "bg-success bg-opacity-25 text-success"
-                              : "bg-warning bg-opacity-25 text-warning"
+                            ? "bg-success bg-opacity-25 text-success"
+                            : "bg-warning bg-opacity-25 text-warning"
                             }`}
                         >
                           {c.estatus}
@@ -1173,8 +1173,8 @@ export default function DetallesCliente() {
                         <div className="d-flex align-items-center justify-content-between small mb-2">
                           <span
                             className={`fw-semibold ${profile.gatewayStatus === "running"
-                                ? "text-success"
-                                : "text-danger"
+                              ? "text-success"
+                              : "text-danger"
                               }`}
                           >
                             ● Gateway {profile.gatewayStatus || "stopped"}
@@ -1203,8 +1203,8 @@ export default function DetallesCliente() {
                               <span
                                 key={pl.name}
                                 className={`badge ${pl.state === "connected"
-                                    ? "bg-success bg-opacity-25 text-success"
-                                    : "bg-secondary bg-opacity-25 text-secondary"
+                                  ? "bg-success bg-opacity-25 text-success"
+                                  : "bg-secondary bg-opacity-25 text-secondary"
                                   }`}
                               >
                                 {pl.name}: {pl.state}
