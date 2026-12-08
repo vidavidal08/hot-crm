@@ -33,6 +33,14 @@ const EMPTY_KNOWLEDGE = {
       valor: "",
     },
   ],
+  negociacion_ofertas: [
+    {
+      id: 1,
+      escenario: "",
+      oferta: "",
+      limite: "",
+    },
+  ],
   redes_sociales: [
     {
       id: 1,
@@ -138,6 +146,9 @@ export default function DetallesCliente() {
             ...EMPTY_KNOWLEDGE,
             ...data,
             items_json: Array.isArray(data.items_json) ? data.items_json : EMPTY_KNOWLEDGE.items_json,
+            negociacion_ofertas: Array.isArray(data.negociacion_ofertas)
+              ? data.negociacion_ofertas
+              : EMPTY_KNOWLEDGE.negociacion_ofertas,
             redes_sociales: Array.isArray(data.redes_sociales)
               ? data.redes_sociales
               : EMPTY_KNOWLEDGE.redes_sociales,
@@ -258,6 +269,36 @@ export default function DetallesCliente() {
     }));
   };
 
+  const handleAddNegociacionItem = () => {
+    setForm((prev) => ({
+      ...prev,
+      negociacion_ofertas: [
+        ...(Array.isArray(prev.negociacion_ofertas) ? prev.negociacion_ofertas : []),
+        { id: Date.now(), escenario: "", oferta: "", limite: "" },
+      ],
+    }));
+  };
+
+  const handleNegociacionItemChange = (itemId, field, value) => {
+    setForm((prev) => ({
+      ...prev,
+      negociacion_ofertas: (Array.isArray(prev.negociacion_ofertas)
+        ? prev.negociacion_ofertas
+        : []
+      ).map((it) => (it.id === itemId ? { ...it, [field]: value } : it)),
+    }));
+  };
+
+  const handleRemoveNegociacionItem = (itemId) => {
+    setForm((prev) => ({
+      ...prev,
+      negociacion_ofertas: (Array.isArray(prev.negociacion_ofertas)
+        ? prev.negociacion_ofertas
+        : []
+      ).filter((it) => it.id !== itemId),
+    }));
+  };
+
   const handleAddCompra = (e) => {
     e.preventDefault();
     if (!newCompra.concepto.trim() || !newCompra.monto_mxn) return;
@@ -301,6 +342,9 @@ export default function DetallesCliente() {
       tono_comunicacion: form.tono_comunicacion || "Consultivo y profesional",
       faq_reglas: form.faq_reglas || "",
       items_json: Array.isArray(form.items_json) ? form.items_json : [],
+      negociacion_ofertas: Array.isArray(form.negociacion_ofertas)
+        ? form.negociacion_ofertas
+        : [],
       redes_sociales: Array.isArray(form.redes_sociales) ? form.redes_sociales : [],
     };
     try {
@@ -761,6 +805,101 @@ export default function DetallesCliente() {
                     </div>
                   </div>
                 ))
+              )}
+            </div>
+          </div>
+
+          {/* Negociación y ofertas (JSON) */}
+          <div className="hot-card p-3 p-md-4">
+            <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+              <div>
+                <h5 className="fw-bold mb-0">
+                  <i className="bi bi-tags text-warning me-2"></i>
+                  Negociación y ofertas (<code>negociacion_ofertas</code>)
+                </h5>
+                <p className="text-secondary small mb-0 mt-1">
+                  Define escenarios, descuentos o promociones que el agente puede ofrecer y sus límites.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-outline-warning btn-sm"
+                onClick={handleAddNegociacionItem}
+                title="Agregar nueva oferta o regla de negociación"
+              >
+                <i className="bi bi-plus-lg me-1"></i>
+                Agregar oferta
+              </button>
+            </div>
+
+            <div className="d-flex flex-column gap-3">
+              {(Array.isArray(form.negociacion_ofertas) ? form.negociacion_ofertas : []).length ===
+              0 ? (
+                <div className="text-center text-secondary small py-3 border rounded-3">
+                  Sin reglas de negociación ni ofertas. Haz clic en &ldquo;+ Agregar oferta&rdquo;.
+                </div>
+              ) : (
+                (Array.isArray(form.negociacion_ofertas) ? form.negociacion_ofertas : []).map(
+                  (item, idx) => (
+                    <div key={item.id} className="border rounded-3 p-3">
+                      <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                        <span className="small fw-semibold text-secondary">
+                          Oferta / Regla #{idx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-outline-danger btn-sm"
+                          onClick={() => handleRemoveNegociacionItem(item.id)}
+                          title="Quitar oferta"
+                        >
+                          <i className="bi bi-trash"></i>
+                        </button>
+                      </div>
+                      <div className="row g-2">
+                        <div className="col-12 col-md-4">
+                          <label className="form-label small fw-semibold mb-1">Escenario</label>
+                          <input
+                            type="text"
+                            className="form-control form-control-sm"
+                            placeholder="Ej. Pago de contado / Cliente recurrente"
+                            value={item.escenario || ""}
+                            onChange={(e) =>
+                              handleNegociacionItemChange(item.id, "escenario", e.target.value)
+                            }
+                          />
+                        </div>
+                        <div className="col-12 col-md-4">
+                          <label className="form-label small fw-semibold mb-1">
+                            Oferta o beneficio
+                          </label>
+                          <input
+                            type="text"
+                            className="form-control form-control-sm"
+                            placeholder="Ej. 10% descuento o 3 MSI"
+                            value={item.oferta || ""}
+                            onChange={(e) =>
+                              handleNegociacionItemChange(item.id, "oferta", e.target.value)
+                            }
+                          />
+                        </div>
+                        <div className="col-12 col-md-4">
+                          <label className="form-label small fw-semibold mb-1">
+                            Límite / condición
+                          </label>
+                          <input
+                            type="text"
+                            className="form-control form-control-sm"
+                            placeholder="Ej. Mínimo $5,000 MXN, válido este mes"
+                            value={item.limite || ""}
+                            onChange={(e) =>
+                              handleNegociacionItemChange(item.id, "limite", e.target.value)
+                            }
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )
+                )
               )}
             </div>
           </div>
