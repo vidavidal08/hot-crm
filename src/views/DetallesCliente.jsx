@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
+import api from "../services/api";
 import { useClient } from "../context/ClientContext";
 import { fetchHermesProfiles } from "../services/hermesProfiles";
 
@@ -128,13 +129,42 @@ export default function DetallesCliente() {
   }, []);
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(`hot_crm_conocimiento_${id}`);
-      if (saved) {
-        setForm({ ...EMPTY_KNOWLEDGE, ...JSON.parse(saved) });
-      } else {
+    let cancelled = false;
+    const loadConocimiento = async () => {
+      try {
+        const { data } = await api.get(`/clientes/${id}/conocimiento`);
+        if (!cancelled && data) {
+          setForm({
+            ...EMPTY_KNOWLEDGE,
+            ...data,
+            items_json: Array.isArray(data.items_json) ? data.items_json : EMPTY_KNOWLEDGE.items_json,
+            redes_sociales: Array.isArray(data.redes_sociales)
+              ? data.redes_sociales
+              : EMPTY_KNOWLEDGE.redes_sociales,
+          });
+          localStorage.setItem(`hot_crm_conocimiento_${id}`, JSON.stringify(data));
+          return;
+        }
+      } catch {
+        // Fallback a borrador local si el endpoint aún no está arriba
+      }
+
+      if (cancelled) return;
+      try {
+        const saved = localStorage.getItem(`hot_crm_conocimiento_${id}`);
+        if (saved) {
+          setForm({ ...EMPTY_KNOWLEDGE, ...JSON.parse(saved) });
+        } else {
+          setForm(EMPTY_KNOWLEDGE);
+        }
+      } catch {
         setForm(EMPTY_KNOWLEDGE);
       }
+    };
+
+    loadConocimiento();
+
+    try {
       const savedCompras = localStorage.getItem(`hot_crm_compras_${id}`);
       if (savedCompras) {
         setCompras(JSON.parse(savedCompras));
@@ -142,8 +172,12 @@ export default function DetallesCliente() {
         setCompras(DUMMY_COMPRAS);
       }
     } catch {
-      setForm(EMPTY_KNOWLEDGE);
+      setCompras(DUMMY_COMPRAS);
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
 
   const handleFieldChange = (field, value) => {
@@ -252,19 +286,36 @@ export default function DetallesCliente() {
     toast.success("Compra agregada (borrador local).");
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e?.preventDefault();
     setSaving(true);
+    const payload = {
+      hermes_agent_id: form.hermes_agent_id || "default",
+      logo_url: form.logo_url || "",
+      nombre_contacto_negocio: form.nombre_contacto_negocio || "",
+      numero_contacto_negocio: form.numero_contacto_negocio || "",
+      mensaje_default: form.mensaje_default || "",
+      giro_descripcion: form.giro_descripcion || "",
+      servicios_productos: form.servicios_productos || "",
+      horarios_ubicacion: form.horarios_ubicacion || "",
+      tono_comunicacion: form.tono_comunicacion || "Consultivo y profesional",
+      faq_reglas: form.faq_reglas || "",
+      items_json: Array.isArray(form.items_json) ? form.items_json : [],
+      redes_sociales: Array.isArray(form.redes_sociales) ? form.redes_sociales : [],
+    };
     try {
-      const payload = {
-        ...form,
-        id_cliente: Number(id),
-        updated_at: new Date().toISOString(),
-      };
-      localStorage.setItem(`hot_crm_conocimiento_${id}`, JSON.stringify(payload));
-      toast.success("Información del cliente guardada (borrador local listo para backend).");
-    } catch {
-      toast.error("No se pudo guardar la información.");
+      const { data } = await api.put(`/clientes/${id}/conocimiento`, payload);
+      const merged = { ...EMPTY_KNOWLEDGE, ...payload, ...(data || {}) };
+      setForm(merged);
+      localStorage.setItem(`hot_crm_conocimiento_${id}`, JSON.stringify(merged));
+      toast.success("Conocimiento del negocio guardado en PostgreSQL.");
+    } catch (err) {
+      localStorage.setItem(
+        `hot_crm_conocimiento_${id}`,
+        JSON.stringify({ ...payload, id_cliente: Number(id) })
+      );
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`Guardado solo en local (falta desplegar backend): ${msg}`);
     } finally {
       setSaving(false);
     }
