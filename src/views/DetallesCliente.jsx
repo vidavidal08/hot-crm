@@ -234,8 +234,9 @@ export default function DetallesCliente() {
 
   const displayName =
     client?.nombre_comercial || client?.nombre_contacto || `Cliente #${id}`;
-  const assignedProfile =
-    profiles.find((p) => p.id === form.hermes_agent_id) || profiles[0] || null;
+  const linkedAgents = profiles.filter(
+    (p) => p.clientId !== null && p.clientId !== undefined && String(p.clientId) === String(id)
+  );
   const totalComprasMxn = compras.reduce((acc, c) => acc + (Number(c.monto_mxn) || 0), 0);
 
   return (
@@ -304,10 +305,18 @@ export default function DetallesCliente() {
                 {client?.numero_celular || "—"} · {client?.correo || "—"}
               </div>
               <div className="text-secondary small mt-1">
-                Agente asignado:{" "}
-                <span className="badge bg-info bg-opacity-25 text-info">
-                  {form.hermes_agent_id || "default"}
-                </span>
+                Agente dedicado:{" "}
+                {linkedAgents.length > 0 ? (
+                  linkedAgents.map((ag) => (
+                    <span key={ag.id} className="badge bg-info bg-opacity-25 text-info me-1">
+                      {ag.name || ag.id}
+                    </span>
+                  ))
+                ) : (
+                  <span className="badge bg-secondary bg-opacity-25 text-secondary">
+                    Sin agente dedicado
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -815,11 +824,11 @@ export default function DetallesCliente() {
 
       {/* TAB 4: Agentes & Consumo */}
       {activeTab === "monitoreo" && (
-        <div className="hot-card p-3 p-md-4">
-          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div className="d-flex flex-column gap-3">
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
             <h5 className="fw-bold mb-0">
               <i className="bi bi-robot text-info me-2"></i>
-              Monitoreo del Agente del Cliente
+              Agentes dedicados al cliente ({linkedAgents.length})
             </h5>
             <button
               type="button"
@@ -831,38 +840,167 @@ export default function DetallesCliente() {
             </button>
           </div>
 
-          <div className="row g-3">
-            <div className="col-6 col-md-3">
-              <div className="border rounded-3 p-3">
-                <div className="small text-secondary">Perfil asignado</div>
-                <div className="fw-bold mt-1">{assignedProfile?.id || form.hermes_agent_id}</div>
-              </div>
+          {linkedAgents.length === 0 ? (
+            <div className="hot-card p-5 text-center">
+              <i className="bi bi-robot fs-1 text-secondary opacity-50 d-block mb-2"></i>
+              <h6 className="fw-bold mb-1">
+                Este cliente no tiene un agente totalmente dedicado
+              </h6>
+              <p className="text-secondary small mb-3">
+                Puedes crear y enlazar un agente exclusivo para este cliente desde Agentes Monitoring.
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => navigate("/crm/agentes-monitoring/consulta")}
+              >
+                <i className="bi bi-plus-circle me-1"></i>
+                Crear o asignar agente
+              </button>
             </div>
-            <div className="col-6 col-md-3">
-              <div className="border rounded-3 p-3">
-                <div className="small text-secondary">Estado Gateway</div>
-                <div className="fw-bold mt-1 text-success">
-                  {assignedProfile?.gatewayStatus || "running"}
-                </div>
-              </div>
+          ) : (
+            <div className="row g-3">
+              {linkedAgents.map((profile) => {
+                const sessionsCount = profile.stats?.sessionsCount ?? 0;
+                const messagesCount = profile.stats?.messagesCount ?? 0;
+                const reqToday = profile.metricsToday?.requests ?? 0;
+                const msgToday = profile.metricsToday?.messages ?? 0;
+                const platforms = Array.isArray(profile.platforms) ? profile.platforms : [];
+                const costUsd =
+                  profile.stats?.actualCostUsd > 0
+                    ? profile.stats.actualCostUsd
+                    : profile.stats?.estimatedCostUsd ?? 0;
+
+                return (
+                  <div key={profile.id} className="col-12 col-md-6 col-xl-4">
+                    <div
+                      className="hot-card p-3 h-100 d-flex flex-column justify-content-between gap-3"
+                      style={
+                        profile.isActive
+                          ? { borderColor: "rgba(34, 197, 94, 0.45)" }
+                          : undefined
+                      }
+                    >
+                      <div>
+                        <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                          <div>
+                            <h5 className="fw-bold mb-1">{profile.name || profile.id}</h5>
+                            <div className="d-flex flex-wrap gap-1">
+                              {profile.isActive && (
+                                <span className="badge bg-success bg-opacity-25 text-success">
+                                  active
+                                </span>
+                              )}
+                              {profile.hasEnv && (
+                                <span className="badge bg-secondary bg-opacity-25 text-secondary">
+                                  env
+                                </span>
+                              )}
+                              <span className="badge bg-info bg-opacity-25 text-info">
+                                {profile.id}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="d-flex align-items-center justify-content-between small mb-2">
+                          <span
+                            className={`fw-semibold ${
+                              profile.gatewayStatus === "running"
+                                ? "text-success"
+                                : "text-danger"
+                            }`}
+                          >
+                            ● Gateway {profile.gatewayStatus || "stopped"}
+                          </span>
+                          {profile.version && (
+                            <span className="badge bg-secondary bg-opacity-25 text-secondary">
+                              {profile.version}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="d-flex flex-wrap align-items-center gap-2 mb-2 small">
+                          <span className="badge bg-primary bg-opacity-25 text-primary">
+                            <i className="bi bi-gear me-1"></i>
+                            {profile.model || "—"}
+                          </span>
+                          <span className="badge bg-warning bg-opacity-25 text-warning">
+                            <i className="bi bi-lightning-fill me-1"></i>
+                            {profile.skillsCount ?? 0} skills
+                          </span>
+                        </div>
+
+                        {platforms.length > 0 && (
+                          <div className="d-flex flex-wrap gap-1 mb-3">
+                            {platforms.map((pl) => (
+                              <span
+                                key={pl.name}
+                                className={`badge ${
+                                  pl.state === "connected"
+                                    ? "bg-success bg-opacity-25 text-success"
+                                    : "bg-secondary bg-opacity-25 text-secondary"
+                                }`}
+                              >
+                                {pl.name}: {pl.state}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="row g-2 text-center mb-2">
+                          <div className="col-4">
+                            <div className="border rounded-2 p-2">
+                              <div className="small text-secondary">Sesiones</div>
+                              <div className="fw-bold">{sessionsCount}</div>
+                            </div>
+                          </div>
+                          <div className="col-4">
+                            <div className="border rounded-2 p-2">
+                              <div className="small text-secondary">Mensajes</div>
+                              <div className="fw-bold text-info">
+                                {messagesCount.toLocaleString("es-MX")}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="col-4">
+                            <div className="border rounded-2 p-2">
+                              <div className="small text-secondary">Hoy (req/msg)</div>
+                              <div className="fw-bold">
+                                {reqToday}/{msgToday}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="d-flex justify-content-between small text-secondary mt-2">
+                          <span>Puerto: {profile.port || "—"}</span>
+                          <span>Consumo: ${Number(costUsd).toFixed(4)} USD</span>
+                        </div>
+                      </div>
+
+                      <div className="d-flex gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-outline-info btn-sm flex-fill"
+                          onClick={() => navigate("/crm/agentes-monitoring/sesiones")}
+                        >
+                          <i className="bi bi-collection me-1"></i>Sesiones
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-outline-success btn-sm flex-fill"
+                          onClick={() => navigate("/crm/agentes-monitoring/mensajes")}
+                        >
+                          <i className="bi bi-chat-dots me-1"></i>Mensajes
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-            <div className="col-6 col-md-3">
-              <div className="border rounded-3 p-3">
-                <div className="small text-secondary">Sesiones registradas</div>
-                <div className="fw-bold mt-1">
-                  {assignedProfile?.stats?.sessionsCount ?? 0}
-                </div>
-              </div>
-            </div>
-            <div className="col-6 col-md-3">
-              <div className="border rounded-3 p-3">
-                <div className="small text-secondary">Mensajes procesados</div>
-                <div className="fw-bold mt-1 text-info">
-                  {assignedProfile?.stats?.messagesCount ?? 0}
-                </div>
-              </div>
-            </div>
-          </div>
+          )}
         </div>
       )}
 
