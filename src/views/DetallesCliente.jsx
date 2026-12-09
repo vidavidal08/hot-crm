@@ -765,7 +765,6 @@ export default function DetallesCliente() {
                 <thead>
                   <tr className="text-secondary">
                     <th style={{ minWidth: 150 }}>Red / Plataforma</th>
-                    <th style={{ minWidth: 210 }}>Nombre o @usuario</th>
                     <th style={{ minWidth: 210 }}>URL (opcional)</th>
                     <th style={{ minWidth: 210 }}>ID Canal / Webhook</th>
                     <th style={{ width: 90 }}>Activo</th>
@@ -775,7 +774,7 @@ export default function DetallesCliente() {
                 <tbody>
                   {form.redes_sociales.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="text-center text-secondary py-4">
+                      <td colSpan={5} className="text-center text-secondary py-4">
                         Sin redes registradas. Haz clic en &ldquo;Agregar red social&rdquo;.
                       </td>
                     </tr>
@@ -798,17 +797,6 @@ export default function DetallesCliente() {
                                 </option>
                               ))}
                             </select>
-                          </td>
-                          <td>
-                            <input
-                              type="text"
-                              className="form-control form-control-sm"
-                              placeholder={`Nombre en ${meta.label} o @usuario`}
-                              value={row.nombre_red}
-                              onChange={(e) =>
-                                handleNetworkChange(row.id, "nombre_red", e.target.value)
-                              }
-                            />
                           </td>
                           <td>
                             <input
