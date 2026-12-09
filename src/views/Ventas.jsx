@@ -34,14 +34,13 @@ const SERVICES = [
   },
 ];
 
-function computeNextPaymentDate(period) {
+function computeNextAnnualCutoffDate() {
   const d = new Date();
-  if (period === "mes") {
-    d.setMonth(d.getMonth() + 1);
-  } else {
-    d.setFullYear(d.getFullYear() + 1);
-  }
-  return d.toISOString().slice(0, 10);
+  d.setFullYear(d.getFullYear() + 1);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
 function formatDate(iso) {
@@ -92,7 +91,8 @@ export default function Ventas() {
     id_cliente: "",
     servicio_id: SERVICES[0].id,
     precio: "",
-    fecha_proximo_pago: computeNextPaymentDate(SERVICES[0].period),
+    fecha_proximo_pago:
+      SERVICES[0].period === "año" ? computeNextAnnualCutoffDate() : "",
   });
 
   useEffect(() => {
@@ -111,7 +111,8 @@ export default function Ventas() {
     setForm((prev) => ({
       ...prev,
       servicio_id: svc.id,
-      fecha_proximo_pago: computeNextPaymentDate(svc.period),
+      fecha_proximo_pago:
+        svc.period === "año" ? computeNextAnnualCutoffDate() : "",
     }));
   };
 
@@ -152,7 +153,8 @@ export default function Ventas() {
     setForm((prev) => ({
       ...prev,
       precio: "",
-      fecha_proximo_pago: computeNextPaymentDate(selectedService.period),
+      fecha_proximo_pago:
+        selectedService.period === "año" ? computeNextAnnualCutoffDate() : "",
     }));
     setCurrentPage(1);
     toast.success("Venta registrada.");
@@ -408,7 +410,9 @@ export default function Ventas() {
           </div>
 
           <div className="col-12 col-md-6 col-lg-2">
-            <label className="form-label small fw-semibold">fecha_proximo_pago *</label>
+            <label className="form-label small fw-semibold">
+              Próxima fecha de corte *
+            </label>
             <input
               type="date"
               className="form-control"
