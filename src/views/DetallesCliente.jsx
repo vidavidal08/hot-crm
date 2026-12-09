@@ -69,8 +69,8 @@ const TABS = [
   { id: "datos", label: "Datos Cliente", icon: "bi-person-vcard" },
   { id: "conocimiento", label: "Conocimiento & Redes", icon: "bi-journal-richtext" },
   { id: "compras", label: "Compras", icon: "bi-bag-check" },
-  { id: "monitoreo", label: "Agentes & Consumo", icon: "bi-robot" },
-  { id: "actividad", label: "Actividad & Mensajes", icon: "bi-chat-dots" },
+  { id: "monitoreo", label: "Agentes & Consumo", icon: "bi-robot" }
+  // { id: "actividad", label: "Actividad & Mensajes", icon: "bi-chat-dots" },
 ];
 
 function getInitials(name) {
@@ -935,9 +935,7 @@ export default function DetallesCliente() {
                         <td className="text-secondary font-monospace">#{c.id_venta}</td>
                         <td className="fw-semibold">{c.servicio_nombre}</td>
                         <td>
-                          <span className="badge rounded-pill bg-info bg-opacity-15 text-info fw-normal">
-                            {c.periodo}
-                          </span>
+                          <span className="text-body">{c.periodo}</span>
                         </td>
                         <td className="text-nowrap">{c.fecha_registro}</td>
                         <td className="text-nowrap fw-semibold">{c.fecha_proximo_pago}</td>
