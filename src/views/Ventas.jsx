@@ -1,0 +1,493 @@
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast";
+import HotTable from "../componentes/HotTable";
+import Paginador from "../componentes/Paginador";
+import { useClient } from "../context/ClientContext";
+
+const STORAGE_KEY = "hot_crm_ventas_v1";
+
+const SERVICES = [
+  {
+    id: "web_express",
+    label: "Páginas web express - $750/año",
+    shortLabel: "Páginas web express",
+    defaultPrice: 750,
+    period: "año",
+    placeholder: "750 ($750/año)",
+  },
+  {
+    id: "web_dominio",
+    label: "Páginas web con dominio propio - $1500/año",
+    shortLabel: "Páginas web con dominio propio",
+    defaultPrice: 1500,
+    period: "año",
+    placeholder: "1500 ($1500/año)",
+  },
+  {
+    id: "publicidad",
+    label: "Servicios de publicidad $750/mes",
+    shortLabel: "Servicios de publicidad",
+    defaultPrice: 750,
+    period: "mes",
+    placeholder: "750 ($750/mes)",
+  },
+];
+
+function computeNextPaymentDate(period) {
+  const d = new Date();
+  if (period === "mes") {
+    d.setMonth(d.getMonth() + 1);
+  } else {
+    d.setFullYear(d.getFullYear() + 1);
+  }
+  return d.toISOString().slice(0, 10);
+}
+
+function formatDate(iso) {
+  if (!iso) return "—";
+  const parsed = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return parsed.toLocaleDateString("es-MX");
+}
+
+function getDueBadge(fechaProximoPago) {
+  if (!fechaProximoPago) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const due = new Date(`${fechaProximoPago}T00:00:00`);
+  if (Number.isNaN(due.getTime())) return null;
+  const diffDays = Math.ceil((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  if (diffDays < 0) {
+    return { text: `Vencido (${Math.abs(diffDays)}d)`, cls: "bg-danger bg-opacity-25 text-danger" };
+  }
+  if (diffDays <= 7) {
+    return {
+      text: diffDays === 0 ? "Vence hoy" : `En ${diffDays}d`,
+      cls: "bg-warning bg-opacity-25 text-warning",
+    };
+  }
+  return null;
+}
+
+export default function Ventas() {
+  const navigate = useNavigate();
+  const { clients, loadingClients } = useClient();
+
+  const [ventas, setVentas] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [serviceFilter, setServiceFilter] = useState("all");
+  const [searchText, setSearchText] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const [form, setForm] = useState({
+    id_cliente: "",
+    servicio_id: SERVICES[0].id,
+    precio: "",
+    fecha_proximo_pago: computeNextPaymentDate(SERVICES[0].period),
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(ventas));
+    } catch {
+      // Ignorar si localStorage no está disponible
+    }
+  }, [ventas]);
+
+  const selectedService =
+    SERVICES.find((s) => s.id === form.servicio_id) || SERVICES[0];
+
+  const handleServiceChange = (nextServiceId) => {
+    const svc = SERVICES.find((s) => s.id === nextServiceId) || SERVICES[0];
+    setForm((prev) => ({
+      ...prev,
+      servicio_id: svc.id,
+      fecha_proximo_pago: computeNextPaymentDate(svc.period),
+    }));
+  };
+
+  const handleCreateVenta = (e) => {
+    e.preventDefault();
+    if (!form.id_cliente) {
+      toast.error("Selecciona un cliente para relacionar la venta.");
+      return;
+    }
+    const precioNum = Number(form.precio);
+    if (!form.precio || !Number.isFinite(precioNum) || precioNum <= 0) {
+      toast.error("Ingresa un precio válido mayor a 0.");
+      return;
+    }
+    if (!form.fecha_proximo_pago) {
+      toast.error("Selecciona la fecha de próximo pago.");
+      return;
+    }
+
+    const client = clients.find((c) => String(c.id_cliente) === String(form.id_cliente));
+    const clientName =
+      client?.nombre_comercial || client?.nombre_contacto || `Cliente #${form.id_cliente}`;
+
+    const newVenta = {
+      id_venta: Date.now(),
+      id_cliente: Number(form.id_cliente),
+      cliente_nombre: clientName,
+      cliente_contacto: client?.nombre_contacto || "",
+      servicio_id: selectedService.id,
+      servicio_nombre: selectedService.label,
+      precio: precioNum,
+      periodo: selectedService.period,
+      fecha_registro: new Date().toISOString().slice(0, 10),
+      fecha_proximo_pago: form.fecha_proximo_pago,
+    };
+
+    setVentas((prev) => [newVenta, ...prev]);
+    setForm((prev) => ({
+      ...prev,
+      precio: "",
+      fecha_proximo_pago: computeNextPaymentDate(selectedService.period),
+    }));
+    setCurrentPage(1);
+    toast.success("Venta registrada.");
+  };
+
+  const handleDeleteVenta = (idVenta) => {
+    setVentas((prev) => prev.filter((v) => v.id_venta !== idVenta));
+    toast.success("Venta eliminada.");
+  };
+
+  const filteredVentas = useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    return ventas.filter((v) => {
+      if (serviceFilter !== "all" && v.servicio_id !== serviceFilter) return false;
+      if (!q) return true;
+      return (
+        String(v.cliente_nombre || "").toLowerCase().includes(q) ||
+        String(v.cliente_contacto || "").toLowerCase().includes(q) ||
+        String(v.servicio_nombre || "").toLowerCase().includes(q) ||
+        String(v.precio || "").toLowerCase().includes(q) ||
+        String(v.fecha_proximo_pago || "").toLowerCase().includes(q)
+      );
+    });
+  }, [ventas, serviceFilter, searchText]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredVentas.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedVentas = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredVentas.slice(start, start + pageSize);
+  }, [filteredVentas, safePage, pageSize]);
+
+  const totalIngresos = useMemo(
+    () => filteredVentas.reduce((acc, v) => acc + (Number(v.precio) || 0), 0),
+    [filteredVentas]
+  );
+
+  const proximosPagosCount = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return filteredVentas.filter((v) => {
+      if (!v.fecha_proximo_pago) return false;
+      const due = new Date(`${v.fecha_proximo_pago}T00:00:00`);
+      const diff = Math.ceil((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+      return diff <= 7;
+    }).length;
+  }, [filteredVentas]);
+
+  const columns = useMemo(
+    () => [
+      {
+        key: "id_venta",
+        label: "ID",
+        sortable: true,
+        render: (row) => (
+          <span className="text-secondary small font-monospace">
+            #{String(row.id_venta).slice(-5)}
+          </span>
+        ),
+      },
+      {
+        key: "cliente_nombre",
+        label: "Cliente",
+        sticky: true,
+        sortable: true,
+        render: (row) => (
+          <div>
+            <div className="fw-semibold">{row.cliente_nombre}</div>
+            {row.cliente_contacto && row.cliente_contacto !== row.cliente_nombre && (
+              <div className="small text-secondary">{row.cliente_contacto}</div>
+            )}
+          </div>
+        ),
+      },
+      {
+        key: "servicio_nombre",
+        label: "Servicio",
+        sortable: true,
+        render: (row) => (
+          <span className="badge rounded-pill bg-info bg-opacity-15 text-info fw-normal px-2 py-1">
+            {row.servicio_nombre}
+          </span>
+        ),
+      },
+      {
+        key: "precio",
+        label: "Precio",
+        align: "end",
+        sortable: true,
+        sortValue: (row) => Number(row.precio) || 0,
+        render: (row) => (
+          <span className="fw-bold text-success text-nowrap">
+            ${Number(row.precio || 0).toLocaleString("es-MX")} MXN
+            <span className="text-secondary fw-normal small">/{row.periodo}</span>
+          </span>
+        ),
+      },
+      {
+        key: "fecha_registro",
+        label: "Fecha venta",
+        sortable: true,
+        render: (row) => (
+          <span className="small text-secondary text-nowrap">
+            {formatDate(row.fecha_registro)}
+          </span>
+        ),
+      },
+      {
+        key: "fecha_proximo_pago",
+        label: "fecha_proximo_pago",
+        sortable: true,
+        render: (row) => {
+          const badge = getDueBadge(row.fecha_proximo_pago);
+          return (
+            <div className="d-flex align-items-center gap-2 text-nowrap">
+              <span className="small fw-semibold">{formatDate(row.fecha_proximo_pago)}</span>
+              {badge && (
+                <span className={`badge rounded-pill ${badge.cls}`} style={{ fontSize: "0.7rem" }}>
+                  {badge.text}
+                </span>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        key: "acciones",
+        label: "Acciones",
+        align: "center",
+        sortable: false,
+        resizable: false,
+        render: (row) => (
+          <div className="d-inline-flex align-items-center gap-1">
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-info"
+              title="Ver detalle del cliente"
+              onClick={() => navigate(`/crm/clientes/${row.id_cliente}/detalle`)}
+            >
+              <i className="bi bi-eye"></i>
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-danger"
+              title="Eliminar venta"
+              onClick={() => handleDeleteVenta(row.id_venta)}
+            >
+              <i className="bi bi-trash3"></i>
+            </button>
+          </div>
+        ),
+      },
+    ],
+    [navigate]
+  );
+
+  return (
+    <div className="container-fluid px-3 px-lg-4 py-4">
+      <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+        <div>
+          <h2 className="fw-bold mb-1">
+            <i className="bi bi-cash-coin me-2 text-success"></i>
+            Ventas
+          </h2>
+          <p className="text-secondary small mb-0">
+            Registra ventas por servicio, relaciónalas con un cliente y controla sus próximos pagos.
+          </p>
+        </div>
+        <div className="d-flex flex-wrap gap-2">
+          <div className="hot-card px-3 py-2 text-center">
+            <div className="text-secondary" style={{ fontSize: "0.72rem" }}>
+              Ventas mostradas
+            </div>
+            <div className="fw-bold fs-6">{filteredVentas.length}</div>
+          </div>
+          <div className="hot-card px-3 py-2 text-center">
+            <div className="text-secondary" style={{ fontSize: "0.72rem" }}>
+              Total MXN
+            </div>
+            <div className="fw-bold fs-6 text-success">
+              ${totalIngresos.toLocaleString("es-MX")}
+            </div>
+          </div>
+          <div className="hot-card px-3 py-2 text-center">
+            <div className="text-secondary" style={{ fontSize: "0.72rem" }}>
+              Pagos próximos (≤7d)
+            </div>
+            <div className="fw-bold fs-6 text-warning">{proximosPagosCount}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Formulario de alta de venta */}
+      <form className="hot-card p-3 p-lg-4 mb-4" onSubmit={handleCreateVenta}>
+        <h6 className="fw-bold mb-3">
+          <i className="bi bi-plus-circle me-2 text-primary"></i>
+          Registrar nueva venta
+        </h6>
+        <div className="row g-3 align-items-end">
+          <div className="col-12 col-md-4 col-lg-3">
+            <label className="form-label small fw-semibold">Cliente *</label>
+            <select
+              className="form-select"
+              value={form.id_cliente}
+              onChange={(e) => setForm((prev) => ({ ...prev, id_cliente: e.target.value }))}
+              disabled={loadingClients}
+              required
+            >
+              <option value="">
+                {loadingClients ? "Cargando clientes..." : "Selecciona un cliente..."}
+              </option>
+              {clients.map((c) => {
+                const label = c.nombre_comercial
+                  ? `${c.nombre_comercial}${c.nombre_contacto ? ` (${c.nombre_contacto})` : ""}`
+                  : c.nombre_contacto;
+                return (
+                  <option key={c.id_cliente} value={c.id_cliente}>
+                    {label}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+
+          <div className="col-12 col-md-4 col-lg-3">
+            <label className="form-label small fw-semibold">Servicio *</label>
+            <select
+              className="form-select"
+              value={form.servicio_id}
+              onChange={(e) => handleServiceChange(e.target.value)}
+              required
+            >
+              {SERVICES.map((svc) => (
+                <option key={svc.id} value={svc.id}>
+                  {svc.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="col-12 col-md-4 col-lg-2">
+            <label className="form-label small fw-semibold">Precio *</label>
+            <input
+              type="number"
+              min="1"
+              step="0.01"
+              className="form-control"
+              placeholder={selectedService.placeholder}
+              value={form.precio}
+              onChange={(e) => setForm((prev) => ({ ...prev, precio: e.target.value }))}
+              required
+            />
+          </div>
+
+          <div className="col-12 col-md-6 col-lg-2">
+            <label className="form-label small fw-semibold">fecha_proximo_pago *</label>
+            <input
+              type="date"
+              className="form-control"
+              value={form.fecha_proximo_pago}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, fecha_proximo_pago: e.target.value }))
+              }
+              required
+            />
+          </div>
+
+          <div className="col-12 col-md-6 col-lg-2 d-grid">
+            <button type="submit" className="btn btn-primary">
+              <i className="bi bi-check-lg me-1"></i>
+              Guardar venta
+            </button>
+          </div>
+        </div>
+      </form>
+
+      {/* Tabla con filtro por servicio + HotTable */}
+      <div className="hot-card p-3 p-lg-4">
+        <HotTable
+          columns={columns}
+          data={paginatedVentas}
+          rowKey="id_venta"
+          searchable
+          searchPlaceholder="Buscar por cliente, servicio, precio o fecha..."
+          searchValue={searchText}
+          onSearchChange={(val) => {
+            setSearchText(val);
+            setCurrentPage(1);
+          }}
+          emptyText={
+            ventas.length === 0
+              ? "Aún no hay ventas registradas. Usa el formulario superior para agregar la primera."
+              : "No hay ventas que coincidan con el filtro seleccionado."
+          }
+          toolbarRight={
+            <div className="d-flex align-items-center gap-2">
+              <label
+                htmlFor="ventas-service-filter"
+                className="small text-secondary text-nowrap mb-0"
+              >
+                Filtrar servicio:
+              </label>
+              <select
+                id="ventas-service-filter"
+                className="form-select form-select-sm"
+                style={{ minWidth: 240 }}
+                value={serviceFilter}
+                onChange={(e) => {
+                  setServiceFilter(e.target.value);
+                  setCurrentPage(1);
+                }}
+              >
+                <option value="all">Todos los servicios ({ventas.length})</option>
+                {SERVICES.map((svc) => (
+                  <option key={svc.id} value={svc.id}>
+                    {svc.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          }
+        />
+
+        <Paginador
+          totalItems={filteredVentas.length}
+          currentPage={safePage}
+          pageSize={pageSize}
+          pageSizeOptions={[5, 10, 20, 50]}
+          onPageChange={setCurrentPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setCurrentPage(1);
+          }}
+        />
+      </div>
+    </div>
+  );
+}

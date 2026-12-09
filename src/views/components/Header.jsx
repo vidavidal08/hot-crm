@@ -195,6 +195,18 @@ export default function Header({
               </NavLink>
             </li>
 
+            {/* 2.1 Ventas */}
+            <li className="nav-item">
+              <NavLink
+                className="nav-link hot-nav-link hot-sidebar-link"
+                to="/crm/ventas"
+                onClick={closeMobile}
+              >
+                <i className="bi bi-cash-coin"></i>
+                <span>Ventas</span>
+              </NavLink>
+            </li>
+
             {/* 3. Submenú Agentes Monitoring */}
             <li className="nav-item">
               <button
