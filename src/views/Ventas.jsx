@@ -78,6 +78,9 @@ export default function Ventas() {
   const [loadingVentas, setLoadingVentas] = useState(true);
   const [savingVenta, setSavingVenta] = useState(false);
   const [showModal, setShowModal] = useState(false);
+  const [editingVentaId, setEditingVentaId] = useState(null);
+  const [ventaToDelete, setVentaToDelete] = useState(null);
+  const [deletingVenta, setDeletingVenta] = useState(false);
 
   const [serviceFilter, setServiceFilter] = useState("all");
   const [searchText, setSearchText] = useState("");
@@ -138,6 +141,7 @@ export default function Ventas() {
   };
 
   const handleOpenModal = () => {
+    setEditingVentaId(null);
     setForm({
       id_cliente: "",
       servicio_id: SERVICES[0].id,
@@ -146,6 +150,19 @@ export default function Ventas() {
       url: "",
       fecha_proximo_pago:
         SERVICES[0].period === "año" ? computeNextAnnualCutoffDate() : "",
+    });
+    setShowModal(true);
+  };
+
+  const handleOpenEditModal = (row) => {
+    setEditingVentaId(row.id_venta);
+    setForm({
+      id_cliente: String(row.id_cliente ?? ""),
+      servicio_id: row.servicio_id || SERVICES[0].id,
+      descripcion_item: row.descripcion_item || "",
+      precio: row.precio !== undefined && row.precio !== null ? String(row.precio) : "",
+      url: row.url || "",
+      fecha_proximo_pago: row.fecha_proximo_pago || "",
     });
     setShowModal(true);
   };
@@ -172,55 +189,72 @@ export default function Ventas() {
         id_cliente: Number(form.id_cliente),
         servicio_id: selectedService.id,
         servicio_nombre: selectedService.label,
+        descripcion_item: form.descripcion_item.trim() || undefined,
         precio: precioNum,
         periodo: selectedService.period,
         fecha_proximo_pago: form.fecha_proximo_pago,
       };
-      if (form.descripcion_item.trim()) {
-        payload.descripcion_item = form.descripcion_item.trim();
-      }
       if (isWebService && form.url.trim()) {
         payload.url = form.url.trim();
       }
 
-      const { data } = await api.post("/ventas", payload);
-
-      setVentas((prev) => {
-        const next = [data, ...prev];
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-        return next;
-      });
-      setForm((prev) => ({
-        ...prev,
-        descripcion_item: "",
-        precio: "",
-        url: "",
-        fecha_proximo_pago:
-          selectedService.period === "año" ? computeNextAnnualCutoffDate() : "",
-      }));
-      setShowModal(false);
-      setCurrentPage(1);
-      toast.success("Venta registrada en PostgreSQL.");
+      if (editingVentaId) {
+        payload.descripcion_item = form.descripcion_item.trim();
+        const { data } = await api.put(`/ventas/${editingVentaId}`, payload);
+        setVentas((prev) => {
+          const next = prev.map((v) => (v.id_venta === editingVentaId ? data : v));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+          return next;
+        });
+        setShowModal(false);
+        setEditingVentaId(null);
+        toast.success("Venta actualizada en PostgreSQL.");
+      } else {
+        const { data } = await api.post("/ventas", payload);
+        setVentas((prev) => {
+          const next = [data, ...prev];
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+          return next;
+        });
+        setForm((prev) => ({
+          ...prev,
+          descripcion_item: "",
+          precio: "",
+          url: "",
+          fecha_proximo_pago:
+            selectedService.period === "año" ? computeNextAnnualCutoffDate() : "",
+        }));
+        setShowModal(false);
+        setCurrentPage(1);
+        toast.success("Venta registrada en PostgreSQL.");
+      }
     } catch (err) {
       const msg = err.response?.data?.message || err.message;
-      toast.error(`No se pudo registrar la venta: ${msg}`);
+      toast.error(
+        `No se pudo ${editingVentaId ? "actualizar" : "registrar"} la venta: ${msg}`
+      );
     } finally {
       setSavingVenta(false);
     }
   };
 
-  const handleDeleteVenta = async (idVenta) => {
+  const handleConfirmDeleteVenta = async () => {
+    if (!ventaToDelete) return;
+    setDeletingVenta(true);
     try {
-      await api.delete(`/ventas/${idVenta}`);
+      await api.delete(`/ventas/${ventaToDelete.id_venta}`);
       setVentas((prev) => {
-        const next = prev.filter((v) => v.id_venta !== idVenta);
+        const next = prev.filter((v) => v.id_venta !== ventaToDelete.id_venta);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
         return next;
       });
+      setVentaToDelete(null);
       toast.success("Venta eliminada.");
     } catch (err) {
       const msg = err.response?.data?.message || err.message;
       toast.error(`No se pudo eliminar la venta: ${msg}`);
+    } finally {
+      setDeletingVenta(false);
     }
   };
 
@@ -385,9 +419,17 @@ export default function Ventas() {
             </button>
             <button
               type="button"
+              className="btn btn-sm btn-outline-warning"
+              title="Editar venta"
+              onClick={() => handleOpenEditModal(row)}
+            >
+              <i className="bi bi-pencil"></i>
+            </button>
+            <button
+              type="button"
               className="btn btn-sm btn-outline-danger"
               title="Eliminar venta"
-              onClick={() => handleDeleteVenta(row.id_venta)}
+              onClick={() => setVentaToDelete(row)}
             >
               <i className="bi bi-trash3"></i>
             </button>
@@ -537,15 +579,22 @@ export default function Ventas() {
               <div className="modal-content hot-card border border-warning-subtle">
                 <div className="modal-header">
                   <h5 className="modal-title fw-bold">
-                    <i className="bi bi-plus-circle me-2 text-primary"></i>
-                    Registrar nueva venta
+                    <i
+                      className={`bi ${
+                        editingVentaId ? "bi-pencil-square text-warning" : "bi-plus-circle text-primary"
+                      } me-2`}
+                    ></i>
+                    {editingVentaId ? "Editar venta" : "Registrar nueva venta"}
                   </h5>
                   <button
                     type="button"
                     className="btn-close"
                     aria-label="Cerrar"
                     disabled={savingVenta}
-                    onClick={() => setShowModal(false)}
+                    onClick={() => {
+                      setShowModal(false);
+                      setEditingVentaId(null);
+                    }}
                   ></button>
                 </div>
                 <form onSubmit={handleCreateVenta}>
@@ -677,7 +726,10 @@ export default function Ventas() {
                       type="button"
                       className="btn btn-outline-secondary"
                       disabled={savingVenta}
-                      onClick={() => setShowModal(false)}
+                      onClick={() => {
+                        setShowModal(false);
+                        setEditingVentaId(null);
+                      }}
                     >
                       Cancelar
                     </button>
@@ -698,12 +750,84 @@ export default function Ventas() {
                       ) : (
                         <>
                           <i className="bi bi-check-lg me-1"></i>
-                          Guardar venta
+                          {editingVentaId ? "Guardar cambios" : "Guardar venta"}
                         </>
                       )}
                     </button>
                   </div>
                 </form>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Modal de confirmación para eliminar venta */}
+      {ventaToDelete && (
+        <>
+          <div
+            className="modal-backdrop fade show"
+            onClick={() => !deletingVenta && setVentaToDelete(null)}
+          ></div>
+          <div className="modal fade show d-block" tabIndex="-1" role="dialog">
+            <div className="modal-dialog modal-dialog-centered">
+              <div className="modal-content hot-card border border-danger-subtle">
+                <div className="modal-header">
+                  <h5 className="modal-title fw-bold">
+                    <i className="bi bi-exclamation-triangle-fill text-danger me-2"></i>
+                    Confirmar eliminación
+                  </h5>
+                  <button
+                    type="button"
+                    className="btn-close"
+                    aria-label="Cerrar"
+                    disabled={deletingVenta}
+                    onClick={() => setVentaToDelete(null)}
+                  ></button>
+                </div>
+                <div className="modal-body">
+                  <p className="mb-1">
+                    ¿Deseas eliminar la venta{" "}
+                    <strong>#{String(ventaToDelete.id_venta).slice(-5)}</strong> de{" "}
+                    <strong>{ventaToDelete.cliente_nombre}</strong>?
+                  </p>
+                  <p className="small text-secondary mb-0">
+                    Servicio: {ventaToDelete.servicio_nombre} · $
+                    {Number(ventaToDelete.precio || 0).toLocaleString("es-MX")} MXN
+                  </p>
+                </div>
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    disabled={deletingVenta}
+                    onClick={() => setVentaToDelete(null)}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    disabled={deletingVenta}
+                    onClick={handleConfirmDeleteVenta}
+                  >
+                    {deletingVenta ? (
+                      <>
+                        <span
+                          className="spinner-border spinner-border-sm me-1"
+                          role="status"
+                          aria-hidden="true"
+                        ></span>
+                        Eliminando...
+                      </>
+                    ) : (
+                      <>
+                        <i className="bi bi-trash3 me-1"></i>
+                        Sí, eliminar
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
