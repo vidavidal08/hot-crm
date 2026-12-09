@@ -219,15 +219,19 @@ export default function Ventas() {
     [filteredVentas]
   );
 
-  const proximosPagosCount = useMemo(() => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    return filteredVentas.filter((v) => {
-      if (!v.fecha_proximo_pago) return false;
-      const due = new Date(`${v.fecha_proximo_pago}T00:00:00`);
-      const diff = Math.ceil((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-      return diff <= 7;
-    }).length;
+  const serviceTotals = useMemo(() => {
+    const acc = {
+      web_express: { count: 0, amount: 0 },
+      web_dominio: { count: 0, amount: 0 },
+      publicidad: { count: 0, amount: 0 },
+    };
+    for (const v of filteredVentas) {
+      if (acc[v.servicio_id]) {
+        acc[v.servicio_id].count += 1;
+        acc[v.servicio_id].amount += Number(v.precio) || 0;
+      }
+    }
+    return acc;
   }, [filteredVentas]);
 
   const columns = useMemo(
@@ -351,12 +355,6 @@ export default function Ventas() {
         <div className="d-flex flex-wrap gap-2">
           <div className="hot-card px-3 py-2 text-center">
             <div className="text-secondary" style={{ fontSize: "0.72rem" }}>
-              Ventas mostradas
-            </div>
-            <div className="fw-bold fs-6">{filteredVentas.length}</div>
-          </div>
-          <div className="hot-card px-3 py-2 text-center">
-            <div className="text-secondary" style={{ fontSize: "0.72rem" }}>
               Total MXN
             </div>
             <div className="fw-bold fs-6 text-success">
@@ -365,9 +363,36 @@ export default function Ventas() {
           </div>
           <div className="hot-card px-3 py-2 text-center">
             <div className="text-secondary" style={{ fontSize: "0.72rem" }}>
-              Pagos próximos (≤7d)
+              Páginas web express
             </div>
-            <div className="fw-bold fs-6 text-warning">{proximosPagosCount}</div>
+            <div className="fw-bold fs-6">
+              {serviceTotals.web_express.count}{" "}
+              <span className="small fw-normal text-success">
+                (${serviceTotals.web_express.amount.toLocaleString("es-MX")})
+              </span>
+            </div>
+          </div>
+          <div className="hot-card px-3 py-2 text-center">
+            <div className="text-secondary" style={{ fontSize: "0.72rem" }}>
+              Páginas web con dominio propio
+            </div>
+            <div className="fw-bold fs-6">
+              {serviceTotals.web_dominio.count}{" "}
+              <span className="small fw-normal text-success">
+                (${serviceTotals.web_dominio.amount.toLocaleString("es-MX")})
+              </span>
+            </div>
+          </div>
+          <div className="hot-card px-3 py-2 text-center">
+            <div className="text-secondary" style={{ fontSize: "0.72rem" }}>
+              Servicios de publicidad
+            </div>
+            <div className="fw-bold fs-6">
+              {serviceTotals.publicidad.count}{" "}
+              <span className="small fw-normal text-success">
+                (${serviceTotals.publicidad.amount.toLocaleString("es-MX")})
+              </span>
+            </div>
           </div>
         </div>
       </div>
