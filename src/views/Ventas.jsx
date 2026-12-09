@@ -77,6 +77,7 @@ export default function Ventas() {
   const [ventas, setVentas] = useState([]);
   const [loadingVentas, setLoadingVentas] = useState(true);
   const [savingVenta, setSavingVenta] = useState(false);
+  const [showModal, setShowModal] = useState(false);
 
   const [serviceFilter, setServiceFilter] = useState("all");
   const [searchText, setSearchText] = useState("");
@@ -87,6 +88,7 @@ export default function Ventas() {
     id_cliente: "",
     servicio_id: SERVICES[0].id,
     precio: "",
+    url: "",
     fecha_proximo_pago:
       SERVICES[0].period === "año" ? computeNextAnnualCutoffDate() : "",
   });
@@ -119,14 +121,31 @@ export default function Ventas() {
   const selectedService =
     SERVICES.find((s) => s.id === form.servicio_id) || SERVICES[0];
 
+  const isWebService =
+    form.servicio_id === "web_express" || form.servicio_id === "web_dominio";
+
   const handleServiceChange = (nextServiceId) => {
     const svc = SERVICES.find((s) => s.id === nextServiceId) || SERVICES[0];
+    const nextIsWeb = svc.id === "web_express" || svc.id === "web_dominio";
     setForm((prev) => ({
       ...prev,
       servicio_id: svc.id,
+      url: nextIsWeb ? prev.url : "",
       fecha_proximo_pago:
         svc.period === "año" ? computeNextAnnualCutoffDate() : "",
     }));
+  };
+
+  const handleOpenModal = () => {
+    setForm({
+      id_cliente: "",
+      servicio_id: SERVICES[0].id,
+      precio: "",
+      url: "",
+      fecha_proximo_pago:
+        SERVICES[0].period === "año" ? computeNextAnnualCutoffDate() : "",
+    });
+    setShowModal(true);
   };
 
   const handleCreateVenta = async (e) => {
@@ -147,14 +166,19 @@ export default function Ventas() {
 
     setSavingVenta(true);
     try {
-      const { data } = await api.post("/ventas", {
+      const payload = {
         id_cliente: Number(form.id_cliente),
         servicio_id: selectedService.id,
         servicio_nombre: selectedService.label,
         precio: precioNum,
         periodo: selectedService.period,
         fecha_proximo_pago: form.fecha_proximo_pago,
-      });
+      };
+      if (isWebService && form.url.trim()) {
+        payload.url = form.url.trim();
+      }
+
+      const { data } = await api.post("/ventas", payload);
 
       setVentas((prev) => {
         const next = [data, ...prev];
@@ -164,9 +188,11 @@ export default function Ventas() {
       setForm((prev) => ({
         ...prev,
         precio: "",
+        url: "",
         fecha_proximo_pago:
           selectedService.period === "año" ? computeNextAnnualCutoffDate() : "",
       }));
+      setShowModal(false);
       setCurrentPage(1);
       toast.success("Venta registrada en PostgreSQL.");
     } catch (err) {
@@ -265,7 +291,22 @@ export default function Ventas() {
         label: "Servicio",
         sortable: true,
         render: (row) => (
-          <span className="text-body">{row.servicio_nombre}</span>
+          <div>
+            <span className="text-body">{row.servicio_nombre}</span>
+            {row.url && (
+              <div className="small">
+                <a
+                  href={row.url.startsWith("http") ? row.url : `https://${row.url}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-info text-decoration-none"
+                >
+                  <i className="bi bi-box-arrow-up-right me-1"></i>
+                  {row.url}
+                </a>
+              </div>
+            )}
+          </div>
         ),
       },
       {
@@ -397,105 +438,6 @@ export default function Ventas() {
         </div>
       </div>
 
-      {/* Formulario de alta de venta */}
-      <form className="hot-card p-3 p-lg-4 mb-4" onSubmit={handleCreateVenta}>
-        <h6 className="fw-bold mb-3">
-          <i className="bi bi-plus-circle me-2 text-primary"></i>
-          Registrar nueva venta
-        </h6>
-        <div className="row g-3 align-items-end">
-          <div className="col-12 col-md-4 col-lg-3">
-            <label className="form-label small fw-semibold">Cliente *</label>
-            <select
-              className="form-select"
-              value={form.id_cliente}
-              onChange={(e) => setForm((prev) => ({ ...prev, id_cliente: e.target.value }))}
-              disabled={loadingClients}
-              required
-            >
-              <option value="">
-                {loadingClients ? "Cargando clientes..." : "Selecciona un cliente..."}
-              </option>
-              {clients.map((c) => {
-                const label = c.nombre_comercial
-                  ? `${c.nombre_comercial}${c.nombre_contacto ? ` (${c.nombre_contacto})` : ""}`
-                  : c.nombre_contacto;
-                return (
-                  <option key={c.id_cliente} value={c.id_cliente}>
-                    {label}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
-
-          <div className="col-12 col-md-4 col-lg-3">
-            <label className="form-label small fw-semibold">Servicio *</label>
-            <select
-              className="form-select"
-              value={form.servicio_id}
-              onChange={(e) => handleServiceChange(e.target.value)}
-              required
-            >
-              {SERVICES.map((svc) => (
-                <option key={svc.id} value={svc.id}>
-                  {svc.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="col-12 col-md-4 col-lg-2">
-            <label className="form-label small fw-semibold">Precio *</label>
-            <input
-              type="number"
-              min="1"
-              step="0.01"
-              className="form-control"
-              placeholder={selectedService.placeholder}
-              value={form.precio}
-              onChange={(e) => setForm((prev) => ({ ...prev, precio: e.target.value }))}
-              required
-            />
-          </div>
-
-          <div className="col-12 col-md-6 col-lg-2">
-            <label className="form-label small fw-semibold">
-              Próxima fecha de corte *
-            </label>
-            <input
-              type="date"
-              className="form-control"
-              value={form.fecha_proximo_pago}
-              onChange={(e) =>
-                setForm((prev) => ({ ...prev, fecha_proximo_pago: e.target.value }))
-              }
-              required
-            />
-          </div>
-
-          <div className="col-12 col-md-6 col-lg-2 d-grid">
-            <button type="submit" className="btn btn-primary" disabled={savingVenta}>
-              {savingVenta ? (
-                <>
-                  <span
-                    className="spinner-border spinner-border-sm me-1"
-                    role="status"
-                    aria-hidden="true"
-                  ></span>
-                  Guardando...
-                </>
-              ) : (
-                <>
-                  <i className="bi bi-check-lg me-1"></i>
-                  Guardar venta
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-      </form>
-
       {/* Tabla con filtro por servicio + HotTable */}
       <div className="hot-card p-3 p-lg-4">
         <HotTable
@@ -513,11 +455,11 @@ export default function Ventas() {
           }}
           emptyText={
             ventas.length === 0
-              ? "Aún no hay ventas registradas. Usa el formulario superior para agregar la primera."
+              ? "Aún no hay ventas registradas. Usa el botón 'Registrar nueva venta' para agregar la primera."
               : "No hay ventas que coincidan con el filtro seleccionado."
           }
           toolbarRight={
-            <div className="d-flex align-items-center gap-2">
+            <div className="d-flex flex-wrap align-items-center gap-2">
               <label
                 htmlFor="ventas-service-filter"
                 className="small text-secondary text-nowrap mb-0"
@@ -527,7 +469,7 @@ export default function Ventas() {
               <select
                 id="ventas-service-filter"
                 className="form-select form-select-sm"
-                style={{ minWidth: 240 }}
+                style={{ width: "auto", minWidth: 220 }}
                 value={serviceFilter}
                 onChange={(e) => {
                   setServiceFilter(e.target.value);
@@ -541,6 +483,14 @@ export default function Ventas() {
                   </option>
                 ))}
               </select>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm text-nowrap"
+                onClick={handleOpenModal}
+              >
+                <i className="bi bi-plus-circle me-1"></i>
+                Registrar nueva venta
+              </button>
             </div>
           }
         />
@@ -557,6 +507,191 @@ export default function Ventas() {
           }}
         />
       </div>
+
+      {/* Modal de alta de venta */}
+      {showModal && (
+        <>
+          <div
+            className="modal-backdrop fade show"
+            onClick={() => !savingVenta && setShowModal(false)}
+          ></div>
+          <div className="modal fade show d-block" tabIndex="-1" role="dialog">
+            <div className="modal-dialog modal-lg modal-dialog-centered">
+              <div className="modal-content hot-card border border-warning-subtle">
+                <div className="modal-header">
+                  <h5 className="modal-title fw-bold">
+                    <i className="bi bi-plus-circle me-2 text-primary"></i>
+                    Registrar nueva venta
+                  </h5>
+                  <button
+                    type="button"
+                    className="btn-close"
+                    aria-label="Cerrar"
+                    disabled={savingVenta}
+                    onClick={() => setShowModal(false)}
+                  ></button>
+                </div>
+                <form onSubmit={handleCreateVenta}>
+                  <div className="modal-body">
+                    <div className="row g-3">
+                      <div className="col-12 col-md-6">
+                        <label className="form-label small fw-semibold">
+                          Cliente *
+                        </label>
+                        <select
+                          className="form-select"
+                          value={form.id_cliente}
+                          onChange={(e) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              id_cliente: e.target.value,
+                            }))
+                          }
+                          disabled={loadingClients}
+                          required
+                        >
+                          <option value="">
+                            {loadingClients
+                              ? "Cargando clientes..."
+                              : "Selecciona un cliente..."}
+                          </option>
+                          {clients.map((c) => {
+                            const label = c.nombre_comercial
+                              ? `${c.nombre_comercial}${
+                                  c.nombre_contacto
+                                    ? ` (${c.nombre_contacto})`
+                                    : ""
+                                }`
+                              : c.nombre_contacto;
+                            return (
+                              <option key={c.id_cliente} value={c.id_cliente}>
+                                {label}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+
+                      <div className="col-12 col-md-6">
+                        <label className="form-label small fw-semibold">
+                          Servicio *
+                        </label>
+                        <select
+                          className="form-select"
+                          value={form.servicio_id}
+                          onChange={(e) => handleServiceChange(e.target.value)}
+                          required
+                        >
+                          {SERVICES.map((svc) => (
+                            <option key={svc.id} value={svc.id}>
+                              {svc.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {isWebService && (
+                        <div className="col-12">
+                          <label
+                            htmlFor="venta-url-input"
+                            className="form-label small fw-semibold"
+                          >
+                            URL del sitio
+                          </label>
+                          <input
+                            id="venta-url-input"
+                            name="url"
+                            type="text"
+                            className="form-control"
+                            placeholder="https://tusitio.com"
+                            value={form.url}
+                            onChange={(e) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                url: e.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                      )}
+
+                      <div className="col-12 col-md-6">
+                        <label className="form-label small fw-semibold">
+                          Precio *
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          step="0.01"
+                          className="form-control"
+                          placeholder={selectedService.placeholder}
+                          value={form.precio}
+                          onChange={(e) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              precio: e.target.value,
+                            }))
+                          }
+                          required
+                        />
+                      </div>
+
+                      <div className="col-12 col-md-6">
+                        <label className="form-label small fw-semibold">
+                          Próxima fecha de corte *
+                        </label>
+                        <input
+                          type="date"
+                          className="form-control"
+                          value={form.fecha_proximo_pago}
+                          onChange={(e) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              fecha_proximo_pago: e.target.value,
+                            }))
+                          }
+                          required
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="modal-footer">
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary"
+                      disabled={savingVenta}
+                      onClick={() => setShowModal(false)}
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      className="btn btn-primary"
+                      disabled={savingVenta}
+                    >
+                      {savingVenta ? (
+                        <>
+                          <span
+                            className="spinner-border spinner-border-sm me-1"
+                            role="status"
+                            aria-hidden="true"
+                          ></span>
+                          Guardando...
+                        </>
+                      ) : (
+                        <>
+                          <i className="bi bi-check-lg me-1"></i>
+                          Guardar venta
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }
