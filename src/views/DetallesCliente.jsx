@@ -34,14 +34,6 @@ const EMPTY_KNOWLEDGE = {
       valor: "",
     },
   ],
-  negociacion_ofertas: [
-    {
-      id: 1,
-      escenario: "",
-      oferta: "",
-      limite: "",
-    },
-  ],
   redes_sociales: [
     {
       id: 1,
@@ -147,9 +139,6 @@ export default function DetallesCliente() {
             ...EMPTY_KNOWLEDGE,
             ...data,
             items_json: Array.isArray(data.items_json) ? data.items_json : EMPTY_KNOWLEDGE.items_json,
-            negociacion_ofertas: Array.isArray(data.negociacion_ofertas)
-              ? data.negociacion_ofertas
-              : EMPTY_KNOWLEDGE.negociacion_ofertas,
             redes_sociales: Array.isArray(data.redes_sociales)
               ? data.redes_sociales
               : EMPTY_KNOWLEDGE.redes_sociales,
@@ -270,36 +259,6 @@ export default function DetallesCliente() {
     }));
   };
 
-  const handleAddNegociacionItem = () => {
-    setForm((prev) => ({
-      ...prev,
-      negociacion_ofertas: [
-        ...(Array.isArray(prev.negociacion_ofertas) ? prev.negociacion_ofertas : []),
-        { id: Date.now(), escenario: "", oferta: "", limite: "" },
-      ],
-    }));
-  };
-
-  const handleNegociacionItemChange = (itemId, field, value) => {
-    setForm((prev) => ({
-      ...prev,
-      negociacion_ofertas: (Array.isArray(prev.negociacion_ofertas)
-        ? prev.negociacion_ofertas
-        : []
-      ).map((it) => (it.id === itemId ? { ...it, [field]: value } : it)),
-    }));
-  };
-
-  const handleRemoveNegociacionItem = (itemId) => {
-    setForm((prev) => ({
-      ...prev,
-      negociacion_ofertas: (Array.isArray(prev.negociacion_ofertas)
-        ? prev.negociacion_ofertas
-        : []
-      ).filter((it) => it.id !== itemId),
-    }));
-  };
-
   const handleAddCompra = (e) => {
     e.preventDefault();
     if (!newCompra.concepto.trim() || !newCompra.monto_mxn) return;
@@ -344,9 +303,6 @@ export default function DetallesCliente() {
       faq_reglas: form.faq_reglas || "",
       negociacion_oferta: form.negociacion_oferta || "",
       items_json: Array.isArray(form.items_json) ? form.items_json : [],
-      negociacion_ofertas: Array.isArray(form.negociacion_ofertas)
-        ? form.negociacion_ofertas
-        : [],
       redes_sociales: Array.isArray(form.redes_sociales) ? form.redes_sociales : [],
     };
     try {
