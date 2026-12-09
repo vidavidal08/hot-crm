@@ -135,14 +135,12 @@ export default function DetallesCliente() {
       try {
         const { data } = await api.get(`/clientes/${id}/conocimiento`);
         if (!cancelled && data) {
-          setForm({
+          setForm((prev) => ({
             ...EMPTY_KNOWLEDGE,
             ...data,
             items_json: Array.isArray(data.items_json) ? data.items_json : EMPTY_KNOWLEDGE.items_json,
-            redes_sociales: Array.isArray(data.redes_sociales)
-              ? data.redes_sociales
-              : EMPTY_KNOWLEDGE.redes_sociales,
-          });
+            redes_sociales: prev.redes_sociales,
+          }));
           localStorage.setItem(`hot_crm_conocimiento_${id}`, JSON.stringify(data));
           return;
         }
@@ -154,12 +152,23 @@ export default function DetallesCliente() {
       try {
         const saved = localStorage.getItem(`hot_crm_conocimiento_${id}`);
         if (saved) {
-          setForm({ ...EMPTY_KNOWLEDGE, ...JSON.parse(saved) });
+          const parsed = JSON.parse(saved);
+          setForm((prev) => ({
+            ...EMPTY_KNOWLEDGE,
+            ...parsed,
+            redes_sociales: prev.redes_sociales,
+          }));
         } else {
-          setForm(EMPTY_KNOWLEDGE);
+          setForm((prev) => ({
+            ...EMPTY_KNOWLEDGE,
+            redes_sociales: prev.redes_sociales,
+          }));
         }
       } catch {
-        setForm(EMPTY_KNOWLEDGE);
+        setForm((prev) => ({
+          ...EMPTY_KNOWLEDGE,
+          redes_sociales: prev.redes_sociales,
+        }));
       }
     };
 
@@ -190,25 +199,57 @@ export default function DetallesCliente() {
           const rows = Array.isArray(data)
             ? data
             : mapRedesSocialesRecordToRows(data);
-          if (rows.length > 0) {
-            setForm((prev) => ({ ...prev, redes_sociales: rows }));
-          }
+          setForm((prev) => ({ ...prev, redes_sociales: rows }));
           localStorage.setItem(`hot_crm_redes_sociales_${id}`, JSON.stringify(data));
+          return;
         }
       } catch {
         // Fallback si el endpoint de redes_sociales aún no está desplegado
       }
+
+      if (cancelled) return;
+      try {
+        const savedSocial = localStorage.getItem(`hot_crm_redes_sociales_${id}`);
+        if (savedSocial) {
+          const parsed = JSON.parse(savedSocial);
+          const rows = Array.isArray(parsed)
+            ? parsed
+            : mapRedesSocialesRecordToRows(parsed);
+          setForm((prev) => ({ ...prev, redes_sociales: rows }));
+        }
+      } catch {
+        // Ignorar fallback local inválido
+      }
     };
 
-    loadConocimiento().then(() => {
-      if (!cancelled) loadRedesSociales();
-    });
+    loadConocimiento();
+    loadRedesSociales();
     loadCompras();
 
     return () => {
       cancelled = true;
     };
   }, [id]);
+
+  useEffect(() => {
+    if (activeTab !== "conocimiento") return;
+    let cancelled = false;
+    api
+      .get(`/clientes/${id}/redes-sociales`)
+      .then(({ data }) => {
+        if (!cancelled && data) {
+          const rows = Array.isArray(data)
+            ? data
+            : mapRedesSocialesRecordToRows(data);
+          setForm((prev) => ({ ...prev, redes_sociales: rows }));
+          localStorage.setItem(`hot_crm_redes_sociales_${id}`, JSON.stringify(data));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, id]);
 
   const handleFieldChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
