@@ -46,27 +46,6 @@ const EMPTY_KNOWLEDGE = {
   ],
 };
 
-const DUMMY_COMPRAS = [
-  {
-    id_compra: 101,
-    concepto: "Plan Agente IA + CRM Mensual",
-    fecha: "2026-12-01",
-    monto_mxn: 4500,
-    metodo_pago: "Transferencia SPEI",
-    estatus: "Pagado",
-    vigencia: "01/12/2026 - 31/12/2026",
-  },
-  {
-    id_compra: 102,
-    concepto: "Configuración Bot WhatsApp + Meta API",
-    fecha: "2026-11-20",
-    monto_mxn: 3200,
-    metodo_pago: "Tarjeta",
-    estatus: "Pagado",
-    vigencia: "Pago único",
-  },
-];
-
 const DUMMY_ACTIVITY = [
   {
     id: 1,
@@ -115,15 +94,8 @@ export default function DetallesCliente() {
   const [profiles, setProfiles] = useState([]);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(EMPTY_KNOWLEDGE);
-  const [compras, setCompras] = useState(DUMMY_COMPRAS);
-  const [newCompra, setNewCompra] = useState({
-    concepto: "",
-    fecha: new Date().toISOString().slice(0, 10),
-    monto_mxn: "",
-    metodo_pago: "Transferencia SPEI",
-    estatus: "Pagado",
-    vigencia: "",
-  });
+  const [compras, setCompras] = useState([]);
+  const [loadingCompras, setLoadingCompras] = useState(true);
 
   useEffect(() => {
     fetchHermesProfiles().then(setProfiles);
@@ -163,18 +135,28 @@ export default function DetallesCliente() {
       }
     };
 
-    loadConocimiento();
-
-    try {
-      const savedCompras = localStorage.getItem(`hot_crm_compras_${id}`);
-      if (savedCompras) {
-        setCompras(JSON.parse(savedCompras));
-      } else {
-        setCompras(DUMMY_COMPRAS);
+    const loadCompras = async () => {
+      setLoadingCompras(true);
+      try {
+        const { data } = await api.get("/ventas", {
+          params: { id_cliente: Number(id) },
+        });
+        if (!cancelled) {
+          setCompras(Array.isArray(data) ? data : []);
+        }
+      } catch {
+        if (!cancelled) {
+          setCompras([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingCompras(false);
+        }
       }
-    } catch {
-      setCompras(DUMMY_COMPRAS);
-    }
+    };
+
+    loadConocimiento();
+    loadCompras();
 
     return () => {
       cancelled = true;
@@ -259,34 +241,6 @@ export default function DetallesCliente() {
     }));
   };
 
-  const handleAddCompra = (e) => {
-    e.preventDefault();
-    if (!newCompra.concepto.trim() || !newCompra.monto_mxn) return;
-    const next = [
-      {
-        id_compra: Date.now(),
-        concepto: newCompra.concepto.trim(),
-        fecha: newCompra.fecha,
-        monto_mxn: Number(newCompra.monto_mxn) || 0,
-        metodo_pago: newCompra.metodo_pago,
-        estatus: newCompra.estatus,
-        vigencia: newCompra.vigencia.trim() || "—",
-      },
-      ...compras,
-    ];
-    setCompras(next);
-    localStorage.setItem(`hot_crm_compras_${id}`, JSON.stringify(next));
-    setNewCompra({
-      concepto: "",
-      fecha: new Date().toISOString().slice(0, 10),
-      monto_mxn: "",
-      metodo_pago: "Transferencia SPEI",
-      estatus: "Pagado",
-      vigencia: "",
-    });
-    toast.success("Compra agregada (borrador local).");
-  };
-
   const handleSave = async (e) => {
     e?.preventDefault();
     setSaving(true);
@@ -328,7 +282,7 @@ export default function DetallesCliente() {
   const linkedAgents = profiles.filter(
     (p) => p.clientId !== null && p.clientId !== undefined && String(p.clientId) === String(id)
   );
-  const totalComprasMxn = compras.reduce((acc, c) => acc + (Number(c.monto_mxn) || 0), 0);
+  const totalComprasMxn = compras.reduce((acc, c) => acc + (Number(c.precio) || 0), 0);
 
   return (
     <div className="container-fluid px-3 px-lg-4 py-4">
@@ -935,109 +889,64 @@ export default function DetallesCliente() {
             </div>
           </div>
 
-          <form onSubmit={handleAddCompra} className="hot-card p-3 p-md-4">
-            <h6 className="fw-bold mb-3">
-              <i className="bi bi-plus-circle text-success me-2"></i>
-              Registrar compra / servicio contratado
-            </h6>
-            <div className="row g-2 align-items-end">
-              <div className="col-12 col-md-4">
-                <label className="form-label small text-secondary">Concepto / Plan</label>
-                <input
-                  type="text"
-                  className="form-control form-control-sm"
-                  placeholder="Ej. Plan Mensual CRM + Agente IA"
-                  value={newCompra.concepto}
-                  onChange={(e) =>
-                    setNewCompra((p) => ({ ...p, concepto: e.target.value }))
-                  }
-                  required
-                />
-              </div>
-              <div className="col-6 col-md-2">
-                <label className="form-label small text-secondary">Monto (MXN)</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  className="form-control form-control-sm"
-                  placeholder="4500"
-                  value={newCompra.monto_mxn}
-                  onChange={(e) =>
-                    setNewCompra((p) => ({ ...p, monto_mxn: e.target.value }))
-                  }
-                  required
-                />
-              </div>
-              <div className="col-6 col-md-2">
-                <label className="form-label small text-secondary">Fecha</label>
-                <input
-                  type="date"
-                  className="form-control form-control-sm"
-                  value={newCompra.fecha}
-                  onChange={(e) =>
-                    setNewCompra((p) => ({ ...p, fecha: e.target.value }))
-                  }
-                />
-              </div>
-              <div className="col-6 col-md-2">
-                <label className="form-label small text-secondary">Estatus</label>
-                <select
-                  className="form-select form-select-sm"
-                  value={newCompra.estatus}
-                  onChange={(e) =>
-                    setNewCompra((p) => ({ ...p, estatus: e.target.value }))
-                  }
-                >
-                  <option value="Pagado">Pagado</option>
-                  <option value="Pendiente">Pendiente</option>
-                </select>
-              </div>
-              <div className="col-6 col-md-2">
-                <button type="submit" className="btn btn-success btn-sm w-100">
-                  <i className="bi bi-plus-lg me-1"></i>Agregar
-                </button>
-              </div>
-            </div>
-          </form>
-
           <div className="hot-card p-3">
+            <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+              <h6 className="fw-bold mb-0">
+                <i className="bi bi-bag-check text-success me-2"></i>
+                Servicios contratados / Ventas del cliente
+              </h6>
+              <button
+                type="button"
+                className="btn btn-outline-primary btn-sm"
+                onClick={() => navigate("/crm/ventas")}
+              >
+                <i className="bi bi-cash-coin me-1"></i>
+                Ir a Ventas
+              </button>
+            </div>
             <div className="table-responsive">
               <table className="table table-hover align-middle mb-0 small">
                 <thead>
                   <tr className="text-secondary">
                     <th>ID</th>
-                    <th>Concepto / Servicio</th>
-                    <th>Fecha</th>
-                    <th>Método</th>
-                    <th>Vigencia</th>
-                    <th className="text-end">Monto</th>
-                    <th>Estatus</th>
+                    <th>Servicio</th>
+                    <th>Periodo</th>
+                    <th>Fecha venta</th>
+                    <th>fecha_proximo_pago</th>
+                    <th className="text-end">Precio</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {compras.map((c) => (
-                    <tr key={c.id_compra}>
-                      <td className="text-secondary">#{c.id_compra}</td>
-                      <td className="fw-semibold">{c.concepto}</td>
-                      <td>{c.fecha}</td>
-                      <td>{c.metodo_pago}</td>
-                      <td>{c.vigencia}</td>
-                      <td className="text-end fw-semibold text-success">
-                        ${Number(c.monto_mxn || 0).toLocaleString("es-MX")} MXN
-                      </td>
-                      <td>
-                        <span
-                          className={`badge ${c.estatus === "Pagado"
-                            ? "bg-success bg-opacity-25 text-success"
-                            : "bg-warning bg-opacity-25 text-warning"
-                            }`}
-                        >
-                          {c.estatus}
-                        </span>
+                  {loadingCompras ? (
+                    <tr>
+                      <td colSpan="6" className="text-center text-secondary py-4">
+                        Cargando compras del cliente...
                       </td>
                     </tr>
-                  ))}
+                  ) : compras.length === 0 ? (
+                    <tr>
+                      <td colSpan="6" className="text-center text-secondary py-4">
+                        Este cliente aún no tiene ventas registradas.
+                      </td>
+                    </tr>
+                  ) : (
+                    compras.map((c) => (
+                      <tr key={c.id_venta}>
+                        <td className="text-secondary font-monospace">#{c.id_venta}</td>
+                        <td className="fw-semibold">{c.servicio_nombre}</td>
+                        <td>
+                          <span className="badge rounded-pill bg-info bg-opacity-15 text-info fw-normal">
+                            {c.periodo}
+                          </span>
+                        </td>
+                        <td className="text-nowrap">{c.fecha_registro}</td>
+                        <td className="text-nowrap fw-semibold">{c.fecha_proximo_pago}</td>
+                        <td className="text-end fw-bold text-success text-nowrap">
+                          ${Number(c.precio || 0).toLocaleString("es-MX")} MXN
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
