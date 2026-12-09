@@ -245,7 +245,7 @@ export default function DetallesCliente() {
           localStorage.setItem(`hot_crm_redes_sociales_${id}`, JSON.stringify(data));
         }
       })
-      .catch(() => {});
+      .catch(() => { });
     return () => {
       cancelled = true;
     };
@@ -705,7 +705,7 @@ export default function DetallesCliente() {
                 <input
                   type="text"
                   className="form-control"
-                  placeholder="Ej. Guadalupe Vidal / Recepción"
+
                   value={form.nombre_contacto_negocio}
                   onChange={(e) =>
                     handleFieldChange("nombre_contacto_negocio", e.target.value)
@@ -720,7 +720,7 @@ export default function DetallesCliente() {
                 <input
                   type="text"
                   className="form-control"
-                  placeholder="Ej. +52 33 1806 3508"
+
                   value={form.numero_contacto_negocio}
                   onChange={(e) =>
                     handleFieldChange("numero_contacto_negocio", e.target.value)
