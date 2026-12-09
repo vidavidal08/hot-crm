@@ -261,9 +261,7 @@ export default function Ventas() {
         label: "Servicio",
         sortable: true,
         render: (row) => (
-          <span className="badge rounded-pill bg-info bg-opacity-15 text-info fw-normal px-2 py-1">
-            {row.servicio_nombre}
-          </span>
+          <span className="text-body">{row.servicio_nombre}</span>
         ),
       },
       {
