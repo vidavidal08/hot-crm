@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import HotTable from "../componentes/HotTable";
 import Paginador from "../componentes/Paginador";
 import { useClient } from "../context/ClientContext";
+import api from "../services/api";
 
 const STORAGE_KEY = "hot_crm_ventas_v1";
 
@@ -73,14 +74,9 @@ export default function Ventas() {
   const navigate = useNavigate();
   const { clients, loadingClients } = useClient();
 
-  const [ventas, setVentas] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [ventas, setVentas] = useState([]);
+  const [loadingVentas, setLoadingVentas] = useState(true);
+  const [savingVenta, setSavingVenta] = useState(false);
 
   const [serviceFilter, setServiceFilter] = useState("all");
   const [searchText, setSearchText] = useState("");
@@ -95,13 +91,30 @@ export default function Ventas() {
       SERVICES[0].period === "año" ? computeNextAnnualCutoffDate() : "",
   });
 
-  useEffect(() => {
+  const loadVentas = async () => {
+    setLoadingVentas(true);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(ventas));
-    } catch {
-      // Ignorar si localStorage no está disponible
+      const { data } = await api.get("/ventas");
+      const list = Array.isArray(data) ? data : [];
+      setVentas(list);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    } catch (err) {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) setVentas(JSON.parse(saved));
+      } catch {
+        // Ignorar fallback local
+      }
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`No se pudieron cargar las ventas: ${msg}`);
+    } finally {
+      setLoadingVentas(false);
     }
-  }, [ventas]);
+  };
+
+  useEffect(() => {
+    loadVentas();
+  }, []);
 
   const selectedService =
     SERVICES.find((s) => s.id === form.servicio_id) || SERVICES[0];
@@ -116,7 +129,7 @@ export default function Ventas() {
     }));
   };
 
-  const handleCreateVenta = (e) => {
+  const handleCreateVenta = async (e) => {
     e.preventDefault();
     if (!form.id_cliente) {
       toast.error("Selecciona un cliente para relacionar la venta.");
@@ -132,37 +145,51 @@ export default function Ventas() {
       return;
     }
 
-    const client = clients.find((c) => String(c.id_cliente) === String(form.id_cliente));
-    const clientName =
-      client?.nombre_comercial || client?.nombre_contacto || `Cliente #${form.id_cliente}`;
+    setSavingVenta(true);
+    try {
+      const { data } = await api.post("/ventas", {
+        id_cliente: Number(form.id_cliente),
+        servicio_id: selectedService.id,
+        servicio_nombre: selectedService.label,
+        precio: precioNum,
+        periodo: selectedService.period,
+        fecha_proximo_pago: form.fecha_proximo_pago,
+      });
 
-    const newVenta = {
-      id_venta: Date.now(),
-      id_cliente: Number(form.id_cliente),
-      cliente_nombre: clientName,
-      cliente_contacto: client?.nombre_contacto || "",
-      servicio_id: selectedService.id,
-      servicio_nombre: selectedService.label,
-      precio: precioNum,
-      periodo: selectedService.period,
-      fecha_registro: new Date().toISOString().slice(0, 10),
-      fecha_proximo_pago: form.fecha_proximo_pago,
-    };
-
-    setVentas((prev) => [newVenta, ...prev]);
-    setForm((prev) => ({
-      ...prev,
-      precio: "",
-      fecha_proximo_pago:
-        selectedService.period === "año" ? computeNextAnnualCutoffDate() : "",
-    }));
-    setCurrentPage(1);
-    toast.success("Venta registrada.");
+      setVentas((prev) => {
+        const next = [data, ...prev];
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
+      setForm((prev) => ({
+        ...prev,
+        precio: "",
+        fecha_proximo_pago:
+          selectedService.period === "año" ? computeNextAnnualCutoffDate() : "",
+      }));
+      setCurrentPage(1);
+      toast.success("Venta registrada en PostgreSQL.");
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`No se pudo registrar la venta: ${msg}`);
+    } finally {
+      setSavingVenta(false);
+    }
   };
 
-  const handleDeleteVenta = (idVenta) => {
-    setVentas((prev) => prev.filter((v) => v.id_venta !== idVenta));
-    toast.success("Venta eliminada.");
+  const handleDeleteVenta = async (idVenta) => {
+    try {
+      await api.delete(`/ventas/${idVenta}`);
+      setVentas((prev) => {
+        const next = prev.filter((v) => v.id_venta !== idVenta);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        return next;
+      });
+      toast.success("Venta eliminada.");
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`No se pudo eliminar la venta: ${msg}`);
+    }
   };
 
   const filteredVentas = useMemo(() => {
@@ -425,9 +452,22 @@ export default function Ventas() {
           </div>
 
           <div className="col-12 col-md-6 col-lg-2 d-grid">
-            <button type="submit" className="btn btn-primary">
-              <i className="bi bi-check-lg me-1"></i>
-              Guardar venta
+            <button type="submit" className="btn btn-primary" disabled={savingVenta}>
+              {savingVenta ? (
+                <>
+                  <span
+                    className="spinner-border spinner-border-sm me-1"
+                    role="status"
+                    aria-hidden="true"
+                  ></span>
+                  Guardando...
+                </>
+              ) : (
+                <>
+                  <i className="bi bi-check-lg me-1"></i>
+                  Guardar venta
+                </>
+              )}
             </button>
           </div>
         </div>
@@ -439,6 +479,8 @@ export default function Ventas() {
           columns={columns}
           data={paginatedVentas}
           rowKey="id_venta"
+          loading={loadingVentas}
+          loadingText="Cargando ventas..."
           searchable
           searchPlaceholder="Buscar por cliente, servicio, precio o fecha..."
           searchValue={searchText}
