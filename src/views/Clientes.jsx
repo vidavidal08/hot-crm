@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
+import HotTable from "../componentes/HotTable";
 import Paginador from "../componentes/Paginador";
 import { useClient } from "../context/ClientContext";
 
@@ -60,6 +61,108 @@ export default function Clientes({ t }) {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(currentPage, totalPages);
   const paginated = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+  const columns = useMemo(
+    () => [
+      {
+        key: "id_cliente",
+        label: "ID",
+        sortable: true,
+        sortValue: (row) => Number(row.id_cliente) || 0,
+        render: (client) => (
+          <span className="text-secondary small">#{client.id_cliente}</span>
+        ),
+      },
+      {
+        key: "nombre_comercial",
+        label: "Nombre comercial",
+        sticky: true,
+        sortable: true,
+        render: (client) => (
+          <span className="fw-semibold">{client.nombre_comercial || "—"}</span>
+        ),
+      },
+      {
+        key: "nombre_contacto",
+        label: "Contacto",
+        sortable: true,
+      },
+      {
+        key: "rfc",
+        label: "RFC",
+        sortable: true,
+        render: (client) => (
+          <span className="small text-secondary">{client.rfc || "—"}</span>
+        ),
+      },
+      {
+        key: "categoria",
+        label: "Categoría",
+        sortable: true,
+        render: (client) =>
+          client.categoria ? (
+            <span className="badge rounded-pill text-bg-dark border border-warning-subtle">
+              {client.categoria}
+            </span>
+          ) : (
+            "—"
+          ),
+      },
+      {
+        key: "numero_celular",
+        label: "Celular",
+        sortable: true,
+        render: (client) => (
+          <span className="text-nowrap">{client.numero_celular || "—"}</span>
+        ),
+      },
+      {
+        key: "correo",
+        label: "Correo",
+        sortable: true,
+        render: (client) => (
+          <span className="text-secondary">{client.correo || "—"}</span>
+        ),
+      },
+      {
+        key: "pais",
+        label: "País",
+        sortable: true,
+        render: (client) => client.pais || "—",
+      },
+      {
+        key: "fecha_alta",
+        label: "Fecha alta",
+        sortable: true,
+        render: (client) => (
+          <span className="small text-secondary text-nowrap">
+            {client.fecha_alta
+              ? new Date(client.fecha_alta).toLocaleDateString("es-MX")
+              : "—"}
+          </span>
+        ),
+      },
+      {
+        key: "acciones",
+        label: "Información cliente",
+        align: "center",
+        sortable: false,
+        resizable: false,
+        render: (client) => (
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-info"
+            onClick={() => navigate(`/crm/clientes/${client.id_cliente}/detalle`)}
+            title="Ver detalles y conocimiento del negocio"
+            aria-label="Información cliente"
+          >
+            <i className="bi bi-eye"></i>
+          </button>
+        ),
+      },
+    ],
+    [navigate]
+  );
 
   const handleField = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -155,17 +258,6 @@ export default function Clientes({ t }) {
         </div>
 
         <div className="d-flex flex-wrap gap-2">
-          <input
-            type="search"
-            className="form-control"
-            placeholder="Buscar cliente, empresa, RFC o correo..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setCurrentPage(1);
-            }}
-            style={{ maxWidth: "280px" }}
-          />
           <button
             type="button"
             className="btn btn-outline-secondary"
@@ -187,78 +279,25 @@ export default function Clientes({ t }) {
       </div>
 
       <div className="hot-card p-3 p-md-4">
-        <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0">
-            <thead>
-              <tr className="text-secondary small">
-                <th>ID</th>
-                <th>Nombre comercial</th>
-                <th>Contacto</th>
-                <th>RFC</th>
-                <th>Categoría</th>
-                <th>Celular</th>
-                <th>Correo</th>
-                <th>País</th>
-                <th>Fecha alta</th>
-                <th className="text-center">Información cliente</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loadingClients ? (
-                <tr>
-                  <td colSpan="10" className="text-center text-secondary py-4">
-                    Cargando clientes...
-                  </td>
-                </tr>
-              ) : paginated.length === 0 ? (
-                <tr>
-                  <td colSpan="10" className="text-center text-secondary py-4">
-                    {clients.length === 0
-                      ? 'Aún no hay clientes registrados. Haz clic en "Nuevo cliente" para dar de alta el primero.'
-                      : "No se encontraron clientes con ese criterio."}
-                  </td>
-                </tr>
-              ) : (
-                paginated.map((client) => (
-                  <tr key={client.id_cliente}>
-                    <td className="text-secondary small">#{client.id_cliente}</td>
-                    <td className="fw-semibold">{client.nombre_comercial || "—"}</td>
-                    <td>{client.nombre_contacto}</td>
-                    <td className="small text-secondary">{client.rfc || "—"}</td>
-                    <td>
-                      {client.categoria ? (
-                        <span className="badge rounded-pill text-bg-dark border border-warning-subtle">
-                          {client.categoria}
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="text-nowrap">{client.numero_celular || "—"}</td>
-                    <td className="text-secondary">{client.correo || "—"}</td>
-                    <td>{client.pais || "—"}</td>
-                    <td className="small text-secondary text-nowrap">
-                      {client.fecha_alta
-                        ? new Date(client.fecha_alta).toLocaleDateString("es-MX")
-                        : "—"}
-                    </td>
-                    <td className="text-center">
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-info"
-                        onClick={() => navigate(`/crm/clientes/${client.id_cliente}/detalle`)}
-                        title="Ver detalles y conocimiento del negocio"
-                        aria-label="Información cliente"
-                      >
-                        <i className="bi bi-eye"></i>
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <HotTable
+          columns={columns}
+          data={paginated}
+          rowKey="id_cliente"
+          loading={loadingClients}
+          loadingText="Cargando clientes..."
+          searchable
+          searchPlaceholder="Buscar cliente, empresa, RFC o correo..."
+          searchValue={search}
+          onSearchChange={(val) => {
+            setSearch(val);
+            setCurrentPage(1);
+          }}
+          emptyText={
+            clients.length === 0
+              ? 'Aún no hay clientes registrados. Haz clic en "Nuevo cliente" para dar de alta el primero.'
+              : "No se encontraron clientes con ese criterio."
+          }
+        />
 
         <Paginador
           totalItems={filtered.length}
