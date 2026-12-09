@@ -119,6 +119,8 @@ export default function DetallesCliente() {
   const [profiles, setProfiles] = useState([]);
   const [saving, setSaving] = useState(false);
   const [savingSocialRowId, setSavingSocialRowId] = useState(null);
+  const [socialToDelete, setSocialToDelete] = useState(null);
+  const [deletingSocial, setDeletingSocial] = useState(false);
   const [form, setForm] = useState(EMPTY_KNOWLEDGE);
   const [compras, setCompras] = useState([]);
   const [loadingCompras, setLoadingCompras] = useState(true);
@@ -256,6 +258,35 @@ export default function DetallesCliente() {
       ...prev,
       redes_sociales: prev.redes_sociales.filter((item) => item.id !== rowId),
     }));
+  };
+
+  const handleConfirmDeleteSocial = async () => {
+    if (!socialToDelete) return;
+    const row = socialToDelete;
+    const col = PLATFORM_TO_COLUMN[row.plataforma];
+
+    setDeletingSocial(true);
+    try {
+      if (col) {
+        await api.delete(`/clientes/${id}/redes-sociales`, {
+          params: { campo: col },
+        });
+      }
+      const nextRows = form.redes_sociales.filter((item) => item.id !== row.id);
+      setForm((prev) => ({
+        ...prev,
+        redes_sociales: nextRows,
+      }));
+      const nextPayload = buildRedesSocialesPayload(nextRows);
+      localStorage.setItem(`hot_crm_redes_sociales_${id}`, JSON.stringify(nextPayload));
+      setSocialToDelete(null);
+      toast.success("Red social eliminada.");
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`No se pudo eliminar de redes_sociales: ${msg}`);
+    } finally {
+      setDeletingSocial(false);
+    }
   };
 
   const buildRedesSocialesPayload = (rows) => {
@@ -935,7 +966,7 @@ export default function DetallesCliente() {
                               <button
                                 type="button"
                                 className="btn btn-outline-danger btn-sm"
-                                onClick={() => handleRemoveNetwork(row.id)}
+                                onClick={() => setSocialToDelete(row)}
                                 disabled={savingSocialRowId === row.id}
                                 title="Eliminar red"
                               >
@@ -1265,6 +1296,81 @@ export default function DetallesCliente() {
             </table>
           </div>
         </div>
+      )}
+
+      {/* Modal confirmar eliminación de red social */}
+      {socialToDelete && (
+        <>
+          <div
+            className="modal-backdrop fade show"
+            onClick={() => !deletingSocial && setSocialToDelete(null)}
+          ></div>
+          <div className="modal fade show d-block" tabIndex="-1" role="dialog">
+            <div className="modal-dialog modal-dialog-centered">
+              <div className="modal-content hot-card border border-danger-subtle">
+                <div className="modal-header">
+                  <h5 className="modal-title fw-bold">
+                    <i className="bi bi-exclamation-triangle-fill text-danger me-2"></i>
+                    Confirmar eliminación
+                  </h5>
+                  <button
+                    type="button"
+                    className="btn-close"
+                    aria-label="Cerrar"
+                    disabled={deletingSocial}
+                    onClick={() => setSocialToDelete(null)}
+                  ></button>
+                </div>
+                <div className="modal-body">
+                  <p className="mb-1">
+                    ¿Deseas borrar{" "}
+                    <strong>
+                      {(PLATFORMS.find((p) => p.id === socialToDelete.plataforma) || PLATFORMS[0]).label}
+                    </strong>{" "}
+                    de este cliente?
+                  </p>
+                  {socialToDelete.url && (
+                    <p className="small text-secondary mb-0 text-break">
+                      URL: <code>{socialToDelete.url}</code>
+                    </p>
+                  )}
+                </div>
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    disabled={deletingSocial}
+                    onClick={() => setSocialToDelete(null)}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    disabled={deletingSocial}
+                    onClick={handleConfirmDeleteSocial}
+                  >
+                    {deletingSocial ? (
+                      <>
+                        <span
+                          className="spinner-border spinner-border-sm me-1"
+                          role="status"
+                          aria-hidden="true"
+                        ></span>
+                        Borrando...
+                      </>
+                    ) : (
+                      <>
+                        <i className="bi bi-trash me-1"></i>
+                        Sí, borrar
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
       )}
     </div>
   );
