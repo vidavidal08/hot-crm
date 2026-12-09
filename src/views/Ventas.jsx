@@ -87,6 +87,7 @@ export default function Ventas() {
   const [form, setForm] = useState({
     id_cliente: "",
     servicio_id: SERVICES[0].id,
+    descripcion_item: "",
     precio: "",
     url: "",
     fecha_proximo_pago:
@@ -140,6 +141,7 @@ export default function Ventas() {
     setForm({
       id_cliente: "",
       servicio_id: SERVICES[0].id,
+      descripcion_item: "",
       precio: "",
       url: "",
       fecha_proximo_pago:
@@ -174,6 +176,9 @@ export default function Ventas() {
         periodo: selectedService.period,
         fecha_proximo_pago: form.fecha_proximo_pago,
       };
+      if (form.descripcion_item.trim()) {
+        payload.descripcion_item = form.descripcion_item.trim();
+      }
       if (isWebService && form.url.trim()) {
         payload.url = form.url.trim();
       }
@@ -187,6 +192,7 @@ export default function Ventas() {
       });
       setForm((prev) => ({
         ...prev,
+        descripcion_item: "",
         precio: "",
         url: "",
         fecha_proximo_pago:
@@ -227,6 +233,7 @@ export default function Ventas() {
         String(v.cliente_nombre || "").toLowerCase().includes(q) ||
         String(v.cliente_contacto || "").toLowerCase().includes(q) ||
         String(v.servicio_nombre || "").toLowerCase().includes(q) ||
+        String(v.descripcion_item || "").toLowerCase().includes(q) ||
         String(v.precio || "").toLowerCase().includes(q) ||
         String(v.fecha_proximo_pago || "").toLowerCase().includes(q)
       );
@@ -307,6 +314,16 @@ export default function Ventas() {
               </div>
             )}
           </div>
+        ),
+      },
+      {
+        key: "descripcion_item",
+        label: "Descripción",
+        sortable: true,
+        render: (row) => (
+          <span className="text-body small">
+            {row.descripcion_item || <span className="text-secondary">—</span>}
+          </span>
         ),
       },
       {
@@ -557,11 +574,10 @@ export default function Ventas() {
                           </option>
                           {clients.map((c) => {
                             const label = c.nombre_comercial
-                              ? `${c.nombre_comercial}${
-                                  c.nombre_contacto
-                                    ? ` (${c.nombre_contacto})`
-                                    : ""
-                                }`
+                              ? `${c.nombre_comercial}${c.nombre_contacto
+                                ? ` (${c.nombre_contacto})`
+                                : ""
+                              }`
                               : c.nombre_contacto;
                             return (
                               <option key={c.id_cliente} value={c.id_cliente}>
@@ -590,30 +606,31 @@ export default function Ventas() {
                         </select>
                       </div>
 
-                      {isWebService && (
-                        <div className="col-12">
-                          <label
-                            htmlFor="venta-url-input"
-                            className="form-label small fw-semibold"
-                          >
-                            URL del sitio
-                          </label>
-                          <input
-                            id="venta-url-input"
-                            name="url"
-                            type="text"
-                            className="form-control"
-                            placeholder="https://tusitio.com"
-                            value={form.url}
-                            onChange={(e) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                url: e.target.value,
-                              }))
-                            }
-                          />
-                        </div>
-                      )}
+
+
+                      <div className="col-12">
+                        <label
+                          htmlFor="venta-descripcion-item"
+                          className="form-label small fw-semibold"
+                        >
+                          Descripción del ítem
+                        </label>
+                        <input
+                          id="venta-descripcion-item"
+                          name="descripcion_item"
+                          type="text"
+                          maxLength={500}
+                          className="form-control"
+                          placeholder="Ej. Landing page 5 secciones, dominio .com, campaña Meta Ads..."
+                          value={form.descripcion_item}
+                          onChange={(e) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              descripcion_item: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
 
                       <div className="col-12 col-md-6">
                         <label className="form-label small fw-semibold">
