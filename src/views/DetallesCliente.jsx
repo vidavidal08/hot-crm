@@ -6,13 +6,38 @@ import { useClient } from "../context/ClientContext";
 import { fetchHermesProfiles } from "../services/hermesProfiles";
 
 const PLATFORMS = [
-  { id: "facebook", label: "Facebook", placeholderId: "page_id" },
-  { id: "whatsapp", label: "WhatsApp", placeholderId: "phone_number_id" },
-  { id: "instagram", label: "Instagram", placeholderId: "ig_business_id" },
-  { id: "tiktok", label: "TikTok", placeholderId: "tiktok_id" },
-  { id: "linkedin", label: "LinkedIn", placeholderId: "org_id" },
-  { id: "web", label: "Sitio Web", placeholderId: "domain" },
+  { id: "facebook", label: "Facebook", placeholderId: "page_id", dbField: "facebook_url" },
+  { id: "whatsapp", label: "WhatsApp", placeholderId: "phone_number_id", dbField: null },
+  { id: "instagram", label: "Instagram", placeholderId: "ig_business_id", dbField: "instagram_url" },
+  { id: "tiktok", label: "TikTok", placeholderId: "tiktok_id", dbField: "tiktok_url" },
+  { id: "linkedin", label: "LinkedIn", placeholderId: "org_id", dbField: null },
+  { id: "web", label: "Sitio Web", placeholderId: "domain", dbField: "sitio_web_url" },
 ];
+
+const PLATFORM_TO_COLUMN = {
+  facebook: "facebook_url",
+  instagram: "instagram_url",
+  tiktok: "tiktok_url",
+  web: "sitio_web_url",
+};
+
+function mapRedesSocialesRecordToRows(record) {
+  if (!record || typeof record !== "object") return [];
+  const entries = [
+    { plataforma: "facebook", url: record.facebook_url },
+    { plataforma: "instagram", url: record.instagram_url },
+    { plataforma: "tiktok", url: record.tiktok_url },
+    { plataforma: "web", url: record.sitio_web_url },
+  ].filter((item) => item.url && String(item.url).trim() !== "");
+
+  return entries.map((item, idx) => ({
+    id: Date.now() + idx,
+    plataforma: item.plataforma,
+    nombre_red: "",
+    url: item.url,
+    external_account_id: "",
+  }));
+}
 
 const EMPTY_KNOWLEDGE = {
   id_conocimiento: null,
@@ -93,6 +118,7 @@ export default function DetallesCliente() {
   const [activeTab, setActiveTab] = useState("datos");
   const [profiles, setProfiles] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [savingSocialRowId, setSavingSocialRowId] = useState(null);
   const [form, setForm] = useState(EMPTY_KNOWLEDGE);
   const [compras, setCompras] = useState([]);
   const [loadingCompras, setLoadingCompras] = useState(true);
@@ -155,7 +181,26 @@ export default function DetallesCliente() {
       }
     };
 
-    loadConocimiento();
+    const loadRedesSociales = async () => {
+      try {
+        const { data } = await api.get(`/clientes/${id}/redes-sociales`);
+        if (!cancelled && data) {
+          const rows = Array.isArray(data)
+            ? data
+            : mapRedesSocialesRecordToRows(data);
+          if (rows.length > 0) {
+            setForm((prev) => ({ ...prev, redes_sociales: rows }));
+          }
+          localStorage.setItem(`hot_crm_redes_sociales_${id}`, JSON.stringify(data));
+        }
+      } catch {
+        // Fallback si el endpoint de redes_sociales aún no está desplegado
+      }
+    };
+
+    loadConocimiento().then(() => {
+      if (!cancelled) loadRedesSociales();
+    });
     loadCompras();
 
     return () => {
@@ -211,6 +256,51 @@ export default function DetallesCliente() {
       ...prev,
       redes_sociales: prev.redes_sociales.filter((item) => item.id !== rowId),
     }));
+  };
+
+  const buildRedesSocialesPayload = (rows) => {
+    const record = {
+      id_cliente: Number(id),
+      facebook_url: null,
+      instagram_url: null,
+      tiktok_url: null,
+      sitio_web_url: null,
+    };
+    for (const row of rows) {
+      const col = PLATFORM_TO_COLUMN[row.plataforma];
+      if (col && row.url && String(row.url).trim()) {
+        record[col] = String(row.url).trim();
+      }
+    }
+    return record;
+  };
+
+  const handleSaveSocialRow = async (row) => {
+    const col = PLATFORM_TO_COLUMN[row.plataforma];
+    if (!col) {
+      toast.error(
+        `La plataforma "${row.plataforma}" aún no tiene columna asignada en redes_sociales.`
+      );
+      return;
+    }
+    if (!row.url || !String(row.url).trim()) {
+      toast.error("Ingresa la URL antes de guardar.");
+      return;
+    }
+
+    const payload = buildRedesSocialesPayload(form.redes_sociales);
+    setSavingSocialRowId(row.id);
+    try {
+      await api.put(`/clientes/${id}/redes-sociales`, payload);
+      localStorage.setItem(`hot_crm_redes_sociales_${id}`, JSON.stringify(payload));
+      toast.success("Red social guardada en redes_sociales.");
+    } catch (err) {
+      localStorage.setItem(`hot_crm_redes_sociales_${id}`, JSON.stringify(payload));
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`No se pudo guardar en redes_sociales: ${msg}`);
+    } finally {
+      setSavingSocialRowId(null);
+    }
   };
 
   const handleAddJsonItem = () => {
@@ -767,14 +857,13 @@ export default function DetallesCliente() {
                     <th style={{ minWidth: 150 }}>Red / Plataforma</th>
                     <th style={{ minWidth: 210 }}>URL (opcional)</th>
                     <th style={{ minWidth: 210 }}>ID Canal / Webhook</th>
-                    <th style={{ width: 90 }}>Activo</th>
-                    <th className="text-end" style={{ width: 70 }}>Quitar</th>
+                    <th className="text-end" style={{ width: 105 }}>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
                   {form.redes_sociales.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="text-center text-secondary py-4">
+                      <td colSpan={4} className="text-center text-secondary py-4">
                         Sin redes registradas. Haz clic en &ldquo;Agregar red social&rdquo;.
                       </td>
                     </tr>
@@ -824,27 +913,35 @@ export default function DetallesCliente() {
                               }
                             />
                           </td>
-                          <td>
-                            <div className="form-check form-switch mb-0">
-                              <input
-                                className="form-check-input"
-                                type="checkbox"
-                                checked={Boolean(row.activo)}
-                                onChange={(e) =>
-                                  handleNetworkChange(row.id, "activo", e.target.checked)
-                                }
-                              />
-                            </div>
-                          </td>
                           <td className="text-end">
-                            <button
-                              type="button"
-                              className="btn btn-outline-danger btn-sm"
-                              onClick={() => handleRemoveNetwork(row.id)}
-                              title="Eliminar red"
-                            >
-                              <i className="bi bi-trash"></i>
-                            </button>
+                            <div className="d-inline-flex align-items-center gap-1">
+                              <button
+                                type="button"
+                                className="btn btn-outline-success btn-sm"
+                                onClick={() => handleSaveSocialRow(row)}
+                                disabled={savingSocialRowId === row.id}
+                                title="Guardar en redes_sociales"
+                              >
+                                {savingSocialRowId === row.id ? (
+                                  <span
+                                    className="spinner-border spinner-border-sm"
+                                    role="status"
+                                    aria-hidden="true"
+                                  ></span>
+                                ) : (
+                                  <i className="bi bi-check-lg"></i>
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-outline-danger btn-sm"
+                                onClick={() => handleRemoveNetwork(row.id)}
+                                disabled={savingSocialRowId === row.id}
+                                title="Eliminar red"
+                              >
+                                <i className="bi bi-trash"></i>
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
