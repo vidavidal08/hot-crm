@@ -10,7 +10,7 @@ const STORAGE_KEY = "hot_crm_ventas_v1";
 const SERVICES = [
   {
     id: "web_express",
-    label: "Páginas web express - $750/año",
+    label: "Páginas web express",
     shortLabel: "Páginas web express",
     defaultPrice: 750,
     period: "año",
@@ -18,19 +18,19 @@ const SERVICES = [
   },
   {
     id: "web_dominio",
-    label: "Páginas web con dominio propio - $1500/año",
+    label: "Páginas web con dominio propio",
     shortLabel: "Páginas web con dominio propio",
     defaultPrice: 1500,
     period: "año",
-    placeholder: "1500 ($1500/año)",
+    placeholder: "$1500",
   },
   {
     id: "publicidad",
-    label: "Servicios de publicidad $750/mes",
+    label: "Servicios de publicidad",
     shortLabel: "Servicios de publicidad",
     defaultPrice: 750,
     period: "mes",
-    placeholder: "750 ($750/mes)",
+    placeholder: "$750",
   },
 ];
 
