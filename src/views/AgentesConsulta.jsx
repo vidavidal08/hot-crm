@@ -594,12 +594,8 @@ export default function AgentesConsulta() {
       }
 
       await loadProfiles();
-      setCreatedAgentInfo({
-        id: data?.id,
-        name: data?.name || createForm.name.trim(),
-        port: data?.port,
-        isActive: isReady,
-      });
+      setShowCreateModal(false);
+      setCreatedAgentInfo(null);
       setShowCreateModal(false);
       setCreatedAgentInfo(null);
       toast.success(

@@ -7,7 +7,7 @@ import { fetchHermesProfiles } from "../services/hermesProfiles";
 
 const PLATFORMS = [
   { id: "facebook", label: "Facebook", placeholderId: "page_id", dbField: "facebook_url" },
-  { id: "whatsapp", label: "WhatsApp", placeholderId: "phone_number_id", dbField: null },
+  { id: "whatsapp", label: "WhatsApp", placeholderId: "phone_number_id", dbField: "whatsapp_url" },
   { id: "instagram", label: "Instagram", placeholderId: "ig_business_id", dbField: "instagram_url" },
   { id: "tiktok", label: "TikTok", placeholderId: "tiktok_id", dbField: "tiktok_url" },
   { id: "linkedin", label: "LinkedIn", placeholderId: "org_id", dbField: null },
@@ -16,26 +16,59 @@ const PLATFORMS = [
 
 const PLATFORM_TO_COLUMN = {
   facebook: "facebook_url",
+  whatsapp: "whatsapp_url",
   instagram: "instagram_url",
   tiktok: "tiktok_url",
   web: "sitio_web_url",
 };
 
+const PLATFORM_TO_ID_COLUMN = {
+  facebook: "page_id_facebook",
+  whatsapp: "phone_id_whatsapp",
+  instagram: "account_id_instagram",
+  tiktok: "account_id_tiktok",
+};
+
 function mapRedesSocialesRecordToRows(record) {
   if (!record || typeof record !== "object") return [];
   const entries = [
-    { plataforma: "facebook", url: record.facebook_url },
-    { plataforma: "instagram", url: record.instagram_url },
-    { plataforma: "tiktok", url: record.tiktok_url },
-    { plataforma: "web", url: record.sitio_web_url },
-  ].filter((item) => item.url && String(item.url).trim() !== "");
+    {
+      plataforma: "facebook",
+      url: record.facebook_url || "",
+      external_account_id: record.page_id_facebook || "",
+    },
+    {
+      plataforma: "whatsapp",
+      url: record.whatsapp_url || "",
+      external_account_id: record.phone_id_whatsapp || "",
+    },
+    {
+      plataforma: "instagram",
+      url: record.instagram_url || "",
+      external_account_id: record.account_id_instagram || "",
+    },
+    {
+      plataforma: "tiktok",
+      url: record.tiktok_url || "",
+      external_account_id: record.account_id_tiktok || "",
+    },
+    {
+      plataforma: "web",
+      url: record.sitio_web_url || "",
+      external_account_id: "",
+    },
+  ].filter(
+    (item) =>
+      String(item.url).trim() !== "" ||
+      String(item.external_account_id).trim() !== ""
+  );
 
   return entries.map((item, idx) => ({
     id: Date.now() + idx,
     plataforma: item.plataforma,
     nombre_red: "",
     url: item.url,
-    external_account_id: "",
+    external_account_id: item.external_account_id,
   }));
 }
 
@@ -305,12 +338,18 @@ export default function DetallesCliente() {
     if (!socialToDelete) return;
     const row = socialToDelete;
     const col = PLATFORM_TO_COLUMN[row.plataforma];
+    const idCol = PLATFORM_TO_ID_COLUMN[row.plataforma];
 
     setDeletingSocial(true);
     try {
       if (col) {
         await api.delete(`/clientes/${id}/redes-sociales`, {
           params: { campo: col },
+        });
+      }
+      if (idCol) {
+        await api.delete(`/clientes/${id}/redes-sociales`, {
+          params: { campo: idCol },
         });
       }
       const nextRows = form.redes_sociales.filter((item) => item.id !== row.id);
@@ -334,14 +373,23 @@ export default function DetallesCliente() {
     const record = {
       id_cliente: Number(id),
       facebook_url: null,
+      page_id_facebook: null,
       instagram_url: null,
+      account_id_instagram: null,
       tiktok_url: null,
+      account_id_tiktok: null,
+      whatsapp_url: null,
+      phone_id_whatsapp: null,
       sitio_web_url: null,
     };
     for (const row of rows) {
       const col = PLATFORM_TO_COLUMN[row.plataforma];
       if (col && row.url && String(row.url).trim()) {
         record[col] = String(row.url).trim();
+      }
+      const idCol = PLATFORM_TO_ID_COLUMN[row.plataforma];
+      if (idCol && row.external_account_id && String(row.external_account_id).trim()) {
+        record[idCol] = String(row.external_account_id).trim();
       }
     }
     return record;
@@ -355,8 +403,12 @@ export default function DetallesCliente() {
       );
       return;
     }
-    if (!row.url || !String(row.url).trim()) {
-      toast.error("Ingresa la URL antes de guardar.");
+    const hasUrl = Boolean(row.url && String(row.url).trim());
+    const hasExternalId = Boolean(
+      row.external_account_id && String(row.external_account_id).trim()
+    );
+    if (!hasUrl && !hasExternalId) {
+      toast.error("Ingresa la URL o el ID del canal antes de guardar.");
       return;
     }
 
