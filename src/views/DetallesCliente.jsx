@@ -85,13 +85,7 @@ const EMPTY_KNOWLEDGE = {
   faq_reglas: "",
   negociacion_oferta: "",
   hermes_agent_id: "default",
-  items_json: [
-    {
-      id: 1,
-      llave: "",
-      valor: "",
-    },
-  ],
+  items_json: [],
   redes_sociales: [
     {
       id: 1,
@@ -154,6 +148,8 @@ export default function DetallesCliente() {
   const [savingSocialRowId, setSavingSocialRowId] = useState(null);
   const [socialToDelete, setSocialToDelete] = useState(null);
   const [deletingSocial, setDeletingSocial] = useState(false);
+  const [newJsonItem, setNewJsonItem] = useState({ llave: "", valor: "" });
+  const [savingJsonItemId, setSavingJsonItemId] = useState(null);
   const [form, setForm] = useState(EMPTY_KNOWLEDGE);
   const [compras, setCompras] = useState([]);
   const [loadingCompras, setLoadingCompras] = useState(true);
@@ -171,7 +167,13 @@ export default function DetallesCliente() {
           setForm((prev) => ({
             ...EMPTY_KNOWLEDGE,
             ...data,
-            items_json: Array.isArray(data.items_json) ? data.items_json : EMPTY_KNOWLEDGE.items_json,
+            items_json: Array.isArray(data.items_json)
+              ? data.items_json.filter(
+                  (it) =>
+                    String(it?.llave ?? "").trim() !== "" ||
+                    String(it?.valor ?? "").trim() !== ""
+                )
+              : [],
             redes_sociales: prev.redes_sociales,
           }));
           localStorage.setItem(`hot_crm_conocimiento_${id}`, JSON.stringify(data));
@@ -427,14 +429,43 @@ export default function DetallesCliente() {
     }
   };
 
-  const handleAddJsonItem = () => {
-    setForm((prev) => ({
-      ...prev,
-      items_json: [
-        ...(Array.isArray(prev.items_json) ? prev.items_json : []),
-        { id: Date.now(), llave: "", valor: "" },
-      ],
-    }));
+  const syncItemsJsonState = (nextItems) => {
+    setForm((prev) => {
+      const updated = { ...prev, items_json: nextItems };
+      localStorage.setItem(`hot_crm_conocimiento_${id}`, JSON.stringify(updated));
+      return updated;
+    });
+  };
+
+  const handleAddJsonItem = async () => {
+    const llave = newJsonItem.llave.trim();
+    const valor = newJsonItem.valor.trim();
+    if (!llave) {
+      toast.warning("Ingresa el nombre de la llave antes de agregar.");
+      return;
+    }
+
+    setSavingJsonItemId("new");
+    try {
+      const { data } = await api.post(`/clientes/${id}/conocimiento/items`, {
+        llave,
+        valor,
+      });
+      const nextItems = Array.isArray(data?.items_json)
+        ? data.items_json
+        : [
+            ...(Array.isArray(form.items_json) ? form.items_json : []),
+            { id: Date.now(), llave, valor },
+          ];
+      syncItemsJsonState(nextItems);
+      setNewJsonItem({ llave: "", valor: "" });
+      toast.success("Ítem agregado y guardado en PostgreSQL.");
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`No se pudo guardar el ítem en PostgreSQL: ${msg}`);
+    } finally {
+      setSavingJsonItemId(null);
+    }
   };
 
   const handleJsonItemChange = (itemId, field, value) => {
@@ -446,13 +477,51 @@ export default function DetallesCliente() {
     }));
   };
 
-  const handleRemoveJsonItem = (itemId) => {
-    setForm((prev) => ({
-      ...prev,
-      items_json: (Array.isArray(prev.items_json) ? prev.items_json : []).filter(
-        (it) => it.id !== itemId
-      ),
-    }));
+  const handleSaveJsonItemRow = async (item) => {
+    const llave = String(item?.llave ?? "").trim();
+    const valor = String(item?.valor ?? "").trim();
+    if (!llave) {
+      toast.warning("La llave no puede estar vacía.");
+      return;
+    }
+
+    setSavingJsonItemId(item.id);
+    try {
+      const { data } = await api.put(
+        `/clientes/${id}/conocimiento/items/${item.id}`,
+        { llave, valor }
+      );
+      if (Array.isArray(data?.items_json)) {
+        syncItemsJsonState(data.items_json);
+      }
+      toast.success("Ítem actualizado en PostgreSQL.");
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`No se pudo actualizar el ítem: ${msg}`);
+    } finally {
+      setSavingJsonItemId(null);
+    }
+  };
+
+  const handleRemoveJsonItem = async (itemId) => {
+    setSavingJsonItemId(itemId);
+    try {
+      const { data } = await api.delete(
+        `/clientes/${id}/conocimiento/items/${itemId}`
+      );
+      const nextItems = Array.isArray(data?.items_json)
+        ? data.items_json
+        : (Array.isArray(form.items_json) ? form.items_json : []).filter(
+            (it) => it.id !== itemId
+          );
+      syncItemsJsonState(nextItems);
+      toast.success("Ítem eliminado de PostgreSQL.");
+    } catch (err) {
+      const msg = err.response?.data?.message || err.message;
+      toast.error(`No se pudo eliminar el ítem: ${msg}`);
+    } finally {
+      setSavingJsonItemId(null);
+    }
   };
 
   const handleSave = async (e) => {
@@ -470,7 +539,11 @@ export default function DetallesCliente() {
       tono_comunicacion: form.tono_comunicacion || "Consultivo y profesional",
       faq_reglas: form.faq_reglas || "",
       negociacion_oferta: form.negociacion_oferta || "",
-      items_json: Array.isArray(form.items_json) ? form.items_json : [],
+      items_json: (Array.isArray(form.items_json) ? form.items_json : []).filter(
+        (it) =>
+          String(it?.llave ?? "").trim() !== "" ||
+          String(it?.valor ?? "").trim() !== ""
+      ),
       redes_sociales: Array.isArray(form.redes_sociales) ? form.redes_sociales : [],
     };
     try {
@@ -875,7 +948,7 @@ export default function DetallesCliente() {
             </div>
           </div>
 
-          {/* Items dinámicos para el JSON (llave + textarea) */}
+          {/* Items dinámicos para el JSON (agregar + tabla de llave y descripción) */}
           <div className="hot-card p-3 p-md-4">
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
               <div>
@@ -884,70 +957,147 @@ export default function DetallesCliente() {
                   Ítems personalizados para JSON
                 </h5>
                 <p className="text-secondary small mb-0 mt-1">
-                  Agrega pares de <strong>llave</strong> y su contenido para armar el JSON puntual de este cliente.
+                  Agrega pares de <strong>llave</strong> y su <strong>descripción</strong>; cada ítem nuevo se inserta directamente en el JSON guardado en PostgreSQL.
                 </p>
               </div>
-              <button
-                type="button"
-                className="btn btn-outline-warning btn-sm"
-                onClick={handleAddJsonItem}
-                title="Agregar nuevo ítem"
-              >
-                <i className="bi bi-plus-lg me-1"></i>
-                Agregar ítem
-              </button>
             </div>
 
-            <div className="row g-3">
-              {(Array.isArray(form.items_json) ? form.items_json : []).length === 0 ? (
-                <div className="col-12">
-                  <div className="text-center text-secondary small py-3 border rounded-3">
-                    Sin ítems personalizados. Haz clic en &ldquo;+ Agregar ítem&rdquo;.
-                  </div>
+            <div className="border rounded-3 p-3 mb-3">
+              <div className="row g-2 align-items-end">
+                <div className="col-12 col-md-4">
+                  <label className="form-label small fw-semibold mb-1">
+                    Nombre de la llave
+                  </label>
+                  <input
+                    type="text"
+                    className="form-control form-control-sm"
+                    placeholder="Ej. promociones, sucursales..."
+                    value={newJsonItem.llave}
+                    onChange={(e) =>
+                      setNewJsonItem((prev) => ({ ...prev, llave: e.target.value }))
+                    }
+                  />
                 </div>
-              ) : (
-                (Array.isArray(form.items_json) ? form.items_json : []).map((item, idx) => (
-                  <div key={item.id} className="col-12 col-md-6 col-lg-4">
-                    <div className="border rounded-3 p-3 h-100">
-                      <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
-                        <div className="flex-grow-1">
-                          <label className="form-label small fw-semibold mb-1">
-                            Llave #{idx + 1}
-                          </label>
+                <div className="col-12 col-md-6">
+                  <label className="form-label small fw-semibold mb-1">
+                    Descripción / Contenido
+                  </label>
+                  <textarea
+                    className="form-control form-control-sm"
+                    rows={1}
+                    placeholder="Contenido o descripción asociada a esta llave..."
+                    value={newJsonItem.valor}
+                    onChange={(e) =>
+                      setNewJsonItem((prev) => ({ ...prev, valor: e.target.value }))
+                    }
+                  />
+                </div>
+                <div className="col-12 col-md-2 d-grid">
+                  <button
+                    type="button"
+                    className="btn btn-outline-warning btn-sm"
+                    onClick={handleAddJsonItem}
+                    disabled={savingJsonItemId === "new"}
+                    title="Agregar e insertar en el JSON"
+                  >
+                    {savingJsonItemId === "new" ? (
+                      <>
+                        <span
+                          className="spinner-border spinner-border-sm me-1"
+                          role="status"
+                          aria-hidden="true"
+                        ></span>
+                        Guardando...
+                      </>
+                    ) : (
+                      <>
+                        <i className="bi bi-plus-lg me-1"></i>
+                        Agregar ítem
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="table-responsive">
+              <table className="table align-middle mb-0 small">
+                <thead>
+                  <tr className="text-secondary">
+                    <th style={{ width: 55 }}>#</th>
+                    <th style={{ minWidth: 190 }}>Llave</th>
+                    <th style={{ minWidth: 280 }}>Descripción</th>
+                    <th className="text-end" style={{ width: 105 }}>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(Array.isArray(form.items_json) ? form.items_json : []).length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="text-center text-secondary py-4">
+                        Sin ítems personalizados. Agrega una llave y su descripción arriba.
+                      </td>
+                    </tr>
+                  ) : (
+                    (Array.isArray(form.items_json) ? form.items_json : []).map((item, idx) => (
+                      <tr key={item.id ?? idx}>
+                        <td className="text-secondary fw-semibold">{idx + 1}</td>
+                        <td>
                           <input
                             type="text"
                             className="form-control form-control-sm"
-                            placeholder="Ej. promociones, sucursales..."
-                            value={item.llave}
+                            placeholder="Ej. promociones"
+                            value={item.llave ?? ""}
                             onChange={(e) =>
                               handleJsonItemChange(item.id, "llave", e.target.value)
                             }
                           />
-                        </div>
-                        <button
-                          type="button"
-                          className="btn btn-outline-danger btn-sm align-self-end"
-                          onClick={() => handleRemoveJsonItem(item.id)}
-                          title="Quitar ítem"
-                        >
-                          <i className="bi bi-trash"></i>
-                        </button>
-                      </div>
-                      <div>
-                        <textarea
-                          className="form-control form-control-sm"
-                          rows={2}
-                          placeholder="Contenido o respuesta asociada a esta llave..."
-                          value={item.valor}
-                          onChange={(e) =>
-                            handleJsonItemChange(item.id, "valor", e.target.value)
-                          }
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
+                        </td>
+                        <td>
+                          <textarea
+                            className="form-control form-control-sm"
+                            rows={2}
+                            placeholder="Descripción o contenido..."
+                            value={item.valor ?? ""}
+                            onChange={(e) =>
+                              handleJsonItemChange(item.id, "valor", e.target.value)
+                            }
+                          />
+                        </td>
+                        <td className="text-end">
+                          <div className="d-inline-flex align-items-center gap-1">
+                            <button
+                              type="button"
+                              className="btn btn-outline-success btn-sm"
+                              onClick={() => handleSaveJsonItemRow(item)}
+                              disabled={savingJsonItemId === item.id}
+                              title="Guardar cambios del ítem"
+                            >
+                              {savingJsonItemId === item.id ? (
+                                <span
+                                  className="spinner-border spinner-border-sm"
+                                  role="status"
+                                  aria-hidden="true"
+                                ></span>
+                              ) : (
+                                <i className="bi bi-check-lg"></i>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline-danger btn-sm"
+                              onClick={() => handleRemoveJsonItem(item.id)}
+                              disabled={savingJsonItemId === item.id}
+                              title="Eliminar ítem"
+                            >
+                              <i className="bi bi-trash"></i>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
 
