@@ -220,14 +220,14 @@ export default function HermesVoiceBubble() {
     }
   }, [startRecognition, stopRecognition]);
 
-  const speakReply = useCallback(async (text) => {
+  const speakReply = useCallback(async (text, preloadedAudioBase64 = null) => {
     if (!ttsEnabledRef.current) {
       if (listeningDesiredRef.current) startRecognition();
       return;
     }
 
     const spoken = cleanTextForSpeech(text);
-    if (!spoken) {
+    if (!spoken && !preloadedAudioBase64) {
       if (listeningDesiredRef.current) startRecognition();
       return;
     }
@@ -250,17 +250,29 @@ export default function HermesVoiceBubble() {
     };
 
     try {
-      const response = await api.post(
-        "/hermes-agentes-monitoring/hermes/tts",
-        { text: spoken, voice: "es-MX-DaliaNeural" },
-        { responseType: "blob" }
-      );
+      let audioBlob = null;
+      if (preloadedAudioBase64) {
+        const binary = atob(preloadedAudioBase64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        audioBlob = new Blob([bytes], { type: "audio/mpeg" });
+      } else {
+        const response = await api.post(
+          "/hermes-agentes-monitoring/hermes/tts",
+          { text: spoken, voice: "es-MX-DaliaNeural" },
+          { responseType: "blob" }
+        );
+        audioBlob = response.data;
+      }
+
       if (!ttsEnabledRef.current) {
         finishSpeaking();
         return;
       }
       if (!audioRef.current) audioRef.current = new Audio();
-      const blobUrl = URL.createObjectURL(response.data);
+      const blobUrl = URL.createObjectURL(audioBlob);
       audioUrlRef.current = blobUrl;
       audioRef.current.src = blobUrl;
       audioRef.current.onended = finishSpeaking;
@@ -280,7 +292,7 @@ export default function HermesVoiceBubble() {
     const userMsg = { id: `u-${Date.now()}`, role: "user", content: text };
     const historyForApi = messagesRef.current
       .filter((m) => m.role === "user" || m.role === "assistant")
-      .slice(-12)
+      .slice(-8)
       .map((m) => ({ role: m.role, content: m.content }));
 
     setMessages((prev) => [...prev, userMsg]);
@@ -295,6 +307,8 @@ export default function HermesVoiceBubble() {
           message: text,
           sessionId: sessionIdRef.current,
           history: historyForApi,
+          voiceMode: true,
+          voice: "es-MX-DaliaNeural",
         }
       );
 
@@ -310,7 +324,7 @@ export default function HermesVoiceBubble() {
 
       thinkingRef.current = false;
       setThinking(false);
-      speakReply(replyText);
+      speakReply(replyText, data?.audioBase64 || null);
     } catch (err) {
       thinkingRef.current = false;
       setThinking(false);
