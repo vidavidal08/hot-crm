@@ -2,15 +2,26 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useClient } from "../context/ClientContext";
 
 export default function ConfiguracionCliente() {
-  const { id } = useParams();
+  const { id, campanaId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { clients } = useClient();
 
+  const clienteId = id || searchParams.get("clienteId");
+  const campana = searchParams.get("campana");
   const canal = searchParams.get("canal");
-  const client = clients.find((c) => String(c.id_cliente) === String(id));
+  const client = clients.find((c) => String(c.id_cliente) === String(clienteId));
   const displayName =
-    client?.nombre_comercial || client?.nombre_contacto || `Cliente #${id}`;
+    client?.nombre_comercial ||
+    client?.nombre_contacto ||
+    (clienteId ? `Cliente #${clienteId}` : "General");
+
+  const backTarget = campanaId
+    ? "/crm/campanas/facebook"
+    : `/crm/clientes/${clienteId}/detalle`;
+  const backLabel = campanaId
+    ? "Volver a Campañas — Facebook"
+    : "Volver al detalle del cliente";
 
   return (
     <div className="container-fluid px-3 px-lg-4 py-4">
@@ -18,10 +29,10 @@ export default function ConfiguracionCliente() {
         <button
           type="button"
           className="btn btn-outline-secondary btn-sm"
-          onClick={() => navigate(`/crm/clientes/${id}/detalle`)}
+          onClick={() => navigate(backTarget)}
         >
           <i className="bi bi-arrow-left me-1"></i>
-          Volver al detalle del cliente
+          {backLabel}
         </button>
       </div>
 
@@ -33,6 +44,12 @@ export default function ConfiguracionCliente() {
           </h2>
           <p className="text-secondary small mb-0">
             Cliente: <span className="fw-semibold text-body">{displayName}</span>
+            {campana ? (
+              <>
+                {" "}
+                · Campaña: <span className="fw-semibold text-body">{campana}</span>
+              </>
+            ) : null}
             {canal ? (
               <>
                 {" "}

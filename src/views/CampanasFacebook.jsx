@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../services/api";
 import { useClient } from "../context/ClientContext";
@@ -17,6 +18,7 @@ function formatDate(iso) {
 }
 
 export default function CampanasFacebook() {
+  const navigate = useNavigate();
   const { clients, loadingClients, selectedClientId } = useClient();
 
   const [campaigns, setCampaigns] = useState([]);
@@ -159,14 +161,32 @@ export default function CampanasFacebook() {
                       </td>
                       <td className="text-secondary small">{formatDate(c.fecha_creacion)}</td>
                       <td className="text-end">
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline-danger"
-                          title="Eliminar campaña"
-                          onClick={() => handleDelete(c.id_cf)}
-                        >
-                          <i className="bi bi-trash"></i>
-                        </button>
+                        <div className="d-inline-flex align-items-center gap-1">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-info"
+                            title="Configuración"
+                            onClick={() =>
+                              navigate(
+                                `/crm/campanas/facebook/${c.id_cf}/configuracion?clienteId=${encodeURIComponent(
+                                  c.id_cliente ?? ""
+                                )}&campana=${encodeURIComponent(
+                                  c.titulo_campana || ""
+                                )}&canal=facebook`
+                              )
+                            }
+                          >
+                            <i className="bi bi-gear"></i>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-danger"
+                            title="Eliminar campaña"
+                            onClick={() => handleDelete(c.id_cf)}
+                          >
+                            <i className="bi bi-trash"></i>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

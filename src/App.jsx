@@ -117,6 +117,7 @@ export default function App() {
                 <Route path="/crm/leads" element={<Leads t={t} />} />
                 <Route path="/crm/campanas" element={<Campaigns t={t} />} />
                 <Route path="/crm/campanas/facebook" element={<CampanasFacebook />} />
+                <Route path="/crm/campanas/facebook/:campanaId/configuracion" element={<ConfiguracionCliente />} />
                 <Route path="/crm/campanas/instagram" element={<CampanasInstagram />} />
                 <Route path="/crm/campanas/whatsapp" element={<CampanasWhatsApp />} />
                 <Route path="/crm/campanas/linkedin" element={<CampanasLinkedIn />} />
