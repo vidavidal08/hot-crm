@@ -53,7 +53,16 @@ export default function ConfiguracionCliente() {
             {canal ? (
               <>
                 {" "}
-                · Canal: <span className="badge bg-info bg-opacity-15 text-info">{canal}</span>
+                · Canal:{" "}
+                <span
+                  className="badge fw-semibold"
+                  style={{
+                    backgroundColor: "rgba(13, 202, 240, 0.16)",
+                    color: "#0dcaf0",
+                  }}
+                >
+                  {canal}
+                </span>
               </>
             ) : null}
           </p>
@@ -69,8 +78,14 @@ export default function ConfiguracionCliente() {
             <div>
               <div className="d-flex align-items-center gap-3 mb-3">
                 <div
-                  className="rounded-3 d-flex align-items-center justify-content-center gap-1 bg-primary bg-opacity-15 text-primary px-2"
-                  style={{ minWidth: 64, height: 48, fontSize: "1.2rem" }}
+                  className="rounded-3 d-flex align-items-center justify-content-center gap-2 flex-shrink-0"
+                  style={{
+                    minWidth: 88,
+                    height: 64,
+                    fontSize: "1.85rem",
+                    backgroundColor: "rgba(255, 115, 0, 0.15)",
+                    color: "#ff7a18",
+                  }}
                 >
                   <i className="bi bi-chat-dots-fill"></i>
                   <i className="bi bi-diagram-3-fill"></i>
@@ -112,8 +127,14 @@ export default function ConfiguracionCliente() {
             <div>
               <div className="d-flex align-items-center gap-3 mb-3">
                 <div
-                  className="rounded-3 d-flex align-items-center justify-content-center gap-1 bg-warning bg-opacity-15 text-warning px-2"
-                  style={{ minWidth: 64, height: 48, fontSize: "1.2rem" }}
+                  className="rounded-3 d-flex align-items-center justify-content-center gap-2 flex-shrink-0"
+                  style={{
+                    minWidth: 88,
+                    height: 64,
+                    fontSize: "1.85rem",
+                    backgroundColor: "rgba(255, 193, 7, 0.15)",
+                    color: "#ffc107",
+                  }}
                 >
                   <i className="bi bi-people-fill"></i>
                   <i className="bi bi-tags-fill"></i>
