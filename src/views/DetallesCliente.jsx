@@ -1027,7 +1027,7 @@ export default function DetallesCliente() {
                     <th style={{ width: 55 }}>#</th>
                     <th style={{ minWidth: 190 }}>Llave</th>
                     <th style={{ minWidth: 280 }}>Descripción</th>
-                    <th className="text-end" style={{ width: 105 }}>Acciones</th>
+                    <th className="text-end" style={{ width: 140 }}>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1131,7 +1131,7 @@ export default function DetallesCliente() {
                     <th style={{ minWidth: 150 }}>Red / Plataforma</th>
                     <th style={{ minWidth: 210 }}>URL (opcional)</th>
                     <th style={{ minWidth: 210 }}>ID Canal / Webhook</th>
-                    <th className="text-end" style={{ width: 105 }}>Acciones</th>
+                    <th className="text-end" style={{ width: 140 }}>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1205,6 +1205,20 @@ export default function DetallesCliente() {
                                 ) : (
                                   <i className="bi bi-check-lg"></i>
                                 )}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-outline-info btn-sm"
+                                onClick={() =>
+                                  navigate(
+                                    `/crm/clientes/${id}/configuracion?canal=${encodeURIComponent(
+                                      row.plataforma || ""
+                                    )}`
+                                  )
+                                }
+                                title="Configuración"
+                              >
+                                <i className="bi bi-gear"></i>
                               </button>
                               <button
                                 type="button"
