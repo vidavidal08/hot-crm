@@ -32,11 +32,25 @@ export default function HermesVoiceBubble() {
   const sessionIdRef = useRef(null);
   const wakeWordOnlyRef = useRef(false);
   const ttsEnabledRef = useRef(true);
+  const utteranceRef = useRef(null);
+  const voicesRef = useRef([]);
 
   useEffect(() => { messagesRef.current = messages; }, [messages]);
   useEffect(() => { sessionIdRef.current = sessionId; }, [sessionId]);
   useEffect(() => { wakeWordOnlyRef.current = wakeWordOnly; }, [wakeWordOnly]);
   useEffect(() => { ttsEnabledRef.current = ttsEnabled; }, [ttsEnabled]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    const loadVoices = () => {
+      voicesRef.current = window.speechSynthesis.getVoices() || [];
+    };
+    loadVoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", loadVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.("voiceschanged", loadVoices);
+    };
+  }, []);
 
   const startRecognition = useCallback(() => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -134,22 +148,28 @@ export default function HermesVoiceBubble() {
       return;
     }
 
-    window.speechSynthesis.cancel();
+    const synth = window.speechSynthesis;
     const utterance = new SpeechSynthesisUtterance(spoken);
     utterance.lang = "es-MX";
     utterance.rate = 1.04;
+    utterance.volume = 1;
 
-    const voices = window.speechSynthesis.getVoices();
+    const voices = voicesRef.current.length ? voicesRef.current : synth.getVoices();
     const mxVoice =
       voices.find((v) => v.lang.toLowerCase().includes("es-mx")) ||
       voices.find((v) => v.lang.toLowerCase().startsWith("es"));
     if (mxVoice) utterance.voice = mxVoice;
 
+    utteranceRef.current = utterance;
     speakingRef.current = true;
     setSpeaking(true);
     stopRecognition();
 
-    const finishSpeaking = () => {
+    const finishSpeaking = (errEvent) => {
+      if (errEvent?.error && errEvent.error !== "interrupted" && errEvent.error !== "canceled") {
+        toast.error(`No se pudo reproducir voz (${errEvent.error}).`);
+      }
+      utteranceRef.current = null;
       speakingRef.current = false;
       setSpeaking(false);
       if (listeningDesiredRef.current) {
@@ -157,9 +177,24 @@ export default function HermesVoiceBubble() {
       }
     };
 
-    utterance.onend = finishSpeaking;
-    utterance.onerror = finishSpeaking;
-    window.speechSynthesis.speak(utterance);
+    utterance.onend = () => finishSpeaking();
+    utterance.onerror = (e) => finishSpeaking(e);
+
+    const startSpeak = () => {
+      try {
+        synth.resume();
+        synth.speak(utterance);
+      } catch {
+        finishSpeaking();
+      }
+    };
+
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+      setTimeout(startSpeak, 80);
+    } else {
+      startSpeak();
+    }
   }, [startRecognition, stopRecognition]);
 
   const handleSendMessage = async (rawText) => {
@@ -225,6 +260,10 @@ export default function HermesVoiceBubble() {
       toast.error("Tu navegador no soporta reconocimiento de voz. Usa Chrome o Edge, o escribe en el panel.");
       setOpen(true);
       return;
+    }
+
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.resume();
     }
 
     listeningDesiredRef.current = true;
