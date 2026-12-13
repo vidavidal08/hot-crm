@@ -34,6 +34,8 @@ export default function HermesVoiceBubble() {
   const ttsEnabledRef = useRef(true);
   const utteranceRef = useRef(null);
   const voicesRef = useRef([]);
+  const audioRef = useRef(null);
+  const audioUrlRef = useRef(null);
 
   useEffect(() => { messagesRef.current = messages; }, [messages]);
   useEffect(() => { sessionIdRef.current = sessionId; }, [sessionId]);
@@ -136,14 +138,47 @@ export default function HermesVoiceBubble() {
     setInterimText("");
   }, []);
 
-  const speakReply = useCallback((text) => {
-    if (!ttsEnabledRef.current || typeof window === "undefined" || !("speechSynthesis" in window)) {
-      if (listeningDesiredRef.current) startRecognition();
-      return;
+  const stopAudio = useCallback(() => {
+    if (audioRef.current) {
+      try {
+        audioRef.current.onended = null;
+        audioRef.current.onerror = null;
+        audioRef.current.pause();
+        audioRef.current.src = "";
+      } catch {
+        // ignore
+      }
     }
+    if (audioUrlRef.current) {
+      URL.revokeObjectURL(audioUrlRef.current);
+      audioUrlRef.current = null;
+    }
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    utteranceRef.current = null;
+  }, []);
 
-    const spoken = cleanTextForSpeech(text);
-    if (!spoken) {
+  const unlockAudio = useCallback(() => {
+    if (typeof window === "undefined") return;
+    if (!audioRef.current) {
+      audioRef.current = new Audio();
+    }
+    try {
+      audioRef.current.src =
+        "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+      const p = audioRef.current.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch {
+      // ignore
+    }
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.resume();
+    }
+  }, []);
+
+  const speakWithBrowserFallback = useCallback((spoken) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
       if (listeningDesiredRef.current) startRecognition();
       return;
     }
@@ -165,10 +200,7 @@ export default function HermesVoiceBubble() {
     setSpeaking(true);
     stopRecognition();
 
-    const finishSpeaking = (errEvent) => {
-      if (errEvent?.error && errEvent.error !== "interrupted" && errEvent.error !== "canceled") {
-        toast.error(`No se pudo reproducir voz (${errEvent.error}).`);
-      }
+    const finishSpeaking = () => {
       utteranceRef.current = null;
       speakingRef.current = false;
       setSpeaking(false);
@@ -177,25 +209,69 @@ export default function HermesVoiceBubble() {
       }
     };
 
-    utterance.onend = () => finishSpeaking();
-    utterance.onerror = (e) => finishSpeaking(e);
+    utterance.onend = finishSpeaking;
+    utterance.onerror = finishSpeaking;
 
-    const startSpeak = () => {
-      try {
-        synth.resume();
-        synth.speak(utterance);
-      } catch {
-        finishSpeaking();
+    try {
+      synth.resume();
+      synth.speak(utterance);
+    } catch {
+      finishSpeaking();
+    }
+  }, [startRecognition, stopRecognition]);
+
+  const speakReply = useCallback(async (text) => {
+    if (!ttsEnabledRef.current) {
+      if (listeningDesiredRef.current) startRecognition();
+      return;
+    }
+
+    const spoken = cleanTextForSpeech(text);
+    if (!spoken) {
+      if (listeningDesiredRef.current) startRecognition();
+      return;
+    }
+
+    stopAudio();
+    speakingRef.current = true;
+    setSpeaking(true);
+    stopRecognition();
+
+    const finishSpeaking = () => {
+      if (audioUrlRef.current) {
+        URL.revokeObjectURL(audioUrlRef.current);
+        audioUrlRef.current = null;
+      }
+      speakingRef.current = false;
+      setSpeaking(false);
+      if (listeningDesiredRef.current) {
+        startRecognition();
       }
     };
 
-    if (synth.speaking || synth.pending) {
-      synth.cancel();
-      setTimeout(startSpeak, 80);
-    } else {
-      startSpeak();
+    try {
+      const response = await api.post(
+        "/hermes-agentes-monitoring/hermes/tts",
+        { text: spoken, voice: "es-MX-DaliaNeural" },
+        { responseType: "blob" }
+      );
+      if (!ttsEnabledRef.current) {
+        finishSpeaking();
+        return;
+      }
+      if (!audioRef.current) audioRef.current = new Audio();
+      const blobUrl = URL.createObjectURL(response.data);
+      audioUrlRef.current = blobUrl;
+      audioRef.current.src = blobUrl;
+      audioRef.current.onended = finishSpeaking;
+      audioRef.current.onerror = finishSpeaking;
+      await audioRef.current.play();
+    } catch {
+      speakingRef.current = false;
+      setSpeaking(false);
+      speakWithBrowserFallback(spoken);
     }
-  }, [startRecognition, stopRecognition]);
+  }, [speakWithBrowserFallback, startRecognition, stopAudio, stopRecognition]);
 
   const handleSendMessage = async (rawText) => {
     const text = String(rawText || "").trim();
@@ -249,7 +325,7 @@ export default function HermesVoiceBubble() {
       listeningDesiredRef.current = false;
       setListening(false);
       stopRecognition();
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      stopAudio();
       speakingRef.current = false;
       setSpeaking(false);
       return;
@@ -262,9 +338,7 @@ export default function HermesVoiceBubble() {
       return;
     }
 
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.resume();
-    }
+    unlockAudio();
 
     listeningDesiredRef.current = true;
     const started = startRecognition();
@@ -278,11 +352,9 @@ export default function HermesVoiceBubble() {
     return () => {
       listeningDesiredRef.current = false;
       stopRecognition();
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
+      stopAudio();
     };
-  }, [stopRecognition]);
+  }, [stopAudio, stopRecognition]);
 
   const statusLabel = thinking
     ? "Pensando..."
@@ -336,7 +408,7 @@ export default function HermesVoiceBubble() {
                 onClick={() => {
                   const next = !ttsEnabled;
                   setTtsEnabled(next);
-                  if (!next && "speechSynthesis" in window) window.speechSynthesis.cancel();
+                  if (!next) stopAudio();
                 }}
               >
                 <i className={`bi ${ttsEnabled ? "bi-volume-up-fill" : "bi-volume-mute-fill"}`} />
@@ -404,6 +476,7 @@ export default function HermesVoiceBubble() {
             onSubmit={(e) => {
               e.preventDefault();
               if (!manualInput.trim()) return;
+              unlockAudio();
               const txt = manualInput;
               setManualInput("");
               handleSendMessage(txt);
