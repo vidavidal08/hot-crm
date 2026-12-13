@@ -16,6 +16,11 @@ export default function ConfiguracionCliente() {
     client?.nombre_contacto ||
     (clienteId ? `Cliente #${clienteId}` : "General");
 
+  const queryStr = searchParams.toString();
+  const mensajesWorkflowTarget = campanaId
+    ? `/crm/campanas/facebook/${campanaId}/configuracion/mensajes-workflow${queryStr ? `?${queryStr}` : ""}`
+    : `/crm/clientes/${clienteId}/configuracion/mensajes-workflow${queryStr ? `?${queryStr}` : ""}`;
+
   const backTarget = campanaId
     ? "/crm/campanas/facebook"
     : `/crm/clientes/${clienteId}/detalle`;
@@ -74,6 +79,7 @@ export default function ConfiguracionCliente() {
           <div
             className="hot-card p-4 h-100 d-flex flex-column justify-content-between"
             style={{ cursor: "pointer" }}
+            onClick={() => navigate(mensajesWorkflowTarget)}
           >
             <div>
               <div className="d-flex align-items-center gap-3 mb-3">
@@ -113,7 +119,7 @@ export default function ConfiguracionCliente() {
             </div>
             <div className="mt-4 pt-2 border-top border-secondary border-opacity-10 d-flex justify-content-end">
               <span className="small text-primary fw-semibold">
-                Próximamente <i className="bi bi-arrow-right ms-1"></i>
+                Abrir configuración <i className="bi bi-arrow-right ms-1"></i>
               </span>
             </div>
           </div>
@@ -123,6 +129,7 @@ export default function ConfiguracionCliente() {
           <div
             className="hot-card p-4 h-100 d-flex flex-column justify-content-between"
             style={{ cursor: "pointer" }}
+            onClick={() => navigate(mensajesWorkflowTarget)}
           >
             <div>
               <div className="d-flex align-items-center gap-3 mb-3">

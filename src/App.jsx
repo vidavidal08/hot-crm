@@ -15,6 +15,7 @@ import Clientes from "./views/Clientes";
 import Ventas from "./views/Ventas";
 import DetallesCliente from "./views/DetallesCliente";
 import ConfiguracionCliente from "./views/ConfiguracionCliente";
+import MensajesWorkflow from "./views/mensajes_workflow";
 import Prospeccion from "./views/Prospeccion";
 import HotScannerZona from "./views/HotScannerZona";
 import HotScannerLinkedIn from "./views/HotScannerLinkedIn";
@@ -96,6 +97,7 @@ export default function App() {
                 <Route path="/crm/clientes" element={<Clientes t={t} />} />
                 <Route path="/crm/clientes/:id/detalle" element={<DetallesCliente />} />
                 <Route path="/crm/clientes/:id/configuracion" element={<ConfiguracionCliente />} />
+                <Route path="/crm/clientes/:id/configuracion/mensajes-workflow" element={<MensajesWorkflow />} />
                 <Route path="/crm/ventas" element={<Ventas />} />
                 <Route path="/crm/prospeccion" element={<Prospeccion t={t} />} />
                 <Route path="/crm/hot-scanner/zona" element={<HotScannerZona />} />
@@ -118,6 +120,7 @@ export default function App() {
                 <Route path="/crm/campanas" element={<Campaigns t={t} />} />
                 <Route path="/crm/campanas/facebook" element={<CampanasFacebook />} />
                 <Route path="/crm/campanas/facebook/:campanaId/configuracion" element={<ConfiguracionCliente />} />
+                <Route path="/crm/campanas/facebook/:campanaId/configuracion/mensajes-workflow" element={<MensajesWorkflow />} />
                 <Route path="/crm/campanas/instagram" element={<CampanasInstagram />} />
                 <Route path="/crm/campanas/whatsapp" element={<CampanasWhatsApp />} />
                 <Route path="/crm/campanas/linkedin" element={<CampanasLinkedIn />} />
