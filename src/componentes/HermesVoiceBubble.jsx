@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import api from "../services/api";
-import { fetchHermesProfiles } from "../services/hermesProfiles";
 
 function cleanTextForSpeech(text = "") {
   return String(text)
@@ -22,8 +21,6 @@ export default function HermesVoiceBubble() {
   const [wakeWordOnly, setWakeWordOnly] = useState(false);
   const [interimText, setInterimText] = useState("");
   const [manualInput, setManualInput] = useState("");
-  const [profiles, setProfiles] = useState([]);
-  const [selectedAgentId, setSelectedAgentId] = useState("default");
   const [sessionId, setSessionId] = useState(null);
   const [messages, setMessages] = useState([]);
 
@@ -33,23 +30,13 @@ export default function HermesVoiceBubble() {
   const thinkingRef = useRef(false);
   const messagesRef = useRef([]);
   const sessionIdRef = useRef(null);
-  const agentIdRef = useRef("default");
   const wakeWordOnlyRef = useRef(false);
   const ttsEnabledRef = useRef(true);
 
   useEffect(() => { messagesRef.current = messages; }, [messages]);
   useEffect(() => { sessionIdRef.current = sessionId; }, [sessionId]);
-  useEffect(() => { agentIdRef.current = selectedAgentId; }, [selectedAgentId]);
   useEffect(() => { wakeWordOnlyRef.current = wakeWordOnly; }, [wakeWordOnly]);
   useEffect(() => { ttsEnabledRef.current = ttsEnabled; }, [ttsEnabled]);
-
-  useEffect(() => {
-    fetchHermesProfiles().then((list) => {
-      setProfiles(list);
-      const def = list.find((p) => p.isDefault) || list[0];
-      if (def?.id) setSelectedAgentId(def.id);
-    });
-  }, []);
 
   const startRecognition = useCallback(() => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -192,7 +179,7 @@ export default function HermesVoiceBubble() {
 
     try {
       const { data } = await api.post(
-        `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(agentIdRef.current)}/chat`,
+        "/hermes-agentes-monitoring/hermes/agentes/default/chat",
         {
           message: text,
           sessionId: sessionIdRef.current,
@@ -327,20 +314,10 @@ export default function HermesVoiceBubble() {
           </div>
 
           <div className="px-3 py-2 border-bottom bg-body-tertiary d-flex flex-column gap-2">
-            <select
-              className="form-select form-select-sm"
-              value={selectedAgentId}
-              onChange={(e) => {
-                setSelectedAgentId(e.target.value);
-                setSessionId(null);
-              }}
-            >
-              {profiles.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name || p.id}
-                </option>
-              ))}
-            </select>
+            <div className="small fw-semibold text-secondary d-flex align-items-center gap-1">
+              <i className="bi bi-robot" />
+              <span>Agente: Kim Manager</span>
+            </div>
 
             <label className="form-check form-switch small mb-0 d-flex align-items-center gap-2">
               <input
