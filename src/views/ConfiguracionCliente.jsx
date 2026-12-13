@@ -69,10 +69,11 @@ export default function ConfiguracionCliente() {
             <div>
               <div className="d-flex align-items-center gap-3 mb-3">
                 <div
-                  className="rounded-3 d-flex align-items-center justify-content-center bg-primary bg-opacity-15 text-primary"
-                  style={{ width: 48, height: 48, fontSize: "1.4rem" }}
+                  className="rounded-3 d-flex align-items-center justify-content-center gap-1 bg-primary bg-opacity-15 text-primary px-2"
+                  style={{ minWidth: 64, height: 48, fontSize: "1.2rem" }}
                 >
-                  <i className="bi bi-diagram-3"></i>
+                  <i className="bi bi-chat-dots-fill"></i>
+                  <i className="bi bi-diagram-3-fill"></i>
                 </div>
                 <div>
                   <h5 className="fw-bold mb-0">Configurar mensajes y workflow</h5>
@@ -81,9 +82,19 @@ export default function ConfiguracionCliente() {
                   </span>
                 </div>
               </div>
-              <p className="text-secondary small mb-0">
+              <p className="text-secondary small mb-3">
                 Administra las secuencias de mensajes, disparadores y pasos del workflow de atención para este cliente.
               </p>
+              <div className="d-flex flex-wrap gap-2">
+                <span className="badge bg-primary bg-opacity-10 text-primary fw-normal">
+                  <i className="bi bi-chat-left-text me-1"></i>
+                  Mensajes
+                </span>
+                <span className="badge bg-primary bg-opacity-10 text-primary fw-normal">
+                  <i className="bi bi-diagram-3 me-1"></i>
+                  Workflow
+                </span>
+              </div>
             </div>
             <div className="mt-4 pt-2 border-top border-secondary border-opacity-10 d-flex justify-content-end">
               <span className="small text-primary fw-semibold">
@@ -101,10 +112,11 @@ export default function ConfiguracionCliente() {
             <div>
               <div className="d-flex align-items-center gap-3 mb-3">
                 <div
-                  className="rounded-3 d-flex align-items-center justify-content-center bg-warning bg-opacity-15 text-warning"
-                  style={{ width: 48, height: 48, fontSize: "1.4rem" }}
+                  className="rounded-3 d-flex align-items-center justify-content-center gap-1 bg-warning bg-opacity-15 text-warning px-2"
+                  style={{ minWidth: 64, height: 48, fontSize: "1.2rem" }}
                 >
-                  <i className="bi bi-funnel"></i>
+                  <i className="bi bi-people-fill"></i>
+                  <i className="bi bi-tags-fill"></i>
                 </div>
                 <div>
                   <h5 className="fw-bold mb-0">Calificación de prospectos</h5>
@@ -113,9 +125,19 @@ export default function ConfiguracionCliente() {
                   </span>
                 </div>
               </div>
-              <p className="text-secondary small mb-0">
+              <p className="text-secondary small mb-3">
                 Configura cómo el agente evalúa, etiqueta y prioriza a los prospectos según sus respuestas.
               </p>
+              <div className="d-flex flex-wrap gap-2">
+                <span className="badge bg-warning bg-opacity-10 text-warning fw-normal">
+                  <i className="bi bi-people me-1"></i>
+                  Prospectos
+                </span>
+                <span className="badge bg-warning bg-opacity-10 text-warning fw-normal">
+                  <i className="bi bi-tags me-1"></i>
+                  Etiquetas
+                </span>
+              </div>
             </div>
             <div className="mt-4 pt-2 border-top border-secondary border-opacity-10 d-flex justify-content-end">
               <span className="small text-warning fw-semibold">
