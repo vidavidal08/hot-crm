@@ -7,6 +7,7 @@ import { useAuth } from "./context/AuthContext";
 import Header from "./views/components/Header";
 import ClientHeaderBar from "./views/components/ClientHeaderBar";
 import Footer from "./views/components/Footer";
+import HermesVoiceBubble from "./componentes/HermesVoiceBubble";
 import Login from "./views/components/Login";
 import NotFound from "./views/components/NotFound";
 import Dashboard from "./views/Dashboard";
@@ -130,6 +131,7 @@ export default function App() {
         </div>
       </div>
 
+      {user && <HermesVoiceBubble />}
       <Toaster position="bottom-right" reverseOrder={false} toastOptions={{ duration: 3000 }} />
     </Router>
   );
