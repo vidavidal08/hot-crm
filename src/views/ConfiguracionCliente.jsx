@@ -75,7 +75,7 @@ export default function ConfiguracionCliente() {
       </div>
 
       <div className="row g-4">
-        <div className="col-12 col-md-6">
+        <div className="col-12 col-md-3">
           <div
             className="hot-card p-4 h-100 d-flex flex-column justify-content-between"
             style={{ cursor: "pointer" }}
@@ -106,16 +106,7 @@ export default function ConfiguracionCliente() {
               <p className="text-secondary small mb-3">
                 Administra las secuencias de mensajes, disparadores y pasos del workflow de atención para este cliente.
               </p>
-              <div className="d-flex flex-wrap gap-2">
-                <span className="badge bg-primary bg-opacity-10 text-primary fw-normal">
-                  <i className="bi bi-chat-left-text me-1"></i>
-                  Mensajes
-                </span>
-                <span className="badge bg-primary bg-opacity-10 text-primary fw-normal">
-                  <i className="bi bi-diagram-3 me-1"></i>
-                  Workflow
-                </span>
-              </div>
+
             </div>
             <div className="mt-4 pt-2 border-top border-secondary border-opacity-10 d-flex justify-content-end">
               <span className="small text-primary fw-semibold">
@@ -125,7 +116,7 @@ export default function ConfiguracionCliente() {
           </div>
         </div>
 
-        <div className="col-12 col-md-6">
+        <div className="col-12 col-md-3">
           <div
             className="hot-card p-4 h-100 d-flex flex-column justify-content-between"
             style={{ cursor: "pointer" }}
@@ -156,19 +147,88 @@ export default function ConfiguracionCliente() {
               <p className="text-secondary small mb-3">
                 Configura cómo el agente evalúa, etiqueta y prioriza a los prospectos según sus respuestas.
               </p>
-              <div className="d-flex flex-wrap gap-2">
-                <span className="badge bg-warning bg-opacity-10 text-warning fw-normal">
-                  <i className="bi bi-people me-1"></i>
-                  Prospectos
-                </span>
-                <span className="badge bg-warning bg-opacity-10 text-warning fw-normal">
-                  <i className="bi bi-tags me-1"></i>
-                  Etiquetas
-                </span>
-              </div>
+
             </div>
             <div className="mt-4 pt-2 border-top border-secondary border-opacity-10 d-flex justify-content-end">
               <span className="small text-warning fw-semibold">
+                Abrir configuración <i className="bi bi-arrow-right ms-1"></i>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-12 col-md-3">
+          <div
+            className="hot-card p-4 h-100 d-flex flex-column justify-content-between"
+            style={{ cursor: "pointer" }}
+          >
+            <div>
+              <div className="d-flex align-items-center gap-3 mb-3">
+                <div
+                  className="rounded-3 d-flex align-items-center justify-content-center gap-2 flex-shrink-0"
+                  style={{
+                    minWidth: 88,
+                    height: 64,
+                    fontSize: "1.85rem",
+                    backgroundColor: "rgba(13, 202, 240, 0.15)",
+                    color: "#0dcaf0",
+                  }}
+                >
+                  <i className="bi bi-bullseye"></i>
+                  <i className="bi bi-search"></i>
+                </div>
+                <div>
+                  <h5 className="fw-bold mb-0">meta_targeting_interests</h5>
+                  <span className="text-secondary small">
+                    Consulta de intereses e IDs en Meta
+                  </span>
+                </div>
+              </div>
+              <p className="text-secondary small mb-3">
+                Busca intereses de segmentación en Meta Marketing API para obtener su ID oficial y alcance estimado.
+              </p>
+            </div>
+            <div className="mt-4 pt-2 border-top border-secondary border-opacity-10 d-flex justify-content-end">
+              <span className="small text-info fw-semibold">
+                Próximamente <i className="bi bi-arrow-right ms-1"></i>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="col-12 col-md-3">
+          <div
+            className="hot-card p-4 h-100 d-flex flex-column justify-content-between"
+            style={{ cursor: "pointer" }}
+          >
+            <div>
+              <div className="d-flex align-items-center gap-3 mb-3">
+                <div
+                  className="rounded-3 d-flex align-items-center justify-content-center gap-2 flex-shrink-0"
+                  style={{
+                    minWidth: 88,
+                    height: 64,
+                    fontSize: "1.85rem",
+                    backgroundColor: "rgba(32, 201, 151, 0.15)",
+                    color: "#20c997",
+                  }}
+                >
+                  <i className="bi bi-megaphone-fill"></i>
+                  <i className="bi bi-images"></i>
+                </div>
+                <div>
+                  <h5 className="fw-bold mb-0">Configuración de anuncios y creativos</h5>
+                  <span className="text-secondary small">
+                    Copys, imágenes, videos y formatos
+                  </span>
+                </div>
+              </div>
+              <p className="text-secondary small mb-3">
+                Administra los anuncios, textos principales, llamadas a la acción y piezas creativas de la campaña.
+              </p>
+            </div>
+            <div className="mt-4 pt-2 border-top border-secondary border-opacity-10 d-flex justify-content-end">
+              <span className="small text-success fw-semibold">
                 Próximamente <i className="bi bi-arrow-right ms-1"></i>
               </span>
             </div>
