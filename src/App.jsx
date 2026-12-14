@@ -98,6 +98,7 @@ export default function App() {
                 <Route path="/crm/clientes/:id/detalle" element={<DetallesCliente />} />
                 <Route path="/crm/clientes/:id/configuracion" element={<ConfiguracionCliente />} />
                 <Route path="/crm/clientes/:id/configuracion/mensajes-workflow" element={<MensajesWorkflow />} />
+                <Route path="/crm/mensajes-workflow" element={<MensajesWorkflow />} />
                 <Route path="/crm/ventas" element={<Ventas />} />
                 <Route path="/crm/prospeccion" element={<Prospeccion t={t} />} />
                 <Route path="/crm/hot-scanner/zona" element={<HotScannerZona />} />

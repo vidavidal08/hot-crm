@@ -16,11 +16,6 @@ export default function ConfiguracionCliente() {
     client?.nombre_contacto ||
     (clienteId ? `Cliente #${clienteId}` : "General");
 
-  const queryStr = searchParams.toString();
-  const mensajesWorkflowTarget = campanaId
-    ? `/crm/campanas/facebook/${campanaId}/configuracion/mensajes-workflow${queryStr ? `?${queryStr}` : ""}`
-    : `/crm/clientes/${clienteId}/configuracion/mensajes-workflow${queryStr ? `?${queryStr}` : ""}`;
-
   const backTarget = campanaId
     ? "/crm/campanas/facebook"
     : `/crm/clientes/${clienteId}/detalle`;
@@ -75,52 +70,10 @@ export default function ConfiguracionCliente() {
       </div>
 
       <div className="row g-4">
-        <div className="col-12 col-md-3">
+        <div className="col-12 col-md-4">
           <div
             className="hot-card p-4 h-100 d-flex flex-column justify-content-between"
             style={{ cursor: "pointer" }}
-            onClick={() => navigate(mensajesWorkflowTarget)}
-          >
-            <div>
-              <div className="d-flex align-items-center gap-3 mb-3">
-                <div
-                  className="rounded-3 d-flex align-items-center justify-content-center gap-2 flex-shrink-0"
-                  style={{
-                    minWidth: 88,
-                    height: 64,
-                    fontSize: "1.85rem",
-                    backgroundColor: "rgba(255, 115, 0, 0.15)",
-                    color: "#ff7a18",
-                  }}
-                >
-                  <i className="bi bi-chat-dots-fill"></i>
-                  <i className="bi bi-diagram-3-fill"></i>
-                </div>
-                <div>
-                  <h5 className="fw-bold mb-0">Configurar mensajes y workflow</h5>
-                  <span className="text-secondary small">
-                    Mensajes automáticos, respuestas y flujo del agente
-                  </span>
-                </div>
-              </div>
-              <p className="text-secondary small mb-3">
-                Administra las secuencias de mensajes, disparadores y pasos del workflow de atención para este cliente.
-              </p>
-
-            </div>
-            <div className="mt-4 pt-2 border-top border-secondary border-opacity-10 d-flex justify-content-end">
-              <span className="small text-primary fw-semibold">
-                Abrir configuración <i className="bi bi-arrow-right ms-1"></i>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="col-12 col-md-3">
-          <div
-            className="hot-card p-4 h-100 d-flex flex-column justify-content-between"
-            style={{ cursor: "pointer" }}
-            onClick={() => navigate(mensajesWorkflowTarget)}
           >
             <div>
               <div className="d-flex align-items-center gap-3 mb-3">
@@ -157,7 +110,7 @@ export default function ConfiguracionCliente() {
           </div>
         </div>
 
-        <div className="col-12 col-md-3">
+        <div className="col-12 col-md-4">
           <div
             className="hot-card p-4 h-100 d-flex flex-column justify-content-between"
             style={{ cursor: "pointer" }}
@@ -196,7 +149,7 @@ export default function ConfiguracionCliente() {
           </div>
         </div>
 
-        <div className="col-12 col-md-3">
+        <div className="col-12 col-md-4">
           <div
             className="hot-card p-4 h-100 d-flex flex-column justify-content-between"
             style={{ cursor: "pointer" }}

@@ -242,6 +242,53 @@ export default function Header({
               )}
             </li>
 
+            {/* Mensajes y Workflow (arriba de Campañas, abajo de Agentes Monitoring) */}
+            <li className="nav-item">
+              <NavLink
+                className="nav-link hot-nav-link hot-sidebar-link"
+                to="/crm/mensajes-workflow"
+                onClick={closeMobile}
+              >
+                <i className="bi bi-diagram-3-fill"></i>
+                <span>Mensajes y Workflow</span>
+              </NavLink>
+            </li>
+
+            {/* Submenú Campañas (abajo de Mensajes y Workflow) */}
+            <li className="nav-item">
+              <button
+                type="button"
+                className={`nav-link hot-nav-link hot-sidebar-link w-100 text-start justify-content-between border-0 bg-transparent ${
+                  isCampanasRoute ? "active" : ""
+                }`}
+                onClick={() => setCampanasOpen((prev) => !prev)}
+                aria-expanded={campanasOpen}
+              >
+                <span className="d-flex align-items-center gap-2">
+                  <i className="bi bi-megaphone-fill"></i>
+                  <span>{t.campaigns}</span>
+                </span>
+                <i className={`bi ${campanasOpen ? "bi-chevron-up" : "bi-chevron-down"} small`}></i>
+              </button>
+
+              {campanasOpen && (
+                <ul className="nav flex-column gap-1 mt-1 ps-3">
+                  {CAMPANAS_SUBMENU.map((sub) => (
+                    <li className="nav-item" key={sub.to}>
+                      <NavLink
+                        className="nav-link hot-nav-link hot-sidebar-sublink"
+                        to={sub.to}
+                        onClick={closeMobile}
+                      >
+                        <i className={`bi ${sub.icon}`}></i>
+                        <span>{sub.label}</span>
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+
             {/* Submenú Hot Scanner */}
             <li className="nav-item">
               <button
@@ -309,41 +356,6 @@ export default function Header({
               {socialOpen && (
                 <ul className="nav flex-column gap-1 mt-1 ps-3">
                   {SOCIAL_MEDIA_SUBMENU.map((sub) => (
-                    <li className="nav-item" key={sub.to}>
-                      <NavLink
-                        className="nav-link hot-nav-link hot-sidebar-sublink"
-                        to={sub.to}
-                        onClick={closeMobile}
-                      >
-                        <i className={`bi ${sub.icon}`}></i>
-                        <span>{sub.label}</span>
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-
-            {/* Submenú Campañas */}
-            <li className="nav-item">
-              <button
-                type="button"
-                className={`nav-link hot-nav-link hot-sidebar-link w-100 text-start justify-content-between border-0 bg-transparent ${
-                  isCampanasRoute ? "active" : ""
-                }`}
-                onClick={() => setCampanasOpen((prev) => !prev)}
-                aria-expanded={campanasOpen}
-              >
-                <span className="d-flex align-items-center gap-2">
-                  <i className="bi bi-megaphone-fill"></i>
-                  <span>{t.campaigns}</span>
-                </span>
-                <i className={`bi ${campanasOpen ? "bi-chevron-up" : "bi-chevron-down"} small`}></i>
-              </button>
-
-              {campanasOpen && (
-                <ul className="nav flex-column gap-1 mt-1 ps-3">
-                  {CAMPANAS_SUBMENU.map((sub) => (
                     <li className="nav-item" key={sub.to}>
                       <NavLink
                         className="nav-link hot-nav-link hot-sidebar-sublink"

@@ -7,9 +7,12 @@ export default function MensajesWorkflow() {
   const { id, campanaId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { clients } = useClient();
+  const { clients, selectedClientId } = useClient();
 
-  const clienteId = id || searchParams.get("clienteId");
+  const clienteId =
+    id ||
+    searchParams.get("clienteId") ||
+    (selectedClientId && selectedClientId !== "all" ? selectedClientId : "");
   const campana = searchParams.get("campana");
   const canal = searchParams.get("canal");
 
@@ -17,8 +20,9 @@ export default function MensajesWorkflow() {
   const displayName =
     client?.nombre_comercial ||
     client?.nombre_contacto ||
-    (clienteId ? `Cliente #${clienteId}` : "General");
+    (clienteId ? `Cliente #${clienteId}` : "Todos los clientes");
 
+  const showBack = Boolean(campanaId || id);
   const queryStr = searchParams.toString();
   const backTarget = campanaId
     ? `/crm/campanas/facebook/${campanaId}/configuracion${queryStr ? `?${queryStr}` : ""}`
@@ -34,6 +38,7 @@ export default function MensajesWorkflow() {
       // Ignorar fallback inválido
     }
     return {
+      campana_id: campanaId || "",
       mensaje_bienvenida: "",
       palabras_clave: "",
       pasos: [
@@ -86,16 +91,18 @@ export default function MensajesWorkflow() {
 
   return (
     <div className="container-fluid px-3 px-lg-4 py-4">
-      <div className="mb-3">
-        <button
-          type="button"
-          className="btn btn-outline-secondary btn-sm"
-          onClick={() => navigate(backTarget)}
-        >
-          <i className="bi bi-arrow-left me-1"></i>
-          Volver a Configuración
-        </button>
-      </div>
+      {showBack && (
+        <div className="mb-3">
+          <button
+            type="button"
+            className="btn btn-outline-secondary btn-sm"
+            onClick={() => navigate(backTarget)}
+          >
+            <i className="bi bi-arrow-left me-1"></i>
+            Volver a Configuración
+          </button>
+        </div>
+      )}
 
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
         <div>
@@ -137,7 +144,24 @@ export default function MensajesWorkflow() {
             Disparador y mensaje inicial
           </h5>
           <div className="row g-3">
-            <div className="col-12 col-md-5">
+            <div className="col-12 col-md-3">
+              <label className="form-label small fw-semibold">
+                ID de Campaña (opcional)
+              </label>
+              <input
+                type="text"
+                className="form-control"
+                placeholder="Ej. 1 o campaign_id de Meta"
+                value={workflow.campana_id || ""}
+                onChange={(e) =>
+                  setWorkflow((prev) => ({
+                    ...prev,
+                    campana_id: e.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="col-12 col-md-4">
               <label className="form-label small fw-semibold">
                 Palabras clave / Disparador
               </label>
@@ -154,7 +178,7 @@ export default function MensajesWorkflow() {
                 }
               />
             </div>
-            <div className="col-12 col-md-7">
+            <div className="col-12 col-md-5">
               <label className="form-label small fw-semibold">
                 Mensaje de bienvenida
               </label>
