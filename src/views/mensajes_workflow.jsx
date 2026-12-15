@@ -27,7 +27,6 @@ function createEmptyWorkflow(defaultClienteId = "", defaultCampanaId = "") {
     nombre: "",
     origen_disparador: initialOrigen,
     mensaje_bienvenida: "",
-    es_default: initialOrigen.length === 0,
     pasos: [createEmptyStep(1)],
   };
 }
@@ -124,7 +123,6 @@ export default function MensajesWorkflow() {
         ? wf.origen_disparador
         : [],
       mensaje_bienvenida: wf.mensaje_bienvenida || "",
-      es_default: Boolean(wf.es_default),
       pasos: mappedPasos,
     });
     setNewOrigenTipo("campana_id");
@@ -142,22 +140,17 @@ export default function MensajesWorkflow() {
         ...prev.origen_disparador,
         { tipo: newOrigenTipo, valor },
       ],
-      es_default: false,
     }));
     setNewOrigenValor("");
   };
 
   const handleRemoveOrigenItem = (indexToRemove) => {
-    setForm((prev) => {
-      const updated = prev.origen_disparador.filter(
+    setForm((prev) => ({
+      ...prev,
+      origen_disparador: prev.origen_disparador.filter(
         (_, idx) => idx !== indexToRemove
-      );
-      return {
-        ...prev,
-        origen_disparador: updated,
-        es_default: updated.length === 0,
-      };
-    });
+      ),
+    }));
   };
 
   const handleDelete = async (idWorkflow) => {
@@ -226,7 +219,6 @@ export default function MensajesWorkflow() {
       nombre: form.nombre.trim(),
       origen_disparador: finalOrigen,
       mensaje_bienvenida: form.mensaje_bienvenida.trim(),
-      es_default: finalOrigen.length === 0,
       pasos: form.pasos.map((p, idx) => ({
         orden: idx + 1,
         titulo: p.titulo.trim(),
