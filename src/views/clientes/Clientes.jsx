@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import HotTable from "../componentes/HotTable";
-import Paginador from "../componentes/Paginador";
-import { useClient } from "../context/ClientContext";
+import HotTable from "../../componentes/HotTable";
+import Paginador from "../../componentes/Paginador";
+import { useClient } from "../../context/ClientContext";
 
 const INITIAL_FORM = {
   nombre_contacto: "",

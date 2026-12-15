@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import api from "../services/api";
-import { useClient } from "../context/ClientContext";
+import api from "../../services/api";
+import { useClient } from "../../context/ClientContext";
 
 function createEmptyStep(order = 1) {
   return {

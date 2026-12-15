@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
-import api from "../services/api";
+import api from "../../services/api";
 
 const INITIAL_AGENTS = [
   { id: "default", name: "Default Gateway (Hermes)", model: "state.db" },

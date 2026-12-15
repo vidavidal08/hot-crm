@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import api from "../services/api";
-import { useClient } from "../context/ClientContext";
-import { fetchHermesProfiles } from "../services/hermesProfiles";
+import api from "../../services/api";
+import { useClient } from "../../context/ClientContext";
+import { fetchHermesProfiles } from "../../services/hermesProfiles";
 
 const PLATFORMS = [
   { id: "facebook", label: "Facebook", placeholderId: "page_id", dbField: "facebook_url" },

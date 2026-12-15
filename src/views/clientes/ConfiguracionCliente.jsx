@@ -1,5 +1,5 @@
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useClient } from "../context/ClientContext";
+import { useClient } from "../../context/ClientContext";
 
 export default function ConfiguracionCliente() {
   const { id, campanaId } = useParams();
@@ -15,6 +15,11 @@ export default function ConfiguracionCliente() {
     client?.nombre_comercial ||
     client?.nombre_contacto ||
     (clienteId ? `Cliente #${clienteId}` : "General");
+
+  const queryStr = searchParams.toString();
+  const calificacionTarget = campanaId
+    ? `/crm/campanas/facebook/${campanaId}/configuracion/calificacion-prospectos${queryStr ? `?${queryStr}` : ""}`
+    : `/crm/clientes/${clienteId}/configuracion/calificacion-prospectos${queryStr ? `?${queryStr}` : ""}`;
 
   const backTarget = campanaId
     ? "/crm/campanas/facebook"
@@ -74,6 +79,7 @@ export default function ConfiguracionCliente() {
           <div
             className="hot-card p-4 h-100 d-flex flex-column justify-content-between"
             style={{ cursor: "pointer" }}
+            onClick={() => navigate(calificacionTarget)}
           >
             <div>
               <div className="d-flex align-items-center gap-3 mb-3">
@@ -114,6 +120,7 @@ export default function ConfiguracionCliente() {
           <div
             className="hot-card p-4 h-100 d-flex flex-column justify-content-between"
             style={{ cursor: "pointer" }}
+            onClick={() => navigate(calificacionTarget)}
           >
             <div>
               <div className="d-flex align-items-center gap-3 mb-3">
@@ -153,6 +160,7 @@ export default function ConfiguracionCliente() {
           <div
             className="hot-card p-4 h-100 d-flex flex-column justify-content-between"
             style={{ cursor: "pointer" }}
+            onClick={() => navigate(calificacionTarget)}
           >
             <div>
               <div className="d-flex align-items-center gap-3 mb-3">

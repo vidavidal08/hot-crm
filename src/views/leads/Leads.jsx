@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { getLeads, subscribeToLeadsUpdates } from "../services/leadsSocket";
+import { getLeads, subscribeToLeadsUpdates } from "../../services/leadsSocket";
 
 const INITIAL_LEADS = [
   { id: 1, name: "Clínica Dental Aurora", channel: "WhatsApp", stage: "Calificado", budget: "$18,000 MXN" },

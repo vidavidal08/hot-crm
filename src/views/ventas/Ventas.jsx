@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import HotTable from "../componentes/HotTable";
-import Paginador from "../componentes/Paginador";
-import { useClient } from "../context/ClientContext";
-import api from "../services/api";
+import HotTable from "../../componentes/HotTable";
+import Paginador from "../../componentes/Paginador";
+import { useClient } from "../../context/ClientContext";
+import api from "../../services/api";
 
 const STORAGE_KEY = "hot_crm_ventas_v1";
 

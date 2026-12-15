@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import api from "../services/api";
-import { fetchUsdToMxnRate } from "../services/exchangeRate";
-import { fetchHermesProfiles } from "../services/hermesProfiles";
-import HotTable from "../componentes/HotTable";
+import api from "../../services/api";
+import { fetchUsdToMxnRate } from "../../services/exchangeRate";
+import { fetchHermesProfiles } from "../../services/hermesProfiles";
+import HotTable from "../../componentes/HotTable";
 
 function formatUnix(ts) {
   if (!ts) return "—";

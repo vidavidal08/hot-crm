@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
-import api from "../services/api";
-import { fetchUsdToMxnRate } from "../services/exchangeRate";
-import { useClient } from "../context/ClientContext";
-import HotTable from "../componentes/HotTable";
+import api from "../../services/api";
+import { fetchUsdToMxnRate } from "../../services/exchangeRate";
+import { useClient } from "../../context/ClientContext";
+import HotTable from "../../componentes/HotTable";
 
 function formatDate(val) {
   if (!val) return "Sin actividad";

@@ -1,15 +1,15 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
-import api from "../services/api";
-import { fetchHermesProfiles } from "../services/hermesProfiles";
-import { fetchUsdToMxnRate } from "../services/exchangeRate";
-import HotTable from "../componentes/HotTable";
-import { exportSessionsToXlsx } from "../utils/exportXlsx";
+import api from "../../services/api";
+import { fetchHermesProfiles } from "../../services/hermesProfiles";
+import { fetchUsdToMxnRate } from "../../services/exchangeRate";
+import HotTable from "../../componentes/HotTable";
+import { exportSessionsToXlsx } from "../../utils/exportXlsx";
 import DateRangeFilter, {
   dateRangeToUnixBounds,
   getPresetRange,
-} from "../componentes/DateRangeFilter";
+} from "../../componentes/DateRangeFilter";
 
 function toUnixSeconds(val) {
   if (val === null || val === undefined || val === "") return null;

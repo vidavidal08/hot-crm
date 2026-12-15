@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
-import api from "../services/api";
-import { fetchUsdToMxnRate } from "../services/exchangeRate";
-import ResizableTh from "../componentes/ResizableTh";
+import api from "../../services/api";
+import { fetchUsdToMxnRate } from "../../services/exchangeRate";
+import ResizableTh from "../../componentes/ResizableTh";
 
 // Datos dummy alineados con DtoSessionModelUsage (backend-nestjs-hot-crm/src/agentes-monitoring/dto-hermes-agen/dto-session-model-usage.ts)
 const DUMMY_MODEL_USAGE = [

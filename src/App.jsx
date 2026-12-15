@@ -10,38 +10,39 @@ import Footer from "./views/components/Footer";
 import HermesVoiceBubble from "./componentes/HermesVoiceBubble";
 import Login from "./views/components/Login";
 import NotFound from "./views/components/NotFound";
-import Dashboard from "./views/Dashboard";
-import Clientes from "./views/Clientes";
-import Ventas from "./views/Ventas";
-import DetallesCliente from "./views/DetallesCliente";
-import ConfiguracionCliente from "./views/ConfiguracionCliente";
-import MensajesWorkflow from "./views/mensajes_workflow";
-import Prospeccion from "./views/Prospeccion";
-import HotScannerZona from "./views/HotScannerZona";
-import HotScannerLinkedIn from "./views/HotScannerLinkedIn";
-import HotScannerApollo from "./views/HotScannerApollo";
-import AgentesMonitoring from "./views/AgentesMonitoring";
-import AgentesDashboard from "./views/AgentesDashboard";
-import AgentesConsulta from "./views/AgentesConsulta";
-import AgentesConsumo from "./views/AgentesConsumo";
-import AgentesSesiones from "./views/AgentesSesiones";
-import AgentesMensajes from "./views/AgentesMensajes";
-import AgentesUsoModelos from "./views/AgentesUsoModelos";
-import Ingresos from "./views/Ingresos";
-import CampanasFacebook from "./views/CampanasFacebook";
-import CampanasInstagram from "./views/CampanasInstagram";
-import CampanasWhatsApp from "./views/CampanasWhatsApp";
-import CampanasLinkedIn from "./views/CampanasLinkedIn";
-import CampanasGoogleAds from "./views/CampanasGoogleAds";
-import SocialFacebook from "./views/SocialFacebook";
-import SocialInstagram from "./views/SocialInstagram";
-import SocialLinkedIn from "./views/SocialLinkedIn";
-import SocialTikTok from "./views/SocialTikTok";
-import SitioWeb from "./views/SitioWeb";
-import Leads from "./views/Leads";
-import Campaigns from "./views/Campaigns";
-import Messages from "./views/Messages";
-import Tasks from "./views/Tasks";
+import Dashboard from "./views/dashboard/Dashboard";
+import Clientes from "./views/clientes/Clientes";
+import Ventas from "./views/ventas/Ventas";
+import DetallesCliente from "./views/clientes/DetallesCliente";
+import ConfiguracionCliente from "./views/clientes/ConfiguracionCliente";
+import CalificacionProspectos from "./views/clientes/CalificacionProspectos";
+import MensajesWorkflow from "./views/mensajes-workflow/mensajes_workflow";
+import Prospeccion from "./views/hot-scanner/Prospeccion";
+import HotScannerZona from "./views/hot-scanner/HotScannerZona";
+import HotScannerLinkedIn from "./views/hot-scanner/HotScannerLinkedIn";
+import HotScannerApollo from "./views/hot-scanner/HotScannerApollo";
+import AgentesMonitoring from "./views/agentes-monitoring/AgentesMonitoring";
+import AgentesDashboard from "./views/agentes-monitoring/AgentesDashboard";
+import AgentesConsulta from "./views/agentes-monitoring/AgentesConsulta";
+import AgentesConsumo from "./views/agentes-monitoring/AgentesConsumo";
+import AgentesSesiones from "./views/agentes-monitoring/AgentesSesiones";
+import AgentesMensajes from "./views/agentes-monitoring/AgentesMensajes";
+import AgentesUsoModelos from "./views/agentes-monitoring/AgentesUsoModelos";
+import Ingresos from "./views/ingresos/Ingresos";
+import CampanasFacebook from "./views/campanas/CampanasFacebook";
+import CampanasInstagram from "./views/campanas/CampanasInstagram";
+import CampanasWhatsApp from "./views/campanas/CampanasWhatsApp";
+import CampanasLinkedIn from "./views/campanas/CampanasLinkedIn";
+import CampanasGoogleAds from "./views/campanas/CampanasGoogleAds";
+import SocialFacebook from "./views/social-media/SocialFacebook";
+import SocialInstagram from "./views/social-media/SocialInstagram";
+import SocialLinkedIn from "./views/social-media/SocialLinkedIn";
+import SocialTikTok from "./views/social-media/SocialTikTok";
+import SitioWeb from "./views/sitio-web/SitioWeb";
+import Leads from "./views/leads/Leads";
+import Campaigns from "./views/campanas/Campaigns";
+import Messages from "./views/mensajeria/Messages";
+import Tasks from "./views/seguimiento/Tasks";
 
 function Protected() {
   const { user } = useAuth();
@@ -97,6 +98,7 @@ export default function App() {
                 <Route path="/crm/clientes" element={<Clientes t={t} />} />
                 <Route path="/crm/clientes/:id/detalle" element={<DetallesCliente />} />
                 <Route path="/crm/clientes/:id/configuracion" element={<ConfiguracionCliente />} />
+                <Route path="/crm/clientes/:id/configuracion/calificacion-prospectos" element={<CalificacionProspectos />} />
                 <Route path="/crm/clientes/:id/configuracion/mensajes-workflow" element={<MensajesWorkflow />} />
                 <Route path="/crm/mensajes-workflow" element={<MensajesWorkflow />} />
                 <Route path="/crm/ventas" element={<Ventas />} />
@@ -121,6 +123,7 @@ export default function App() {
                 <Route path="/crm/campanas" element={<Campaigns t={t} />} />
                 <Route path="/crm/campanas/facebook" element={<CampanasFacebook />} />
                 <Route path="/crm/campanas/facebook/:campanaId/configuracion" element={<ConfiguracionCliente />} />
+                <Route path="/crm/campanas/facebook/:campanaId/configuracion/calificacion-prospectos" element={<CalificacionProspectos />} />
                 <Route path="/crm/campanas/facebook/:campanaId/configuracion/mensajes-workflow" element={<MensajesWorkflow />} />
                 <Route path="/crm/campanas/instagram" element={<CampanasInstagram />} />
                 <Route path="/crm/campanas/whatsapp" element={<CampanasWhatsApp />} />

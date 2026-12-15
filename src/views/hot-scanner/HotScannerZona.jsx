@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import Paginador from "../componentes/Paginador";
-import { useClient } from "../context/ClientContext";
-import api from "../services/api";
+import Paginador from "../../componentes/Paginador";
+import { useClient } from "../../context/ClientContext";
+import api from "../../services/api";
 
 export default function HotScannerZona() {
   const { clients, selectedClientId, selectedClient, isAllClients, selectClient } = useClient();
