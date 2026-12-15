@@ -101,14 +101,14 @@ export default function MensajesWorkflow() {
     const mappedPasos =
       Array.isArray(wf.pasos) && wf.pasos.length > 0
         ? wf.pasos.map((p, idx) => ({
-            localId: p.id_paso || `${Date.now()}-${idx}`,
-            orden: p.orden ?? idx + 1,
-            titulo: p.titulo || `Paso ${idx + 1}`,
-            condicion_evento: p.condicion_evento || "",
-            mensaje_accion: p.mensaje_accion || "",
-            delay_minutos: p.delay_minutos ?? 0,
-            evento_capi: p.evento_capi || "",
-          }))
+          localId: p.id_paso || `${Date.now()}-${idx}`,
+          orden: p.orden ?? idx + 1,
+          titulo: p.titulo || `Paso ${idx + 1}`,
+          condicion_evento: p.condicion_evento || "",
+          mensaje_accion: p.mensaje_accion || "",
+          delay_minutos: p.delay_minutos ?? 0,
+          evento_capi: p.evento_capi || "",
+        }))
         : [createEmptyStep(1)];
 
     setForm({
