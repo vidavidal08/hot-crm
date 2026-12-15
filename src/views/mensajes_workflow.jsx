@@ -11,8 +11,7 @@ function createEmptyStep(order = 1) {
     titulo: order === 1 ? "Paso 1" : `Paso ${order}`,
     condicion_evento: "",
     mensaje_accion: "",
-    delay_minutos: 0,
-    evento_capi: "",
+    delay_segundos: 0,
   };
 }
 
@@ -179,8 +178,7 @@ export default function MensajesWorkflow() {
             titulo: p.titulo || `Paso ${idx + 1}`,
             condicion_evento: p.condicion_evento || "",
             mensaje_accion: p.mensaje_accion || "",
-            delay_minutos: p.delay_minutos ?? 0,
-            evento_capi: p.evento_capi || "",
+            delay_segundos: p.delay_segundos ?? 0,
           }))
         : [createEmptyStep(1)];
     setStepsWorkflow(wf);
@@ -228,8 +226,7 @@ export default function MensajesWorkflow() {
           condicion_evento:
             p.condicion_evento.trim() || "Al iniciar conversación",
           mensaje_accion: p.mensaje_accion.trim(),
-          delay_minutos: Number(p.delay_minutos) || 0,
-          evento_capi: p.evento_capi || null,
+          delay_segundos: Number(p.delay_segundos) || 0,
         })),
       });
       toast.success("Pasos guardados correctamente.");
@@ -272,8 +269,7 @@ export default function MensajesWorkflow() {
         condicion_evento:
           p.condicion_evento.trim() || "Al iniciar conversación",
         mensaje_accion: p.mensaje_accion.trim(),
-        delay_minutos: Number(p.delay_minutos) || 0,
-        evento_capi: p.evento_capi || null,
+        delay_segundos: Number(p.delay_segundos) || 0,
       })),
     };
 
@@ -683,7 +679,7 @@ export default function MensajesWorkflow() {
                 <div className="modal-body d-flex flex-column gap-3">
                   <div className="d-flex align-items-center justify-content-between">
                     <span className="text-secondary small">
-                      Secuencia de mensajes para este workflow
+                      Secuencia de mensajes (el tiempo de espera se calcula después del mensaje de bienvenida)
                     </span>
                     <button
                       type="button"
@@ -754,43 +750,23 @@ export default function MensajesWorkflow() {
                               }
                             />
                           </div>
-                          <div className="col-6 col-md-2">
+                          <div className="col-12 col-md-4">
                             <label className="form-label small fw-semibold">
-                              Espera (min)
+                              Espera después de bienvenida (seg)
                             </label>
                             <input
                               type="number"
                               min={0}
                               className="form-control form-control-sm"
-                              value={paso.delay_minutos}
+                              value={paso.delay_segundos}
                               onChange={(e) =>
                                 handleStepChange(
                                   paso.localId,
-                                  "delay_minutos",
+                                  "delay_segundos",
                                   e.target.value
                                 )
                               }
                             />
-                          </div>
-                          <div className="col-6 col-md-2">
-                            <label className="form-label small fw-semibold">
-                              Evento Meta CAPI
-                            </label>
-                            <select
-                              className="form-select form-select-sm"
-                              value={paso.evento_capi}
-                              onChange={(e) =>
-                                handleStepChange(
-                                  paso.localId,
-                                  "evento_capi",
-                                  e.target.value
-                                )
-                              }
-                            >
-                              <option value="">Ninguno</option>
-                              <option value="Lead">Lead (Calificado)</option>
-                              <option value="Purchase">Purchase (Venta)</option>
-                            </select>
                           </div>
                           <div className="col-12">
                             <label className="form-label small fw-semibold">
