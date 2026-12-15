@@ -1,7 +1,40 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
+import api from "../services/api";
 import { useClient } from "../context/ClientContext";
+
+const TRIGGER_LABELS = {
+  default: { label: "Default (General)", badge: "bg-secondary bg-opacity-25 text-light" },
+  campana: { label: "Campaña Meta", badge: "bg-primary bg-opacity-25 text-primary" },
+  palabra_clave: { label: "Palabra clave", badge: "bg-info bg-opacity-25 text-info" },
+};
+
+function createEmptyStep(order = 1) {
+  return {
+    localId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    orden: order,
+    titulo: order === 1 ? "Paso 1: Saludo e intención" : `Paso ${order}`,
+    condicion_evento: order === 1 ? "Al iniciar conversación" : "",
+    mensaje_accion: "",
+    delay_minutos: 0,
+    evento_capi: "",
+  };
+}
+
+function createEmptyWorkflow(defaultClienteId = "", defaultCampanaId = "") {
+  return {
+    id_workflow: null,
+    id_cliente: defaultClienteId,
+    nombre: defaultCampanaId ? `Workflow Campaña ${defaultCampanaId}` : "",
+    tipo_disparador: defaultCampanaId ? "campana" : "default",
+    campana_id_meta: defaultCampanaId || "",
+    palabras_clave: "",
+    mensaje_bienvenida: "",
+    es_default: !defaultCampanaId,
+    pasos: [createEmptyStep(1)],
+  };
+}
 
 export default function MensajesWorkflow() {
   const { id, campanaId } = useParams();
@@ -9,89 +42,181 @@ export default function MensajesWorkflow() {
   const navigate = useNavigate();
   const { clients, selectedClientId } = useClient();
 
-  const clienteId =
+  const rawClienteId =
     id ||
     searchParams.get("clienteId") ||
     (selectedClientId && selectedClientId !== "all" ? selectedClientId : "");
+  const clienteId = rawClienteId && rawClienteId !== "all" ? String(rawClienteId) : "";
   const campana = searchParams.get("campana");
   const canal = searchParams.get("canal");
 
-  const client = clients.find((c) => String(c.id_cliente) === String(clienteId));
+  const client = clients.find((c) => String(c.id_cliente) === clienteId);
   const displayName =
     client?.nombre_comercial ||
     client?.nombre_contacto ||
     (clienteId ? `Cliente #${clienteId}` : "Todos los clientes");
 
-  const showBack = Boolean(campanaId || id);
+  const showBackToConfig = Boolean(campanaId || id);
   const queryStr = searchParams.toString();
   const backTarget = campanaId
     ? `/crm/campanas/facebook/${campanaId}/configuracion${queryStr ? `?${queryStr}` : ""}`
     : `/crm/clientes/${clienteId}/configuracion${queryStr ? `?${queryStr}` : ""}`;
 
-  const storageKey = `hot_crm_mensajes_workflow_${campanaId || clienteId || "global"}`;
+  const [workflows, setWorkflows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [viewMode, setViewMode] = useState("list"); // "list" | "form"
+  const [form, setForm] = useState(() => createEmptyWorkflow(clienteId, campanaId || ""));
 
-  const [workflow, setWorkflow] = useState(() => {
+  const fetchWorkflows = useCallback(async () => {
+    setLoading(true);
     try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // Ignorar fallback inválido
+      const params = {};
+      if (clienteId) params.id_cliente = clienteId;
+      if (campanaId) params.campana_id_meta = campanaId;
+
+      const { data } = await api.get("/mensajes-workflow", {
+        params: Object.keys(params).length ? params : undefined,
+      });
+      setWorkflows(Array.isArray(data) ? data : []);
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message || "No se pudieron cargar los workflows."
+      );
+    } finally {
+      setLoading(false);
     }
-    return {
-      campana_id: campanaId || "",
-      mensaje_bienvenida: "",
-      palabras_clave: "",
-      pasos: [
-        {
-          id: 1,
-          titulo: "Paso 1: Saludo e intención",
-          condicion: "Al iniciar conversación",
-          mensaje: "",
-        },
-      ],
-    };
-  });
+  }, [clienteId, campanaId]);
+
+  useEffect(() => {
+    fetchWorkflows();
+  }, [fetchWorkflows]);
+
+  const openCreateForm = () => {
+    setForm(createEmptyWorkflow(clienteId, campanaId || ""));
+    setViewMode("form");
+  };
+
+  const openEditForm = (wf) => {
+    const mappedPasos =
+      Array.isArray(wf.pasos) && wf.pasos.length > 0
+        ? wf.pasos.map((p, idx) => ({
+            localId: p.id_paso || `${Date.now()}-${idx}`,
+            orden: p.orden ?? idx + 1,
+            titulo: p.titulo || `Paso ${idx + 1}`,
+            condicion_evento: p.condicion_evento || "",
+            mensaje_accion: p.mensaje_accion || "",
+            delay_minutos: p.delay_minutos ?? 0,
+            evento_capi: p.evento_capi || "",
+          }))
+        : [createEmptyStep(1)];
+
+    setForm({
+      id_workflow: wf.id_workflow,
+      id_cliente: wf.id_cliente ? String(wf.id_cliente) : "",
+      nombre: wf.nombre || "",
+      tipo_disparador: wf.tipo_disparador || "default",
+      campana_id_meta: wf.campana_id_meta || "",
+      palabras_clave: wf.palabras_clave || "",
+      mensaje_bienvenida: wf.mensaje_bienvenida || "",
+      es_default: Boolean(wf.es_default),
+      pasos: mappedPasos,
+    });
+    setViewMode("form");
+  };
+
+  const handleDelete = async (idWorkflow) => {
+    if (!window.confirm("¿Eliminar este workflow y todos sus pasos?")) return;
+    try {
+      await api.delete(`/mensajes-workflow/${idWorkflow}`);
+      setWorkflows((prev) => prev.filter((w) => w.id_workflow !== idWorkflow));
+      toast.success("Workflow eliminado.");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "No se pudo eliminar el workflow.");
+    }
+  };
 
   const handleAddPaso = () => {
-    setWorkflow((prev) => ({
+    setForm((prev) => ({
       ...prev,
-      pasos: [
-        ...prev.pasos,
-        {
-          id: Date.now(),
-          titulo: `Paso ${prev.pasos.length + 1}`,
-          condicion: "",
-          mensaje: "",
-        },
-      ],
+      pasos: [...prev.pasos, createEmptyStep(prev.pasos.length + 1)],
     }));
   };
 
-  const handlePasoChange = (pasoId, field, value) => {
-    setWorkflow((prev) => ({
+  const handlePasoChange = (localId, field, value) => {
+    setForm((prev) => ({
       ...prev,
       pasos: prev.pasos.map((p) =>
-        p.id === pasoId ? { ...p, [field]: value } : p
+        p.localId === localId ? { ...p, [field]: value } : p
       ),
     }));
   };
 
-  const handleRemovePaso = (pasoId) => {
-    setWorkflow((prev) => ({
+  const handleRemovePaso = (localId) => {
+    setForm((prev) => ({
       ...prev,
-      pasos: prev.pasos.filter((p) => p.id !== pasoId),
+      pasos: prev.pasos.filter((p) => p.localId !== localId),
     }));
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    localStorage.setItem(storageKey, JSON.stringify(workflow));
-    toast.success("Configuración de mensajes y workflow guardada.");
+    if (!form.nombre.trim()) {
+      toast.error("Ingresa el nombre del workflow.");
+      return;
+    }
+    if (!form.mensaje_bienvenida.trim()) {
+      toast.error("Ingresa el mensaje de bienvenida.");
+      return;
+    }
+
+    const invalidStep = form.pasos.find(
+      (p) => !p.titulo.trim() || !p.mensaje_accion.trim()
+    );
+    if (invalidStep) {
+      toast.error("Cada paso debe tener título y mensaje/acción.");
+      return;
+    }
+
+    const payload = {
+      id_cliente: form.id_cliente ? Number(form.id_cliente) : null,
+      nombre: form.nombre.trim(),
+      tipo_disparador: form.tipo_disparador,
+      campana_id_meta: form.campana_id_meta.trim() || null,
+      palabras_clave: form.palabras_clave.trim() || null,
+      mensaje_bienvenida: form.mensaje_bienvenida.trim(),
+      es_default: form.tipo_disparador === "default" ? true : Boolean(form.es_default),
+      pasos: form.pasos.map((p, idx) => ({
+        orden: idx + 1,
+        titulo: p.titulo.trim(),
+        condicion_evento: p.condicion_evento.trim() || "Al iniciar conversación",
+        mensaje_accion: p.mensaje_accion.trim(),
+        delay_minutos: Number(p.delay_minutos) || 0,
+        evento_capi: p.evento_capi || null,
+      })),
+    };
+
+    setSaving(true);
+    try {
+      if (form.id_workflow) {
+        await api.put(`/mensajes-workflow/${form.id_workflow}`, payload);
+        toast.success("Workflow actualizado correctamente.");
+      } else {
+        await api.post("/mensajes-workflow", payload);
+        toast.success("Workflow creado correctamente.");
+      }
+      await fetchWorkflows();
+      setViewMode("list");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "No se pudo guardar el workflow.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <div className="container-fluid px-3 px-lg-4 py-4">
-      {showBack && (
+    <div className="container-fluid px-3 px-lg-4 py-4 pb-5">
+      {showBackToConfig && viewMode === "list" && (
         <div className="mb-3">
           <button
             type="button"
@@ -135,170 +260,428 @@ export default function MensajesWorkflow() {
             ) : null}
           </p>
         </div>
-      </div>
 
-      <form onSubmit={handleSave} className="d-flex flex-column gap-4">
-        <div className="hot-card p-3 p-md-4">
-          <h5 className="fw-bold mb-3">
-            <i className="bi bi-chat-dots-fill text-primary me-2"></i>
-            Disparador y mensaje inicial
-          </h5>
-          <div className="row g-3">
-            <div className="col-12 col-md-3">
-              <label className="form-label small fw-semibold">
-                ID de Campaña (opcional)
-              </label>
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Ej. 1 o campaign_id de Meta"
-                value={workflow.campana_id || ""}
-                onChange={(e) =>
-                  setWorkflow((prev) => ({
-                    ...prev,
-                    campana_id: e.target.value,
-                  }))
-                }
-              />
-            </div>
-            <div className="col-12 col-md-4">
-              <label className="form-label small fw-semibold">
-                Palabras clave / Disparador
-              </label>
-              <input
-                type="text"
-                className="form-control"
-                placeholder="Ej. precio, info, página web, cotización"
-                value={workflow.palabras_clave}
-                onChange={(e) =>
-                  setWorkflow((prev) => ({
-                    ...prev,
-                    palabras_clave: e.target.value,
-                  }))
-                }
-              />
-            </div>
-            <div className="col-12 col-md-5">
-              <label className="form-label small fw-semibold">
-                Mensaje de bienvenida
-              </label>
-              <textarea
-                className="form-control"
-                rows={3}
-                placeholder="Mensaje automático con el que inicia el flujo..."
-                value={workflow.mensaje_bienvenida}
-                onChange={(e) =>
-                  setWorkflow((prev) => ({
-                    ...prev,
-                    mensaje_bienvenida: e.target.value,
-                  }))
-                }
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="hot-card p-3 p-md-4">
-          <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-            <div>
-              <h5 className="fw-bold mb-0">
-                <i className="bi bi-diagram-3 text-info me-2"></i>
-                Pasos del Workflow
-              </h5>
-              <p className="text-secondary small mb-0 mt-1">
-                Define la secuencia de mensajes y condiciones que seguirá el agente.
-              </p>
-            </div>
+        {viewMode === "list" ? (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm d-flex align-items-center gap-2"
+            onClick={openCreateForm}
+          >
+            <i className="bi bi-plus-lg"></i>
+            <span>Agregar Workflow</span>
+          </button>
+        ) : (
+          <div className="d-flex align-items-center gap-2">
             <button
               type="button"
-              className="btn btn-outline-primary btn-sm"
-              onClick={handleAddPaso}
+              className="btn btn-outline-secondary btn-sm"
+              onClick={() => setViewMode("list")}
+              disabled={saving}
             >
-              <i className="bi bi-plus-lg me-1"></i>
-              Agregar paso
+              <i className="bi bi-arrow-left me-1"></i>
+              Volver a la lista
+            </button>
+            <button
+              type="submit"
+              form="workflow-form"
+              className="btn btn-primary btn-sm"
+              disabled={saving}
+            >
+              <i className="bi bi-check-lg me-1"></i>
+              {saving ? "Guardando..." : "Guardar workflow"}
             </button>
           </div>
+        )}
+      </div>
 
-          <div className="d-flex flex-column gap-3">
-            {workflow.pasos.length === 0 ? (
-              <div className="text-center text-secondary py-4 small">
-                Sin pasos configurados. Haz clic en &ldquo;Agregar paso&rdquo;.
+      {viewMode === "list" ? (
+        <div className="hot-card p-3 p-md-4">
+          {loading ? (
+            <div className="text-center py-5 text-secondary">
+              <div className="spinner-border spinner-border-sm me-2" role="status" />
+              Cargando workflows...
+            </div>
+          ) : workflows.length === 0 ? (
+            <div className="text-center py-5">
+              <i className="bi bi-diagram-3 fs-1 text-secondary d-block mb-2"></i>
+              <h6 className="fw-semibold mb-1">Aún no hay workflows registrados</h6>
+              <p className="text-secondary small mb-3">
+                Crea tu flujo default o un workflow específico para una campaña de Facebook.
+              </p>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={openCreateForm}
+              >
+                <i className="bi bi-plus-lg me-1"></i>
+                Agregar primer workflow
+              </button>
+            </div>
+          ) : (
+            <div className="table-responsive">
+              <table className="table table-hover align-middle mb-0">
+                <thead>
+                  <tr className="text-secondary small">
+                    <th>Nombre</th>
+                    <th>Cliente</th>
+                    <th>Disparador</th>
+                    <th>Campaña / Palabras clave</th>
+                    <th className="text-center">Pasos</th>
+                    <th className="text-end">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {workflows.map((wf) => {
+                    const triggerInfo =
+                      TRIGGER_LABELS[wf.tipo_disparador] || TRIGGER_LABELS.default;
+                    const clientLabel =
+                      wf.nombre_comercial ||
+                      wf.nombre_contacto ||
+                      (wf.id_cliente ? `Cliente #${wf.id_cliente}` : "Global");
+
+                    return (
+                      <tr key={wf.id_workflow}>
+                        <td>
+                          <div className="fw-semibold">{wf.nombre}</div>
+                          <div
+                            className="text-secondary small text-truncate"
+                            style={{ maxWidth: 280 }}
+                          >
+                            {wf.mensaje_bienvenida}
+                          </div>
+                        </td>
+                        <td className="small">{clientLabel}</td>
+                        <td>
+                          <span className={`badge ${triggerInfo.badge}`}>
+                            {triggerInfo.label}
+                          </span>
+                        </td>
+                        <td className="small">
+                          {wf.campana_id_meta ? (
+                            <span className="font-monospace text-info">
+                              ID: {wf.campana_id_meta}
+                            </span>
+                          ) : wf.palabras_clave ? (
+                            <span className="text-secondary">{wf.palabras_clave}</span>
+                          ) : (
+                            <span className="text-secondary">—</span>
+                          )}
+                        </td>
+                        <td className="text-center">
+                          <span className="badge bg-primary bg-opacity-10 text-primary">
+                            {wf.pasos?.length || 0} pasos
+                          </span>
+                        </td>
+                        <td className="text-end">
+                          <div className="d-inline-flex gap-2">
+                            <button
+                              type="button"
+                              className="btn btn-outline-primary btn-sm"
+                              onClick={() => openEditForm(wf)}
+                            >
+                              <i className="bi bi-pencil me-1"></i>
+                              Editar
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline-danger btn-sm"
+                              title="Eliminar workflow"
+                              onClick={() => handleDelete(wf.id_workflow)}
+                            >
+                              <i className="bi bi-trash"></i>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : (
+        <form
+          id="workflow-form"
+          onSubmit={handleSave}
+          className="d-flex flex-column gap-4 mb-5"
+        >
+          <div className="hot-card p-3 p-md-4">
+            <h5 className="fw-bold mb-3">
+              <i className="bi bi-chat-dots-fill text-primary me-2"></i>
+              {form.id_workflow ? "Editar Workflow" : "Nuevo Workflow"} — Disparador y mensaje inicial
+            </h5>
+
+            <div className="row g-3">
+              <div className="col-12 col-md-4">
+                <label className="form-label small fw-semibold">
+                  Nombre del workflow *
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Ej. Bienvenida General / Web $750"
+                  value={form.nombre}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, nombre: e.target.value }))
+                  }
+                  required
+                />
               </div>
-            ) : (
-              workflow.pasos.map((paso, index) => (
-                <div
-                  key={paso.id}
-                  className="border border-secondary border-opacity-25 rounded-3 p-3"
-                >
-                  <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
-                    <span className="badge bg-primary bg-opacity-10 text-primary">
-                      Paso #{index + 1}
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-outline-danger btn-sm"
-                      title="Eliminar paso"
-                      onClick={() => handleRemovePaso(paso.id)}
-                    >
-                      <i className="bi bi-trash"></i>
-                    </button>
-                  </div>
-                  <div className="row g-3">
-                    <div className="col-12 col-md-4">
-                      <label className="form-label small fw-semibold">
-                        Título del paso
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        value={paso.titulo}
-                        onChange={(e) =>
-                          handlePasoChange(paso.id, "titulo", e.target.value)
-                        }
-                      />
-                    </div>
-                    <div className="col-12 col-md-4">
-                      <label className="form-label small fw-semibold">
-                        Condición / Evento
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm"
-                        placeholder="Ej. Si responde sí / pide precio"
-                        value={paso.condicion}
-                        onChange={(e) =>
-                          handlePasoChange(paso.id, "condicion", e.target.value)
-                        }
-                      />
-                    </div>
-                    <div className="col-12 col-md-4">
-                      <label className="form-label small fw-semibold">
-                        Mensaje / Acción
-                      </label>
-                      <textarea
-                        className="form-control form-control-sm"
-                        rows={2}
-                        placeholder="Texto o instrucción para este paso..."
-                        value={paso.mensaje}
-                        onChange={(e) =>
-                          handlePasoChange(paso.id, "mensaje", e.target.value)
-                        }
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
 
-        <div className="d-flex justify-content-end">
-          <button type="submit" className="btn btn-primary">
-            <i className="bi bi-check-lg me-1"></i>
-            Guardar workflow
-          </button>
-        </div>
-      </form>
+              <div className="col-12 col-md-4">
+                <label className="form-label small fw-semibold">Cliente</label>
+                <select
+                  className="form-select"
+                  value={form.id_cliente}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, id_cliente: e.target.value }))
+                  }
+                >
+                  <option value="">Global (Todos los clientes)</option>
+                  {clients.map((c) => (
+                    <option key={c.id_cliente} value={String(c.id_cliente)}>
+                      {c.nombre_comercial || c.nombre_contacto || `Cliente #${c.id_cliente}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="col-12 col-md-4">
+                <label className="form-label small fw-semibold">
+                  Tipo de disparador
+                </label>
+                <select
+                  className="form-select"
+                  value={form.tipo_disparador}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      tipo_disparador: e.target.value,
+                    }))
+                  }
+                >
+                  <option value="default">Default (Sin campaña / General)</option>
+                  <option value="campana">Por Campaña / Anuncio Meta</option>
+                  <option value="palabra_clave">Por Palabras clave</option>
+                </select>
+              </div>
+
+              <div className="col-12 col-md-4">
+                <label className="form-label small fw-semibold">
+                  ID de Campaña / Anuncio Meta (opcional)
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Ej. 120210000000000 (ad_id o campaign_id)"
+                  value={form.campana_id_meta}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      campana_id_meta: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="col-12 col-md-8">
+                <label className="form-label small fw-semibold">
+                  Palabras clave / Disparador
+                </label>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Ej. precio, info, página web, cotización"
+                  value={form.palabras_clave}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      palabras_clave: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="col-12">
+                <label className="form-label small fw-semibold">
+                  Mensaje de bienvenida *
+                </label>
+                <textarea
+                  className="form-control"
+                  rows={3}
+                  placeholder="Mensaje automático con el que inicia el flujo..."
+                  value={form.mensaje_bienvenida}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      mensaje_bienvenida: e.target.value,
+                    }))
+                  }
+                  required
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="hot-card p-3 p-md-4">
+            <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+              <div>
+                <h5 className="fw-bold mb-0">
+                  <i className="bi bi-diagram-3 text-info me-2"></i>
+                  Pasos del Workflow
+                </h5>
+                <p className="text-secondary small mb-0 mt-1">
+                  Define la secuencia de mensajes, condiciones y eventos CAPI para Meta.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-outline-primary btn-sm"
+                onClick={handleAddPaso}
+              >
+                <i className="bi bi-plus-lg me-1"></i>
+                Agregar paso
+              </button>
+            </div>
+
+            <div className="d-flex flex-column gap-3">
+              {form.pasos.length === 0 ? (
+                <div className="text-center text-secondary py-4 small">
+                  Sin pasos configurados. Haz clic en &ldquo;Agregar paso&rdquo;.
+                </div>
+              ) : (
+                form.pasos.map((paso, index) => (
+                  <div
+                    key={paso.localId}
+                    className="border border-secondary border-opacity-25 rounded-3 p-3"
+                  >
+                    <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                      <span className="badge bg-primary bg-opacity-10 text-primary">
+                        Paso #{index + 1}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-outline-danger btn-sm"
+                        title="Eliminar paso"
+                        onClick={() => handleRemovePaso(paso.localId)}
+                      >
+                        <i className="bi bi-trash"></i>
+                      </button>
+                    </div>
+                    <div className="row g-3">
+                      <div className="col-12 col-md-4">
+                        <label className="form-label small fw-semibold">
+                          Título del paso *
+                        </label>
+                        <input
+                          type="text"
+                          className="form-control form-control-sm"
+                          value={paso.titulo}
+                          onChange={(e) =>
+                            handlePasoChange(paso.localId, "titulo", e.target.value)
+                          }
+                          required
+                        />
+                      </div>
+                      <div className="col-12 col-md-4">
+                        <label className="form-label small fw-semibold">
+                          Condición / Evento
+                        </label>
+                        <input
+                          type="text"
+                          className="form-control form-control-sm"
+                          placeholder="Ej. Si responde con su giro"
+                          value={paso.condicion_evento}
+                          onChange={(e) =>
+                            handlePasoChange(
+                              paso.localId,
+                              "condicion_evento",
+                              e.target.value
+                            )
+                          }
+                        />
+                      </div>
+                      <div className="col-6 col-md-2">
+                        <label className="form-label small fw-semibold">
+                          Espera (min)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          className="form-control form-control-sm"
+                          value={paso.delay_minutos}
+                          onChange={(e) =>
+                            handlePasoChange(
+                              paso.localId,
+                              "delay_minutos",
+                              e.target.value
+                            )
+                          }
+                        />
+                      </div>
+                      <div className="col-6 col-md-2">
+                        <label className="form-label small fw-semibold">
+                          Evento Meta CAPI
+                        </label>
+                        <select
+                          className="form-select form-select-sm"
+                          value={paso.evento_capi}
+                          onChange={(e) =>
+                            handlePasoChange(
+                              paso.localId,
+                              "evento_capi",
+                              e.target.value
+                            )
+                          }
+                        >
+                          <option value="">Ninguno</option>
+                          <option value="Lead">Lead (Calificado)</option>
+                          <option value="Purchase">Purchase (Venta)</option>
+                        </select>
+                      </div>
+                      <div className="col-12">
+                        <label className="form-label small fw-semibold">
+                          Mensaje / Acción *
+                        </label>
+                        <textarea
+                          className="form-control form-control-sm"
+                          rows={2}
+                          placeholder="Texto o instrucción para este paso..."
+                          value={paso.mensaje_accion}
+                          onChange={(e) =>
+                            handlePasoChange(
+                              paso.localId,
+                              "mensaje_accion",
+                              e.target.value
+                            )
+                          }
+                          required
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="d-flex justify-content-end gap-2 pb-4">
+            <button
+              type="button"
+              className="btn btn-outline-secondary"
+              onClick={() => setViewMode("list")}
+              disabled={saving}
+            >
+              Cancelar
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              <i className="bi bi-check-lg me-1"></i>
+              {saving ? "Guardando..." : "Guardar workflow"}
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }
