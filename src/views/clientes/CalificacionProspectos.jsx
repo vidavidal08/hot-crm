@@ -402,39 +402,49 @@ export default function CalificacionProspectos() {
               }}
             >
               {/* Encabezado de columna */}
-              <div className="d-flex align-items-center justify-content-between gap-2 pb-2 border-bottom border-secondary border-opacity-25">
-                <div className="d-flex align-items-center gap-2 min-w-0">
-                  <span
-                    className="badge d-inline-flex align-items-center gap-1 fw-semibold"
-                    style={{
-                      backgroundColor: stage.bg,
-                      color: stage.color,
-                      border: `1px solid ${stage.border}`,
-                    }}
-                  >
-                    <i className={`bi ${stage.icon}`}></i>
-                    <span>{stage.label}</span>
-                  </span>
-                  <span className="small fw-bold text-secondary">{stageItems.length}</span>
-                </div>
+              <div className="pb-2 border-bottom border-secondary border-opacity-25">
+                <div className="d-flex align-items-center justify-content-between gap-2">
+                  <div className="d-flex align-items-center gap-2 min-w-0">
+                    <span
+                      className="badge d-inline-flex align-items-center gap-1 fw-semibold"
+                      style={{
+                        backgroundColor: stage.bg,
+                        color: stage.color,
+                        border: `1px solid ${stage.border}`,
+                      }}
+                    >
+                      <i className={`bi ${stage.icon}`}></i>
+                      <span>{stage.label}</span>
+                    </span>
+                    <span className="small fw-bold text-secondary">{stageItems.length}</span>
+                  </div>
 
-                <div className="d-inline-flex align-items-center gap-1">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-link text-secondary p-1"
-                    title="Colapsar columna"
-                    onClick={() => toggleCollapse(stage.id)}
-                  >
-                    <i className="bi bi-arrows-collapse-vertical"></i>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-link text-secondary p-1"
-                    title={`Agregar en ${stage.label}`}
-                    onClick={() => openCreateModal(stage.id)}
-                  >
-                    <i className="bi bi-plus-lg"></i>
-                  </button>
+                  <div className="d-inline-flex align-items-center gap-1">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-link text-secondary p-1"
+                      title="Colapsar columna"
+                      onClick={() => toggleCollapse(stage.id)}
+                    >
+                      <i className="bi bi-arrows-collapse-vertical"></i>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-link text-secondary p-1"
+                      title={`Agregar en ${stage.label}`}
+                      onClick={() => openCreateModal(stage.id)}
+                    >
+                      <i className="bi bi-plus-lg"></i>
+                    </button>
+                  </div>
+                </div>
+                <div className="mt-1 d-flex align-items-center gap-1">
+                  <span className="text-secondary" style={{ fontSize: "0.7rem" }}>
+                    Evento Meta:
+                  </span>
+                  <code style={{ fontSize: "0.7rem", color: stage.color }}>
+                    {stage.capiEvent}
+                  </code>
                 </div>
               </div>
 
@@ -506,6 +516,16 @@ export default function CalificacionProspectos() {
                             ${Number(item.monto).toLocaleString("es-MX")} MXN
                           </span>
                         ) : null}
+                        <span
+                          className="badge fw-normal font-monospace"
+                          style={{
+                            backgroundColor: stage.bg,
+                            color: stage.color,
+                            fontSize: "0.68rem",
+                          }}
+                        >
+                          {stage.capiEvent}
+                        </span>
                       </div>
 
                       {item.ctwa_clid && (
@@ -520,7 +540,7 @@ export default function CalificacionProspectos() {
                       )}
 
                       <div className="d-flex align-items-center justify-content-between gap-2 pt-2 border-top border-secondary border-opacity-10">
-                        <span className="small text-secondary" style={{ fontSize: "0.75rem" }}>
+                        <span className="small text-secondary text-nowrap" style={{ fontSize: "0.75rem" }}>
                           <i className="bi bi-calendar3 me-1"></i>
                           {formatShortDate(item.fecha)}
                         </span>
