@@ -4,6 +4,18 @@ import toast from "react-hot-toast";
 import api from "../services/api";
 import { useClient } from "../context/ClientContext";
 
+function createEmptyStep(order = 1) {
+  return {
+    localId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    orden: order,
+    titulo: order === 1 ? "Paso 1" : `Paso ${order}`,
+    condicion_evento: "",
+    mensaje_accion: "",
+    delay_minutos: 0,
+    evento_capi: "",
+  };
+}
+
 function createEmptyWorkflow(defaultClienteId = "", defaultCampanaId = "") {
   const initialOrigen = defaultCampanaId
     ? [{ tipo: "campana_id", valor: String(defaultCampanaId) }]
@@ -57,6 +69,11 @@ export default function MensajesWorkflow() {
   // Estado temporal para agregar items al JSON de origen_disparador
   const [newOrigenTipo, setNewOrigenTipo] = useState("campana_id");
   const [newOrigenValor, setNewOrigenValor] = useState("");
+
+  // Modal de Steps (pasos_secuencia)
+  const [stepsWorkflow, setStepsWorkflow] = useState(null);
+  const [stepsList, setStepsList] = useState([]);
+  const [savingSteps, setSavingSteps] = useState(false);
 
   const fetchWorkflows = useCallback(async () => {
     setLoading(true);
@@ -150,6 +167,80 @@ export default function MensajesWorkflow() {
       toast.error(
         err.response?.data?.message || "No se pudo eliminar el workflow."
       );
+    }
+  };
+
+  const openStepsModal = (wf) => {
+    const mapped =
+      Array.isArray(wf.pasos) && wf.pasos.length > 0
+        ? wf.pasos.map((p, idx) => ({
+            localId: p.id_paso || `${Date.now()}-${idx}`,
+            orden: p.orden ?? idx + 1,
+            titulo: p.titulo || `Paso ${idx + 1}`,
+            condicion_evento: p.condicion_evento || "",
+            mensaje_accion: p.mensaje_accion || "",
+            delay_minutos: p.delay_minutos ?? 0,
+            evento_capi: p.evento_capi || "",
+          }))
+        : [createEmptyStep(1)];
+    setStepsWorkflow(wf);
+    setStepsList(mapped);
+  };
+
+  const handleAddStep = () => {
+    setStepsList((prev) => [...prev, createEmptyStep(prev.length + 1)]);
+  };
+
+  const handleStepChange = (localId, field, value) => {
+    setStepsList((prev) =>
+      prev.map((p) => (p.localId === localId ? { ...p, [field]: value } : p))
+    );
+  };
+
+  const handleRemoveStep = (localId) => {
+    setStepsList((prev) => prev.filter((p) => p.localId !== localId));
+  };
+
+  const handleSaveSteps = async (e) => {
+    e.preventDefault();
+    if (!stepsWorkflow) return;
+
+    const invalidStep = stepsList.find(
+      (p) => !p.titulo.trim() || !p.mensaje_accion.trim()
+    );
+    if (invalidStep) {
+      toast.error("Cada paso debe tener título y mensaje/acción.");
+      return;
+    }
+
+    setSavingSteps(true);
+    try {
+      await api.put(`/mensajes-workflow/${stepsWorkflow.id_workflow}`, {
+        id_cliente: stepsWorkflow.id_cliente || null,
+        nombre: stepsWorkflow.nombre,
+        origen_disparador: Array.isArray(stepsWorkflow.origen_disparador)
+          ? stepsWorkflow.origen_disparador
+          : [],
+        mensaje_bienvenida: stepsWorkflow.mensaje_bienvenida,
+        pasos: stepsList.map((p, idx) => ({
+          orden: idx + 1,
+          titulo: p.titulo.trim(),
+          condicion_evento:
+            p.condicion_evento.trim() || "Al iniciar conversación",
+          mensaje_accion: p.mensaje_accion.trim(),
+          delay_minutos: Number(p.delay_minutos) || 0,
+          evento_capi: p.evento_capi || null,
+        })),
+      });
+      toast.success("Pasos guardados correctamente.");
+      setStepsWorkflow(null);
+      await fetchWorkflows();
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message || "No se pudieron guardar los pasos."
+      );
+    } finally {
+      setSavingSteps(false);
     }
   };
 
@@ -328,7 +419,7 @@ export default function MensajesWorkflow() {
                                 }`}
                               >
                                 {item.tipo === "campana_id"
-                                  ? `Campaña: ${item.valor}`
+                                  ? `Id campaña: ${item.valor}`
                                   : `Frase: ${item.valor}`}
                               </span>
                             ))}
@@ -336,9 +427,14 @@ export default function MensajesWorkflow() {
                         )}
                       </td>
                       <td className="text-center">
-                        <span className="badge bg-primary bg-opacity-10 text-primary">
-                          {wf.pasos?.length || 0} pasos
-                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-outline-info btn-sm"
+                          onClick={() => openStepsModal(wf)}
+                        >
+                          <i className="bi bi-diagram-3 me-1"></i>
+                          Step ({wf.pasos?.length || 0})
+                        </button>
                       </td>
                       <td className="text-end">
                         <div className="d-inline-flex gap-2">
@@ -437,7 +533,7 @@ export default function MensajesWorkflow() {
 
                     <div className="col-12">
                       <label className="form-label small fw-semibold">
-                        Origen / Disparador (JSON: ID de campaña o frase)
+                        Origen / Disparador (Id campaña o frase)
                       </label>
                       <div className="border border-secondary border-opacity-25 rounded-3 p-3">
                         <div className="row g-2 align-items-center mb-2">
@@ -447,7 +543,7 @@ export default function MensajesWorkflow() {
                               value={newOrigenTipo}
                               onChange={(e) => setNewOrigenTipo(e.target.value)}
                             >
-                              <option value="campana_id">ID de campaña</option>
+                              <option value="campana_id">Id campaña</option>
                               <option value="frase">Frase</option>
                             </select>
                           </div>
@@ -496,8 +592,8 @@ export default function MensajesWorkflow() {
                                 >
                                   <span>
                                     {item.tipo === "campana_id"
-                                      ? `campana_id: ${item.valor}`
-                                      : `frase: ${item.valor}`}
+                                      ? `Id campaña: ${item.valor}`
+                                      : `Frase: ${item.valor}`}
                                   </span>
                                   <button
                                     type="button"
@@ -555,6 +651,187 @@ export default function MensajesWorkflow() {
                   >
                     <i className="bi bi-check-lg me-1"></i>
                     {saving ? "Guardando..." : "Guardar workflow"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {stepsWorkflow && (
+        <div
+          className="modal d-block"
+          tabIndex="-1"
+          style={{ backgroundColor: "rgba(0, 0, 0, 0.65)" }}
+        >
+          <div className="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div className="modal-content hot-card border-secondary border-opacity-25">
+              <form onSubmit={handleSaveSteps}>
+                <div className="modal-header border-secondary border-opacity-25">
+                  <h5 className="modal-title fw-bold">
+                    <i className="bi bi-diagram-3 text-info me-2"></i>
+                    Steps — {stepsWorkflow.nombre}
+                  </h5>
+                  <button
+                    type="button"
+                    className="btn-close btn-close-white"
+                    onClick={() => !savingSteps && setStepsWorkflow(null)}
+                  />
+                </div>
+
+                <div className="modal-body d-flex flex-column gap-3">
+                  <div className="d-flex align-items-center justify-content-between">
+                    <span className="text-secondary small">
+                      Secuencia de mensajes para este workflow
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-outline-primary btn-sm"
+                      onClick={handleAddStep}
+                    >
+                      <i className="bi bi-plus-lg me-1"></i>
+                      Agregar paso
+                    </button>
+                  </div>
+
+                  {stepsList.length === 0 ? (
+                    <div className="text-center text-secondary py-4 small">
+                      Sin pasos configurados.
+                    </div>
+                  ) : (
+                    stepsList.map((paso, index) => (
+                      <div
+                        key={paso.localId}
+                        className="border border-secondary border-opacity-25 rounded-3 p-3"
+                      >
+                        <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
+                          <span className="badge bg-primary bg-opacity-10 text-primary">
+                            Paso #{index + 1}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-outline-danger btn-sm"
+                            title="Eliminar paso"
+                            onClick={() => handleRemoveStep(paso.localId)}
+                          >
+                            <i className="bi bi-trash"></i>
+                          </button>
+                        </div>
+                        <div className="row g-3">
+                          <div className="col-12 col-md-4">
+                            <label className="form-label small fw-semibold">
+                              Título del paso *
+                            </label>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm"
+                              value={paso.titulo}
+                              onChange={(e) =>
+                                handleStepChange(
+                                  paso.localId,
+                                  "titulo",
+                                  e.target.value
+                                )
+                              }
+                              required
+                            />
+                          </div>
+                          <div className="col-12 col-md-4">
+                            <label className="form-label small fw-semibold">
+                              Condición / Evento
+                            </label>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm"
+                              value={paso.condicion_evento}
+                              onChange={(e) =>
+                                handleStepChange(
+                                  paso.localId,
+                                  "condicion_evento",
+                                  e.target.value
+                                )
+                              }
+                            />
+                          </div>
+                          <div className="col-6 col-md-2">
+                            <label className="form-label small fw-semibold">
+                              Espera (min)
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              className="form-control form-control-sm"
+                              value={paso.delay_minutos}
+                              onChange={(e) =>
+                                handleStepChange(
+                                  paso.localId,
+                                  "delay_minutos",
+                                  e.target.value
+                                )
+                              }
+                            />
+                          </div>
+                          <div className="col-6 col-md-2">
+                            <label className="form-label small fw-semibold">
+                              Evento Meta CAPI
+                            </label>
+                            <select
+                              className="form-select form-select-sm"
+                              value={paso.evento_capi}
+                              onChange={(e) =>
+                                handleStepChange(
+                                  paso.localId,
+                                  "evento_capi",
+                                  e.target.value
+                                )
+                              }
+                            >
+                              <option value="">Ninguno</option>
+                              <option value="Lead">Lead (Calificado)</option>
+                              <option value="Purchase">Purchase (Venta)</option>
+                            </select>
+                          </div>
+                          <div className="col-12">
+                            <label className="form-label small fw-semibold">
+                              Mensaje / Acción *
+                            </label>
+                            <textarea
+                              className="form-control form-control-sm"
+                              rows={2}
+                              value={paso.mensaje_accion}
+                              onChange={(e) =>
+                                handleStepChange(
+                                  paso.localId,
+                                  "mensaje_accion",
+                                  e.target.value
+                                )
+                              }
+                              required
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="modal-footer border-secondary border-opacity-25">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    onClick={() => setStepsWorkflow(null)}
+                    disabled={savingSteps}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-sm"
+                    disabled={savingSteps}
+                  >
+                    <i className="bi bi-check-lg me-1"></i>
+                    {savingSteps ? "Guardando..." : "Guardar steps"}
                   </button>
                 </div>
               </form>
