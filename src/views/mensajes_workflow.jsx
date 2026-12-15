@@ -4,18 +4,6 @@ import toast from "react-hot-toast";
 import api from "../services/api";
 import { useClient } from "../context/ClientContext";
 
-function createEmptyStep(order = 1) {
-  return {
-    localId: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    orden: order,
-    titulo: order === 1 ? "Paso 1: Saludo e intención" : `Paso ${order}`,
-    condicion_evento: order === 1 ? "Al iniciar conversación" : "",
-    mensaje_accion: "",
-    delay_minutos: 0,
-    evento_capi: "",
-  };
-}
-
 function createEmptyWorkflow(defaultClienteId = "", defaultCampanaId = "") {
   const initialOrigen = defaultCampanaId
     ? [{ tipo: "campana_id", valor: String(defaultCampanaId) }]
@@ -27,7 +15,7 @@ function createEmptyWorkflow(defaultClienteId = "", defaultCampanaId = "") {
     nombre: "",
     origen_disparador: initialOrigen,
     mensaje_bienvenida: "",
-    pasos: [createEmptyStep(1)],
+    pasos: [],
   };
 }
 
@@ -102,18 +90,17 @@ export default function MensajesWorkflow() {
   };
 
   const openEditModal = (wf) => {
-    const mappedPasos =
-      Array.isArray(wf.pasos) && wf.pasos.length > 0
-        ? wf.pasos.map((p, idx) => ({
-            localId: p.id_paso || `${Date.now()}-${idx}`,
-            orden: p.orden ?? idx + 1,
-            titulo: p.titulo || `Paso ${idx + 1}`,
-            condicion_evento: p.condicion_evento || "",
-            mensaje_accion: p.mensaje_accion || "",
-            delay_minutos: p.delay_minutos ?? 0,
-            evento_capi: p.evento_capi || "",
-          }))
-        : [createEmptyStep(1)];
+    const mappedPasos = Array.isArray(wf.pasos)
+      ? wf.pasos.map((p, idx) => ({
+          localId: p.id_paso || `${Date.now()}-${idx}`,
+          orden: p.orden ?? idx + 1,
+          titulo: p.titulo || `Paso ${idx + 1}`,
+          condicion_evento: p.condicion_evento || "",
+          mensaje_accion: p.mensaje_accion || "",
+          delay_minutos: p.delay_minutos ?? 0,
+          evento_capi: p.evento_capi || "",
+        }))
+      : [];
 
     setForm({
       id_workflow: wf.id_workflow,
@@ -166,29 +153,6 @@ export default function MensajesWorkflow() {
     }
   };
 
-  const handleAddPaso = () => {
-    setForm((prev) => ({
-      ...prev,
-      pasos: [...prev.pasos, createEmptyStep(prev.pasos.length + 1)],
-    }));
-  };
-
-  const handlePasoChange = (localId, field, value) => {
-    setForm((prev) => ({
-      ...prev,
-      pasos: prev.pasos.map((p) =>
-        p.localId === localId ? { ...p, [field]: value } : p
-      ),
-    }));
-  };
-
-  const handleRemovePaso = (localId) => {
-    setForm((prev) => ({
-      ...prev,
-      pasos: prev.pasos.filter((p) => p.localId !== localId),
-    }));
-  };
-
   const handleSave = async (e) => {
     e.preventDefault();
     if (!form.nombre.trim()) {
@@ -197,14 +161,6 @@ export default function MensajesWorkflow() {
     }
     if (!form.mensaje_bienvenida.trim()) {
       toast.error("Ingresa el mensaje de bienvenida.");
-      return;
-    }
-
-    const invalidStep = form.pasos.find(
-      (p) => !p.titulo.trim() || !p.mensaje_accion.trim()
-    );
-    if (invalidStep) {
-      toast.error("Cada paso debe tener título y mensaje/acción.");
       return;
     }
 
@@ -579,145 +535,6 @@ export default function MensajesWorkflow() {
                         }
                         required
                       />
-                    </div>
-                  </div>
-
-                  <div className="border-top border-secondary border-opacity-25 pt-3">
-                    <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-                      <h6 className="fw-bold mb-0">
-                        <i className="bi bi-diagram-3 text-info me-2"></i>
-                        Pasos del Workflow
-                      </h6>
-                      <button
-                        type="button"
-                        className="btn btn-outline-primary btn-sm"
-                        onClick={handleAddPaso}
-                      >
-                        <i className="bi bi-plus-lg me-1"></i>
-                        Agregar paso
-                      </button>
-                    </div>
-
-                    <div className="d-flex flex-column gap-3">
-                      {form.pasos.length === 0 ? (
-                        <div className="text-center text-secondary py-3 small">
-                          Sin pasos configurados.
-                        </div>
-                      ) : (
-                        form.pasos.map((paso, index) => (
-                          <div
-                            key={paso.localId}
-                            className="border border-secondary border-opacity-25 rounded-3 p-3"
-                          >
-                            <div className="d-flex align-items-center justify-content-between gap-2 mb-2">
-                              <span className="badge bg-primary bg-opacity-10 text-primary">
-                                Paso #{index + 1}
-                              </span>
-                              <button
-                                type="button"
-                                className="btn btn-outline-danger btn-sm"
-                                title="Eliminar paso"
-                                onClick={() => handleRemovePaso(paso.localId)}
-                              >
-                                <i className="bi bi-trash"></i>
-                              </button>
-                            </div>
-                            <div className="row g-3">
-                              <div className="col-12 col-md-4">
-                                <label className="form-label small fw-semibold">
-                                  Título del paso *
-                                </label>
-                                <input
-                                  type="text"
-                                  className="form-control form-control-sm"
-                                  value={paso.titulo}
-                                  onChange={(e) =>
-                                    handlePasoChange(
-                                      paso.localId,
-                                      "titulo",
-                                      e.target.value
-                                    )
-                                  }
-                                  required
-                                />
-                              </div>
-                              <div className="col-12 col-md-4">
-                                <label className="form-label small fw-semibold">
-                                  Condición / Evento
-                                </label>
-                                <input
-                                  type="text"
-                                  className="form-control form-control-sm"
-                                  value={paso.condicion_evento}
-                                  onChange={(e) =>
-                                    handlePasoChange(
-                                      paso.localId,
-                                      "condicion_evento",
-                                      e.target.value
-                                    )
-                                  }
-                                />
-                              </div>
-                              <div className="col-6 col-md-2">
-                                <label className="form-label small fw-semibold">
-                                  Espera (min)
-                                </label>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  className="form-control form-control-sm"
-                                  value={paso.delay_minutos}
-                                  onChange={(e) =>
-                                    handlePasoChange(
-                                      paso.localId,
-                                      "delay_minutos",
-                                      e.target.value
-                                    )
-                                  }
-                                />
-                              </div>
-                              <div className="col-6 col-md-2">
-                                <label className="form-label small fw-semibold">
-                                  Evento Meta CAPI
-                                </label>
-                                <select
-                                  className="form-select form-select-sm"
-                                  value={paso.evento_capi}
-                                  onChange={(e) =>
-                                    handlePasoChange(
-                                      paso.localId,
-                                      "evento_capi",
-                                      e.target.value
-                                    )
-                                  }
-                                >
-                                  <option value="">Ninguno</option>
-                                  <option value="Lead">Lead (Calificado)</option>
-                                  <option value="Purchase">Purchase (Venta)</option>
-                                </select>
-                              </div>
-                              <div className="col-12">
-                                <label className="form-label small fw-semibold">
-                                  Mensaje / Acción *
-                                </label>
-                                <textarea
-                                  className="form-control form-control-sm"
-                                  rows={2}
-                                  value={paso.mensaje_accion}
-                                  onChange={(e) =>
-                                    handlePasoChange(
-                                      paso.localId,
-                                      "mensaje_accion",
-                                      e.target.value
-                                    )
-                                  }
-                                  required
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        ))
-                      )}
                     </div>
                   </div>
                 </div>
