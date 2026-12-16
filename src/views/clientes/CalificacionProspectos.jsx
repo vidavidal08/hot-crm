@@ -90,13 +90,6 @@ function createInitialProspects() {
   ];
 }
 
-function formatShortDate(iso) {
-  if (!iso) return "—";
-  const d = new Date(`${iso}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("es-MX", { day: "2-digit", month: "short" });
-}
-
 export default function CalificacionProspectos() {
   const { id, campanaId } = useParams();
   const [searchParams] = useSearchParams();
@@ -464,22 +457,24 @@ export default function CalificacionProspectos() {
                         setDraggedId(null);
                         setDragOverStage(null);
                       }}
-                      className="rounded-3 p-3 border border-secondary border-opacity-25"
+                      className="rounded-3 p-2 px-3 border border-secondary border-opacity-25"
                       style={{
                         cursor: "grab",
                         backgroundColor: "rgba(255, 255, 255, 0.02)",
                       }}
                     >
-                      <div className="d-flex align-items-start justify-content-between gap-2 mb-2">
-                        <div className="fw-semibold text-body">{item.nombre}</div>
-                        <div className="d-inline-flex gap-1">
+                      <div className="d-flex align-items-center justify-content-between gap-2 mb-1">
+                        <div className="fw-semibold text-body small text-truncate">
+                          {item.nombre}
+                        </div>
+                        <div className="d-inline-flex gap-1 flex-shrink-0">
                           <button
                             type="button"
                             className="btn btn-sm btn-link text-secondary p-0"
                             title="Editar prospecto"
                             onClick={() => openEditModal(item)}
                           >
-                            <i className="bi bi-pencil"></i>
+                            <i className="bi bi-pencil" style={{ fontSize: "0.75rem" }}></i>
                           </button>
                           <button
                             type="button"
@@ -487,66 +482,44 @@ export default function CalificacionProspectos() {
                             title="Eliminar prospecto"
                             onClick={() => handleDeleteProspect(item.id)}
                           >
-                            <i className="bi bi-trash"></i>
+                            <i className="bi bi-trash" style={{ fontSize: "0.75rem" }}></i>
                           </button>
                         </div>
                       </div>
 
-                      {item.notas && (
-                        <p className="small text-secondary mb-2" style={{ fontSize: "0.78rem" }}>
-                          {item.notas}
-                        </p>
-                      )}
-
-                      <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+                      <div className="d-flex align-items-center justify-content-between gap-2 mb-1">
+                        <span className="small text-secondary text-truncate" style={{ fontSize: "0.78rem" }}>
+                          <i className="bi bi-whatsapp text-success me-1"></i>
+                          {item.contacto || "—"}
+                        </span>
                         {item.canal && (
                           <span
-                            className="badge fw-normal"
+                            className="badge fw-normal flex-shrink-0"
                             style={{
                               backgroundColor: "rgba(13, 202, 240, 0.14)",
                               color: "#0dcaf0",
-                              fontSize: "0.7rem",
+                              fontSize: "0.68rem",
                             }}
                           >
                             {item.canal}
                           </span>
                         )}
-                        {item.monto ? (
-                          <span className="small fw-bold text-success">
-                            ${Number(item.monto).toLocaleString("es-MX")} MXN
-                          </span>
-                        ) : null}
-                        <span
-                          className="badge fw-normal font-monospace"
-                          style={{
-                            backgroundColor: stage.bg,
-                            color: stage.color,
-                            fontSize: "0.68rem",
-                          }}
-                        >
-                          {stage.capiEvent}
-                        </span>
                       </div>
 
                       {item.ctwa_clid && (
                         <div
-                          className="small text-secondary text-truncate mb-2"
-                          style={{ fontSize: "0.72rem" }}
+                          className="small text-secondary text-truncate mb-1"
+                          style={{ fontSize: "0.7rem" }}
                           title={`ctwa_clid: ${item.ctwa_clid}`}
                         >
-                          <i className="bi bi-link-45deg me-1 text-info"></i>
                           <code>ctwa_clid: {item.ctwa_clid}</code>
                         </div>
                       )}
 
-                      <div className="d-flex align-items-center justify-content-between gap-2 pt-2 border-top border-secondary border-opacity-10">
-                        <span className="small text-secondary text-nowrap" style={{ fontSize: "0.75rem" }}>
-                          <i className="bi bi-calendar3 me-1"></i>
-                          {formatShortDate(item.fecha)}
-                        </span>
+                      <div className="pt-1 border-top border-secondary border-opacity-10">
                         <select
                           className="form-select form-select-sm py-0"
-                          style={{ width: "auto", fontSize: "0.72rem" }}
+                          style={{ fontSize: "0.72rem" }}
                           value={item.etapa}
                           onChange={(e) => handleMoveStage(item.id, e.target.value)}
                           title="Mover de etapa"
