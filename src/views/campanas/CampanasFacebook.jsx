@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../services/api";
@@ -24,11 +24,63 @@ export default function CampanasFacebook() {
   const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [modalTab, setModalTab] = useState("config");
   const [saving, setSaving] = useState(false);
 
   const [titulo, setTitulo] = useState("");
   const [idCliente, setIdCliente] = useState("");
   const [descripcion, setDescripcion] = useState("");
+  const [crearEnMeta, setCrearEnMeta] = useState(true);
+  const [objective, setObjective] = useState("OUTCOME_LEADS");
+  const [metaStatus, setMetaStatus] = useState("PAUSED");
+  const [adAccountId, setAdAccountId] = useState("");
+  const [specialAdCategory, setSpecialAdCategory] = useState("NONE");
+  const [metaCampaignId, setMetaCampaignId] = useState("");
+
+  const specialAdCategoriesList = useMemo(
+    () => (specialAdCategory && specialAdCategory !== "NONE" ? [specialAdCategory] : []),
+    [specialAdCategory]
+  );
+
+  const backendPayload = useMemo(() => {
+    const payload = {
+      titulo_campana: titulo.trim(),
+      id_cliente: idCliente ? Number(idCliente) : null,
+      descripcion: descripcion.trim() || undefined,
+      crear_en_meta: crearEnMeta,
+    };
+    if (crearEnMeta) {
+      payload.objective = objective;
+      payload.status = metaStatus;
+      payload.special_ad_categories = specialAdCategoriesList;
+      if (adAccountId.trim()) {
+        payload.ad_account_id = adAccountId.trim();
+      }
+    } else if (metaCampaignId.trim()) {
+      payload.meta_campaign_id = metaCampaignId.trim();
+    }
+    return payload;
+  }, [
+    titulo,
+    idCliente,
+    descripcion,
+    crearEnMeta,
+    objective,
+    metaStatus,
+    specialAdCategoriesList,
+    adAccountId,
+    metaCampaignId,
+  ]);
+
+  const metaApiPayload = useMemo(
+    () => ({
+      name: titulo.trim() || "(sin título)",
+      objective,
+      status: metaStatus,
+      special_ad_categories: specialAdCategoriesList,
+    }),
+    [titulo, objective, metaStatus, specialAdCategoriesList]
+  );
 
   const fetchCampaigns = useCallback(async () => {
     setLoading(true);
@@ -51,35 +103,53 @@ export default function CampanasFacebook() {
   }, [fetchCampaigns]);
 
   const openCreateModal = () => {
+    setModalTab("config");
     setTitulo("");
     setIdCliente(
       selectedClientId && selectedClientId !== "all" ? String(selectedClientId) : ""
     );
     setDescripcion("");
+    setCrearEnMeta(true);
+    setObjective("OUTCOME_LEADS");
+    setMetaStatus("PAUSED");
+    setAdAccountId("");
+    setSpecialAdCategory("NONE");
+    setMetaCampaignId("");
     setShowModal(true);
+  };
+
+  const handleCopyJson = async (obj, label) => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(obj, null, 2));
+      toast.success(`${label} copiado al portapapeles.`);
+    } catch {
+      toast.error("No se pudo copiar al portapapeles.");
+    }
   };
 
   const handleCreate = async (e) => {
     e.preventDefault();
     if (!titulo.trim()) {
+      setModalTab("config");
       toast.error("Ingresa el título de la campaña.");
       return;
     }
     if (!idCliente) {
+      setModalTab("config");
       toast.error("Selecciona un cliente.");
       return;
     }
 
     setSaving(true);
     try {
-      const { data } = await api.post("/campanas-facebook", {
-        titulo_campana: titulo.trim(),
-        id_cliente: Number(idCliente),
-        descripcion: descripcion.trim() || undefined,
-      });
+      const { data } = await api.post("/campanas-facebook", backendPayload);
       setCampaigns((prev) => [data, ...prev]);
       setShowModal(false);
-      toast.success("Campaña creada correctamente.");
+      toast.success(
+        data?.meta_campaign_id
+          ? `Campaña creada (Meta ID: ${data.meta_campaign_id}).`
+          : "Campaña creada correctamente."
+      );
     } catch (err) {
       toast.error(err.response?.data?.message || "No se pudo crear la campaña.");
     } finally {
@@ -154,7 +224,14 @@ export default function CampanasFacebook() {
                   return (
                     <tr key={c.id_cf}>
                       <td className="text-secondary small">#{c.id_cf}</td>
-                      <td className="fw-semibold">{c.titulo_campana}</td>
+                      <td className="fw-semibold">
+                        <div>{c.titulo_campana}</div>
+                        {c.meta_campaign_id && (
+                          <span className="badge bg-primary bg-opacity-25 text-info border border-info border-opacity-25 mt-1">
+                            Meta ID: {c.meta_campaign_id}
+                          </span>
+                        )}
+                      </td>
                       <td>{clientName}</td>
                       <td className="text-secondary small" style={{ maxWidth: 360 }}>
                         {c.descripcion || "—"}
@@ -204,7 +281,7 @@ export default function CampanasFacebook() {
           style={{ backgroundColor: "rgba(0, 0, 0, 0.55)" }}
           onClick={() => !saving && setShowModal(false)}
         >
-          <div className="modal-dialog modal-dialog-centered" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-dialog modal-lg modal-dialog-centered" onClick={(e) => e.stopPropagation()}>
             <div className="modal-content">
               <form onSubmit={handleCreate}>
                 <div className="modal-header">
@@ -219,52 +296,222 @@ export default function CampanasFacebook() {
                     onClick={() => setShowModal(false)}
                   />
                 </div>
-                <div className="modal-body d-flex flex-column gap-3">
-                  <div>
-                    <label className="form-label small fw-semibold">Título de la campaña</label>
-                    <input
-                      type="text"
-                      className="form-control"
-                      placeholder="Ej. Página Web Express"
-                      value={titulo}
-                      onChange={(e) => setTitulo(e.target.value)}
-                      required
-                    />
-                  </div>
+                <div className="modal-body">
+                  <ul className="nav nav-tabs mb-3">
+                    <li className="nav-item">
+                      <button
+                        type="button"
+                        className={`nav-link ${modalTab === "config" ? "active fw-semibold" : ""}`}
+                        onClick={() => setModalTab("config")}
+                      >
+                        <i className="bi bi-sliders me-1"></i>
+                        Configuración
+                      </button>
+                    </li>
+                    <li className="nav-item">
+                      <button
+                        type="button"
+                        className={`nav-link ${modalTab === "payload" ? "active fw-semibold" : ""}`}
+                        onClick={() => setModalTab("payload")}
+                      >
+                        <i className="bi bi-braces me-1"></i>
+                        Payload
+                      </button>
+                    </li>
+                  </ul>
 
-                  <div>
-                    <label className="form-label small fw-semibold">Cliente</label>
-                    <select
-                      className="form-select"
-                      value={idCliente}
-                      onChange={(e) => setIdCliente(e.target.value)}
-                      disabled={loadingClients}
-                      required
-                    >
-                      <option value="">Selecciona un cliente...</option>
-                      {clients.map((c) => {
-                        const label = c.nombre_comercial
-                          ? `${c.nombre_comercial}${c.nombre_contacto ? ` (${c.nombre_contacto})` : ""}`
-                          : c.nombre_contacto;
-                        return (
-                          <option key={c.id_cliente} value={c.id_cliente}>
-                            {label}
-                          </option>
-                        );
-                      })}
-                    </select>
-                  </div>
+                  {modalTab === "config" ? (
+                    <div className="d-flex flex-column gap-3">
+                      <div>
+                        <label className="form-label small fw-semibold">Título de la campaña</label>
+                        <input
+                          type="text"
+                          className="form-control"
+                          placeholder="Ej. Página Web Express"
+                          value={titulo}
+                          onChange={(e) => setTitulo(e.target.value)}
+                          required
+                        />
+                      </div>
 
-                  <div>
-                    <label className="form-label small fw-semibold">Descripción</label>
-                    <textarea
-                      className="form-control"
-                      rows={4}
-                      placeholder="Describe el objetivo, oferta o notas de esta campaña..."
-                      value={descripcion}
-                      onChange={(e) => setDescripcion(e.target.value)}
-                    />
-                  </div>
+                      <div>
+                        <label className="form-label small fw-semibold">Cliente</label>
+                        <select
+                          className="form-select"
+                          value={idCliente}
+                          onChange={(e) => setIdCliente(e.target.value)}
+                          disabled={loadingClients}
+                          required
+                        >
+                          <option value="">Selecciona un cliente...</option>
+                          {clients.map((c) => {
+                            const label = c.nombre_comercial
+                              ? `${c.nombre_comercial}${c.nombre_contacto ? ` (${c.nombre_contacto})` : ""}`
+                              : c.nombre_contacto;
+                            return (
+                              <option key={c.id_cliente} value={c.id_cliente}>
+                                {label}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="form-label small fw-semibold">Descripción</label>
+                        <textarea
+                          className="form-control"
+                          rows={3}
+                          placeholder="Describe el objetivo, oferta o notas de esta campaña..."
+                          value={descripcion}
+                          onChange={(e) => setDescripcion(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="border rounded p-3 bg-dark bg-opacity-25">
+                        <div className="form-check form-switch mb-2">
+                          <input
+                            className="form-check-input"
+                            type="checkbox"
+                            id="switchCrearEnMeta"
+                            checked={crearEnMeta}
+                            onChange={(e) => setCrearEnMeta(e.target.checked)}
+                          />
+                          <label className="form-check-label fw-semibold small" htmlFor="switchCrearEnMeta">
+                            Crear también en Meta Ads (Facebook Marketing API)
+                          </label>
+                        </div>
+
+                        {crearEnMeta ? (
+                          <div className="row g-2 mt-1">
+                            <div className="col-md-6">
+                              <label className="form-label small fw-semibold">Objetivo (Meta Ads)</label>
+                              <select
+                                className="form-select form-select-sm"
+                                value={objective}
+                                onChange={(e) => setObjective(e.target.value)}
+                              >
+                                <option value="OUTCOME_LEADS">OUTCOME_LEADS (Clientes potenciales)</option>
+                                <option value="OUTCOME_ENGAGEMENT">OUTCOME_ENGAGEMENT (Mensajes / Interacción)</option>
+                                <option value="OUTCOME_SALES">OUTCOME_SALES (Ventas)</option>
+                                <option value="OUTCOME_TRAFFIC">OUTCOME_TRAFFIC (Tráfico)</option>
+                                <option value="OUTCOME_AWARENESS">OUTCOME_AWARENESS (Reconocimiento)</option>
+                                <option value="OUTCOME_APP_PROMOTION">OUTCOME_APP_PROMOTION (Apps)</option>
+                              </select>
+                            </div>
+
+                            <div className="col-md-6">
+                              <label className="form-label small fw-semibold">Estado inicial</label>
+                              <select
+                                className="form-select form-select-sm"
+                                value={metaStatus}
+                                onChange={(e) => setMetaStatus(e.target.value)}
+                              >
+                                <option value="PAUSED">PAUSED (Pausada - Recomendado)</option>
+                                <option value="ACTIVE">ACTIVE (Activa)</option>
+                              </select>
+                            </div>
+
+                            <div className="col-md-6">
+                              <label className="form-label small fw-semibold">
+                                Ad Account ID <span className="text-secondary fw-normal">(opcional)</span>
+                              </label>
+                              <input
+                                type="text"
+                                className="form-control form-control-sm"
+                                placeholder="act_1234567890 (usa .env si está vacío)"
+                                value={adAccountId}
+                                onChange={(e) => setAdAccountId(e.target.value)}
+                              />
+                            </div>
+
+                            <div className="col-md-6">
+                              <label className="form-label small fw-semibold">Categoría especial</label>
+                              <select
+                                className="form-select form-select-sm"
+                                value={specialAdCategory}
+                                onChange={(e) => setSpecialAdCategory(e.target.value)}
+                              >
+                                <option value="NONE">Ninguna ([])</option>
+                                <option value="CREDIT">CREDIT (Crédito)</option>
+                                <option value="EMPLOYMENT">EMPLOYMENT (Empleo)</option>
+                                <option value="HOUSING">HOUSING (Vivienda)</option>
+                                <option value="ISSUES_ELECTIONS_POLITICS">ISSUES_ELECTIONS_POLITICS</option>
+                              </select>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="mt-2">
+                            <label className="form-label small fw-semibold">
+                              Meta Campaign ID <span className="text-secondary fw-normal">(opcional si ya existe en Meta)</span>
+                            </label>
+                            <input
+                              type="text"
+                              className="form-control form-control-sm"
+                              placeholder="Ej. 120210000000000"
+                              value={metaCampaignId}
+                              onChange={(e) => setMetaCampaignId(e.target.value)}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="d-flex flex-column gap-3">
+                      <div>
+                        <div className="d-flex align-items-center justify-content-between mb-1">
+                          <span className="small fw-semibold text-info">
+                            1. Payload al Backend (<code>POST /api/campanas-facebook</code>)
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-outline-secondary btn-sm py-0 px-2"
+                            onClick={() => handleCopyJson(backendPayload, "Payload Backend")}
+                          >
+                            <i className="bi bi-clipboard me-1"></i>Copiar
+                          </button>
+                        </div>
+                        <pre
+                          className="p-3 rounded border bg-dark text-light small mb-0"
+                          style={{ maxHeight: 210, overflow: "auto" }}
+                        >
+                          {JSON.stringify(backendPayload, null, 2)}
+                        </pre>
+                      </div>
+
+                      <div>
+                        <div className="d-flex align-items-center justify-content-between mb-1">
+                          <span className="small fw-semibold text-primary">
+                            2. Payload a Meta Ads (
+                            <code>
+                              POST /{adAccountId.trim() || "act_{META_AD_ACCOUNT_ID}"}/campaigns
+                            </code>
+                            )
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-outline-secondary btn-sm py-0 px-2"
+                            disabled={!crearEnMeta}
+                            onClick={() => handleCopyJson(metaApiPayload, "Payload Meta Ads")}
+                          >
+                            <i className="bi bi-clipboard me-1"></i>Copiar
+                          </button>
+                        </div>
+                        {crearEnMeta ? (
+                          <pre
+                            className="p-3 rounded border bg-dark text-light small mb-0"
+                            style={{ maxHeight: 180, overflow: "auto" }}
+                          >
+                            {JSON.stringify(metaApiPayload, null, 2)}
+                          </pre>
+                        ) : (
+                          <div className="alert alert-secondary py-2 small mb-0">
+                            Desactivado: solo se guardará la campaña localmente en PostgreSQL.
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div className="modal-footer">
                   <button
