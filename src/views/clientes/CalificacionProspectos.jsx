@@ -1,7 +1,18 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
+import api from "../../services/api";
 import { useClient } from "../../context/ClientContext";
+
+const ORIGEN_OPTIONS = [
+  { value: "facebook", label: "Facebook" },
+  { value: "whatsapp", label: "WhatsApp" },
+  { value: "instagram", label: "Instagram" },
+  { value: "messenger", label: "Messenger" },
+  { value: "linkedin", label: "LinkedIn" },
+  { value: "organico", label: "Orgánico" },
+  { value: "manual", label: "Manual" },
+];
 
 const DEFAULT_STAGES = [
   {
@@ -111,20 +122,10 @@ export default function CalificacionProspectos() {
     ? `/crm/campanas/facebook/${campanaId}/configuracion${queryStr ? `?${queryStr}` : ""}`
     : `/crm/clientes/${clienteId}/configuracion${queryStr ? `?${queryStr}` : ""}`;
 
-  const storageKey = `hot_crm_kanban_prospectos_${campanaId || clienteId || "global"}`;
-
-  const [prospects, setProspects] = useState(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      // Ignorar fallback inválido
-    }
-    return createInitialProspects();
-  });
+  const [prospects, setProspects] = useState([]);
+  const [loadingProspects, setLoadingProspects] = useState(true);
+  const [campaigns, setCampaigns] = useState([]);
+  const [saving, setSaving] = useState(false);
 
   const [collapsedCols, setCollapsedCols] = useState({});
   const [draggedId, setDraggedId] = useState(null);
@@ -134,19 +135,73 @@ export default function CalificacionProspectos() {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({
+    id_cf: campanaId ? String(campanaId) : "",
     etapa: DEFAULT_STAGES[0].id,
     nombre: "",
     contacto: "",
-    canal: "Facebook",
+    origen: canal ? canal.toLowerCase() : "facebook",
     ctwa_clid: "",
     monto: "",
     fecha: new Date().toISOString().slice(0, 10),
     notas: "",
   });
 
-  const persistProspects = (nextList) => {
-    setProspects(nextList);
-    localStorage.setItem(storageKey, JSON.stringify(nextList));
+  const [messagesModalProspect, setMessagesModalProspect] = useState(null);
+  const [prospectMessages, setProspectMessages] = useState([]);
+  const [loadingMessages, setLoadingMessages] = useState(false);
+
+  const fetchProspects = useCallback(async () => {
+    setLoadingProspects(true);
+    try {
+      const params = {};
+      if (campanaId) params.id_cf = Number(campanaId);
+      else if (clienteId) params.id_cliente = Number(clienteId);
+      const { data } = await api.get("/campanas-facebook/prospeccion-clientes", {
+        params,
+      });
+      setProspects(Array.isArray(data) ? data : []);
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message || "No se pudieron cargar los prospectos."
+      );
+    } finally {
+      setLoadingProspects(false);
+    }
+  }, [campanaId, clienteId]);
+
+  const fetchCampaigns = useCallback(async () => {
+    if (campanaId || !clienteId) return;
+    try {
+      const { data } = await api.get("/campanas-facebook", {
+        params: { id_cliente: Number(clienteId) },
+      });
+      setCampaigns(Array.isArray(data) ? data : []);
+    } catch {
+      // Ignorar si no hay campañas aún
+    }
+  }, [campanaId, clienteId]);
+
+  useEffect(() => {
+    fetchProspects();
+    fetchCampaigns();
+  }, [fetchProspects, fetchCampaigns]);
+
+  const openMessagesModal = async (prospect) => {
+    setMessagesModalProspect(prospect);
+    setProspectMessages([]);
+    setLoadingMessages(true);
+    try {
+      const { data } = await api.get(
+        `/campanas-facebook/prospeccion-clientes/${prospect.id_prospecto}/mensajes`
+      );
+      setProspectMessages(Array.isArray(data) ? data : []);
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message || "No se pudieron cargar los mensajes."
+      );
+    } finally {
+      setLoadingMessages(false);
+    }
   };
 
   const filteredProspects = useMemo(() => {
@@ -167,11 +222,20 @@ export default function CalificacionProspectos() {
 
   const openCreateModal = (stageId = DEFAULT_STAGES[0].id) => {
     setEditingId(null);
+    const defaultOrigen =
+      canal && ORIGEN_OPTIONS.some((o) => o.value === canal.toLowerCase())
+        ? canal.toLowerCase()
+        : "manual";
     setForm({
+      id_cf: campanaId
+        ? String(campanaId)
+        : campaigns[0]?.id_cf
+          ? String(campaigns[0].id_cf)
+          : "",
       etapa: stageId,
       nombre: "",
       contacto: "",
-      canal: canal === "whatsapp" ? "WhatsApp" : "Facebook",
+      origen: defaultOrigen,
       ctwa_clid: "",
       monto: "",
       fecha: new Date().toISOString().slice(0, 10),
@@ -181,67 +245,141 @@ export default function CalificacionProspectos() {
   };
 
   const openEditModal = (p) => {
-    setEditingId(p.id);
+    setEditingId(p.id_prospecto);
     setForm({
+      id_cf: p.id_cf ? String(p.id_cf) : campanaId ? String(campanaId) : "",
       etapa: p.etapa || DEFAULT_STAGES[0].id,
       nombre: p.nombre || "",
       contacto: p.contacto || "",
-      canal: p.canal || "Facebook",
+      origen: p.origen || "manual",
       ctwa_clid: p.ctwa_clid || "",
       monto: p.monto !== undefined && p.monto !== null ? String(p.monto) : "",
-      fecha: p.fecha || new Date().toISOString().slice(0, 10),
+      fecha: p.fecha ? String(p.fecha).slice(0, 10) : new Date().toISOString().slice(0, 10),
       notas: p.notas || "",
     });
     setShowModal(true);
   };
 
-  const handleSaveProspect = (e) => {
+  const handleSaveProspect = async (e) => {
     e.preventDefault();
     if (!form.nombre.trim()) {
       toast.error("Ingresa el nombre del prospecto.");
       return;
     }
-
-    const record = {
-      id: editingId || `pros-${Date.now()}`,
-      etapa: form.etapa,
-      nombre: form.nombre.trim(),
-      contacto: form.contacto.trim(),
-      canal: form.canal,
-      ctwa_clid: form.ctwa_clid.trim(),
-      monto: form.monto ? Number(form.monto) : null,
-      fecha: form.fecha || new Date().toISOString().slice(0, 10),
-      notas: form.notas.trim(),
-    };
-
-    if (editingId) {
-      persistProspects(prospects.map((p) => (p.id === editingId ? record : p)));
-      toast.success("Prospecto actualizado.");
-    } else {
-      persistProspects([record, ...prospects]);
-      toast.success("Prospecto agregado al tablero.");
+    if (!form.id_cf) {
+      toast.error("Selecciona una campaña.");
+      return;
     }
-    setShowModal(false);
+
+    setSaving(true);
+    try {
+      const payload = {
+        id_cf: Number(form.id_cf),
+        etapa: form.etapa,
+        nombre: form.nombre.trim(),
+        contacto: form.contacto.trim() || undefined,
+        origen: form.origen,
+        ctwa_clid: form.ctwa_clid.trim() || undefined,
+        monto: form.monto !== "" ? Number(form.monto) : undefined,
+        fecha: form.fecha || undefined,
+        notas: form.notas.trim() || undefined,
+      };
+
+      if (editingId) {
+        const { data } = await api.patch(
+          `/campanas-facebook/prospeccion-clientes/${editingId}`,
+          payload
+        );
+        setProspects((prev) =>
+          prev.map((p) => (p.id_prospecto === editingId ? data : p))
+        );
+        toast.success("Prospecto actualizado.");
+      } else {
+        const { data } = await api.post(
+          "/campanas-facebook/prospeccion-clientes",
+          payload
+        );
+        setProspects((prev) => [data, ...prev]);
+        toast.success("Prospecto guardado en base de datos.");
+      }
+      setShowModal(false);
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message || "No se pudo guardar el prospecto."
+      );
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleDeleteProspect = (prospectId) => {
-    persistProspects(prospects.filter((p) => p.id !== prospectId));
-    toast.success("Prospecto eliminado.");
+  const handleDeleteProspect = async (prospectId) => {
+    if (!window.confirm("¿Eliminar este prospecto?")) return;
+    try {
+      await api.delete(`/campanas-facebook/prospeccion-clientes/${prospectId}`);
+      setProspects((prev) =>
+        prev.filter((p) => p.id_prospecto !== prospectId)
+      );
+      toast.success("Prospecto eliminado.");
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message || "No se pudo eliminar el prospecto."
+      );
+    }
   };
 
-  const handleMoveStage = (prospectId, targetStageId) => {
+  const handleMoveStage = async (prospectId, targetStageId) => {
     const targetStage = DEFAULT_STAGES.find((s) => s.id === targetStageId);
-    const current = prospects.find((p) => p.id === prospectId);
+    const current = prospects.find((p) => p.id_prospecto === prospectId);
     if (!current || current.etapa === targetStageId) return;
 
-    persistProspects(
-      prospects.map((p) => (p.id === prospectId ? { ...p, etapa: targetStageId } : p))
+    const previousStage = current.etapa;
+    setProspects((prev) =>
+      prev.map((p) =>
+        p.id_prospecto === prospectId ? { ...p, etapa: targetStageId } : p
+      )
     );
-    if (targetStage) {
-      toast.success(
-        `Movido a "${targetStage.label}"${
-          current.ctwa_clid ? ` (CAPI: ${targetStage.capiEvent})` : ""
-        }`
+
+    try {
+      const { data } = await api.patch(
+        `/campanas-facebook/prospeccion-clientes/${prospectId}/etapa`,
+        {
+          etapa: targetStageId,
+          monto:
+            current.monto !== undefined && current.monto !== null
+              ? Number(current.monto)
+              : undefined,
+        }
+      );
+
+      if (data?.prospecto) {
+        setProspects((prev) =>
+          prev.map((p) =>
+            p.id_prospecto === prospectId ? data.prospecto : p
+          )
+        );
+      }
+
+      if (targetStage) {
+        if (data?.capi?.sent) {
+          toast.success(
+            `Movido a "${targetStage.label}" · Meta CAPI (${data.capi.eventName}) enviado`
+          );
+        } else {
+          toast.success(
+            `Movido a "${targetStage.label}" (BD guardada${
+              data?.capi?.reason ? ` · CAPI: ${data.capi.reason}` : ""
+            })`
+          );
+        }
+      }
+    } catch (err) {
+      setProspects((prev) =>
+        prev.map((p) =>
+          p.id_prospecto === prospectId ? { ...p, etapa: previousStage } : p
+        )
+      );
+      toast.error(
+        err.response?.data?.message || "No se pudo mover el prospecto."
       );
     }
   };
@@ -443,16 +581,20 @@ export default function CalificacionProspectos() {
 
               {/* Tarjetas de prospectos */}
               <div className="d-flex flex-column gap-2 flex-grow-1">
-                {stageItems.length === 0 ? (
+                {loadingProspects ? (
+                  <div className="text-center text-secondary small py-4 opacity-75">
+                    Cargando prospectos...
+                  </div>
+                ) : stageItems.length === 0 ? (
                   <div className="text-center text-secondary small py-4 opacity-75">
                     Arrastra un prospecto aquí
                   </div>
                 ) : (
                   stageItems.map((item) => (
                     <div
-                      key={item.id}
+                      key={item.id_prospecto}
                       draggable
-                      onDragStart={() => setDraggedId(item.id)}
+                      onDragStart={() => setDraggedId(item.id_prospecto)}
                       onDragEnd={() => {
                         setDraggedId(null);
                         setDragOverStage(null);
@@ -470,7 +612,15 @@ export default function CalificacionProspectos() {
                         <div className="d-inline-flex gap-1 flex-shrink-0">
                           <button
                             type="button"
-                            className="btn btn-sm btn-link text-secondary p-0"
+                            className="btn btn-sm btn-link text-info p-0"
+                            title="Ver mensajes"
+                            onClick={() => openMessagesModal(item)}
+                          >
+                            <i className="bi bi-chat-dots" style={{ fontSize: "0.78rem" }}></i>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-link text-secondary p-0 ms-1"
                             title="Editar prospecto"
                             onClick={() => openEditModal(item)}
                           >
@@ -480,7 +630,7 @@ export default function CalificacionProspectos() {
                             type="button"
                             className="btn btn-sm btn-link text-danger p-0 ms-1"
                             title="Eliminar prospecto"
-                            onClick={() => handleDeleteProspect(item.id)}
+                            onClick={() => handleDeleteProspect(item.id_prospecto)}
                           >
                             <i className="bi bi-trash" style={{ fontSize: "0.75rem" }}></i>
                           </button>
@@ -492,16 +642,16 @@ export default function CalificacionProspectos() {
                           <i className="bi bi-whatsapp text-success me-1"></i>
                           {item.contacto || "—"}
                         </span>
-                        {item.canal && (
+                        {item.origen && (
                           <span
-                            className="badge fw-normal flex-shrink-0"
+                            className="badge fw-normal flex-shrink-0 text-capitalize"
                             style={{
                               backgroundColor: "rgba(13, 202, 240, 0.14)",
                               color: "#0dcaf0",
                               fontSize: "0.68rem",
                             }}
                           >
-                            {item.canal}
+                            {item.origen}
                           </span>
                         )}
                       </div>
@@ -521,7 +671,7 @@ export default function CalificacionProspectos() {
                           className="form-select form-select-sm py-0"
                           style={{ fontSize: "0.72rem" }}
                           value={item.etapa}
-                          onChange={(e) => handleMoveStage(item.id, e.target.value)}
+                          onChange={(e) => handleMoveStage(item.id_prospecto, e.target.value)}
                           title="Mover de etapa"
                         >
                           {DEFAULT_STAGES.map((s) => (
@@ -624,18 +774,43 @@ export default function CalificacionProspectos() {
                         />
                       </div>
 
+                      {!campanaId && (
+                        <div className="col-12">
+                          <label className="form-label small fw-semibold">
+                            Campaña *
+                          </label>
+                          <select
+                            className="form-select"
+                            value={form.id_cf}
+                            onChange={(e) =>
+                              setForm((prev) => ({ ...prev, id_cf: e.target.value }))
+                            }
+                            required
+                          >
+                            <option value="">Selecciona una campaña...</option>
+                            {campaigns.map((c) => (
+                              <option key={c.id_cf} value={c.id_cf}>
+                                {c.titulo_campana}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
                       <div className="col-12 col-md-6">
-                        <label className="form-label small fw-semibold">Canal</label>
+                        <label className="form-label small fw-semibold">Origen</label>
                         <select
                           className="form-select"
-                          value={form.canal}
+                          value={form.origen}
                           onChange={(e) =>
-                            setForm((prev) => ({ ...prev, canal: e.target.value }))
+                            setForm((prev) => ({ ...prev, origen: e.target.value }))
                           }
                         >
-                          <option value="Facebook">Facebook</option>
-                          <option value="WhatsApp">WhatsApp</option>
-                          <option value="Instagram">Instagram</option>
+                          {ORIGEN_OPTIONS.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
                         </select>
                       </div>
 
@@ -703,12 +878,84 @@ export default function CalificacionProspectos() {
                     >
                       Cancelar
                     </button>
-                    <button type="submit" className="btn btn-warning fw-semibold">
+                    <button
+                      type="submit"
+                      className="btn btn-warning fw-semibold"
+                      disabled={saving}
+                    >
                       <i className="bi bi-check-lg me-1"></i>
-                      Guardar
+                      {saving ? "Guardando..." : "Guardar"}
                     </button>
                   </div>
                 </form>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Modal de historial de mensajes */}
+      {messagesModalProspect && (
+        <>
+          <div
+            className="modal-backdrop fade show"
+            onClick={() => setMessagesModalProspect(null)}
+          ></div>
+          <div className="modal fade show d-block" tabIndex="-1" role="dialog">
+            <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+              <div className="modal-content hot-card border border-info-subtle">
+                <div className="modal-header">
+                  <div>
+                    <h5 className="modal-title fw-bold mb-0">
+                      <i className="bi bi-chat-dots text-info me-2"></i>
+                      {messagesModalProspect.nombre}
+                    </h5>
+                    <small className="text-secondary">
+                      {messagesModalProspect.contacto || "—"} · Origen:{" "}
+                      {messagesModalProspect.origen}
+                    </small>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-close"
+                    aria-label="Cerrar"
+                    onClick={() => setMessagesModalProspect(null)}
+                  ></button>
+                </div>
+                <div className="modal-body d-flex flex-column gap-2">
+                  {loadingMessages ? (
+                    <div className="text-center text-secondary small py-4">
+                      Cargando mensajes...
+                    </div>
+                  ) : prospectMessages.length === 0 ? (
+                    <div className="text-center text-secondary small py-4">
+                      Aún no hay mensajes registrados en la base de datos para este prospecto.
+                    </div>
+                  ) : (
+                    prospectMessages.map((m) => (
+                      <div
+                        key={m.id_mensaje}
+                        className={`p-2 px-3 rounded-3 border ${
+                          m.direccion === "saliente"
+                            ? "border-primary border-opacity-50 ms-4"
+                            : "border-secondary border-opacity-25 me-4"
+                        }`}
+                      >
+                        <div className="d-flex justify-content-between gap-2 mb-1">
+                          <span className="badge bg-secondary bg-opacity-25 text-info text-capitalize">
+                            {m.direccion} · {m.origen}
+                          </span>
+                          <span className="text-secondary" style={{ fontSize: "0.7rem" }}>
+                            {m.fecha_mensaje
+                              ? new Date(m.fecha_mensaje).toLocaleString("es-MX")
+                              : ""}
+                          </span>
+                        </div>
+                        <div className="small">{m.contenido || "(sin texto)"}</div>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
             </div>
           </div>
