@@ -78,6 +78,7 @@ export default function CampanasFacebook() {
       objective,
       status: metaStatus,
       special_ad_categories: specialAdCategoriesList,
+      is_adset_budget_sharing_enabled: false,
     }),
     [titulo, objective, metaStatus, specialAdCategoriesList]
   );
