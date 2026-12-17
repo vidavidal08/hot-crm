@@ -213,11 +213,13 @@ export default function SocialFacebook() {
                 <div
                   role="button"
                   tabIndex={0}
-                  onClick={() => navigate(`/crm/clientes/${client.id_cliente}`)}
+                  onClick={() =>
+                    navigate(`/crm/social-media/facebook/${client.id_cliente}/publicaciones`)
+                  }
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
-                      navigate(`/crm/clientes/${client.id_cliente}`);
+                      navigate(`/crm/social-media/facebook/${client.id_cliente}/publicaciones`);
                     }
                   }}
                   className="d-flex flex-column align-items-center text-center gap-2"
@@ -317,10 +319,12 @@ export default function SocialFacebook() {
                           <button
                             type="button"
                             className="btn btn-sm btn-outline-warning"
-                            onClick={() => navigate(`/crm/clientes/${client.id_cliente}`)}
+                            onClick={() =>
+                              navigate(`/crm/social-media/facebook/${client.id_cliente}/publicaciones`)
+                            }
                           >
-                            <i className="bi bi-person-vcard me-1"></i>
-                            Ver / Editar
+                            <i className="bi bi-megaphone me-1"></i>
+                            Publicaciones
                           </button>
                         </div>
                       </td>
