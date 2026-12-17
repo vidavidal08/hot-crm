@@ -200,81 +200,36 @@ export default function SocialFacebook() {
           </div>
         </div>
       ) : viewMode === "cards" ? (
-        <div className="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3">
+        <div className="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-5 row-cols-xl-6 g-4">
           {filteredClients.map((client) => {
             const displayName =
-              client.nombre_comercial || client.nombre_negocio || client.nombre_contacto || "Sin nombre";
-            const hasFacebook = Boolean(client.facebook_url || client.page_id_facebook);
+              client.nombre_comercial ||
+              client.nombre_negocio ||
+              client.nombre_contacto ||
+              "Sin nombre";
 
             return (
               <div className="col" key={client.id_cliente}>
-                <div className="hot-card p-3 h-100 d-flex flex-column justify-content-between">
-                  <div>
-                    <div className="d-flex align-items-start gap-3 mb-3">
-                      <ClientAvatar client={client} size={76} />
-                      <div className="min-w-0 flex-grow-1">
-                        <div className="d-flex align-items-center justify-content-between gap-1 mb-1">
-                          <span className="badge bg-secondary bg-opacity-25 text-body">
-                            #{client.id_cliente}
-                          </span>
-                          {hasFacebook ? (
-                            <span className="badge bg-primary bg-opacity-25 text-primary border border-primary-subtle">
-                              <i className="bi bi-facebook me-1"></i>
-                              Conectado
-                            </span>
-                          ) : (
-                            <span className="badge bg-secondary bg-opacity-10 text-secondary border border-secondary-subtle">
-                              Sin página
-                            </span>
-                          )}
-                        </div>
-                        <h6
-                          className="fw-bold mb-1 text-truncate"
-                          title={displayName}
-                        >
-                          {displayName}
-                        </h6>
-                        <div className="small text-secondary text-truncate" title={client.nombre_contacto}>
-                          {client.nombre_contacto || "—"}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-                      {client.categoria && (
-                        <span className="badge rounded-pill text-bg-dark border border-warning-subtle">
-                          {client.categoria}
-                        </span>
-                      )}
-                      {!client.logo_url && (
-                        <span className="badge rounded-pill bg-warning bg-opacity-10 text-warning border border-warning-subtle">
-                          <i className="bi bi-image me-1"></i>
-                          Sin foto
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="d-flex align-items-center justify-content-between gap-2 pt-2 border-top border-secondary-subtle">
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-warning flex-grow-1"
-                      onClick={() => navigate(`/crm/clientes/${client.id_cliente}`)}
-                    >
-                      <i className="bi bi-person-vcard me-1"></i>
-                      Ver / Editar
-                    </button>
-                    {client.facebook_url && (
-                      <a
-                        href={client.facebook_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn-sm btn-outline-primary"
-                        title="Abrir página de Facebook"
-                      >
-                        <i className="bi bi-box-arrow-up-right"></i>
-                      </a>
-                    )}
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => navigate(`/crm/clientes/${client.id_cliente}`)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      navigate(`/crm/clientes/${client.id_cliente}`);
+                    }
+                  }}
+                  className="d-flex flex-column align-items-center text-center gap-2"
+                  style={{ cursor: "pointer" }}
+                  title={displayName}
+                >
+                  <ClientAvatar client={client} size={110} rounded="rounded-4" />
+                  <div
+                    className="fw-semibold small text-body text-truncate w-100"
+                    style={{ maxWidth: 140 }}
+                  >
+                    {displayName}
                   </div>
                 </div>
               </div>
