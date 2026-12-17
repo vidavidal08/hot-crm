@@ -150,6 +150,11 @@ export default function CalificacionProspectos() {
   const [prospectMessages, setProspectMessages] = useState([]);
   const [loadingMessages, setLoadingMessages] = useState(false);
 
+  const [activeTab, setActiveTab] = useState("kanban");
+  const [allMessages, setAllMessages] = useState([]);
+  const [loadingAllMessages, setLoadingAllMessages] = useState(false);
+  const [origenFilter, setOrigenFilter] = useState("");
+
   const fetchProspects = useCallback(async () => {
     setLoadingProspects(true);
     try {
@@ -181,10 +186,147 @@ export default function CalificacionProspectos() {
     }
   }, [campanaId, clienteId]);
 
+  const fetchAllMessages = useCallback(async () => {
+    setLoadingAllMessages(true);
+    try {
+      const params = {};
+      if (campanaId) params.id_cf = Number(campanaId);
+      else if (clienteId) params.id_cliente = Number(clienteId);
+      if (origenFilter) params.origen = origenFilter;
+      if (searchText.trim()) params.search = searchText.trim();
+      const { data } = await api.get(
+        "/campanas-facebook/prospeccion-clientes/mensajes",
+        { params }
+      );
+      setAllMessages(Array.isArray(data) ? data : []);
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message || "No se pudieron cargar las conversaciones."
+      );
+    } finally {
+      setLoadingAllMessages(false);
+    }
+  }, [campanaId, clienteId, origenFilter, searchText]);
+
   useEffect(() => {
     fetchProspects();
     fetchCampaigns();
   }, [fetchProspects, fetchCampaigns]);
+
+  useEffect(() => {
+    if (activeTab === "conversaciones") {
+      fetchAllMessages();
+    }
+  }, [activeTab, fetchAllMessages]);
+
+  const handleDeleteProspectMessages = async (prospectId, prospectName) => {
+    if (
+      !window.confirm(
+        `¿Borrar todos los mensajes de "${prospectName || `#${prospectId}`}"? Esta acción no se puede deshacer.`
+      )
+    ) {
+      return;
+    }
+    try {
+      await api.delete(
+        `/campanas-facebook/prospeccion-clientes/${prospectId}/mensajes`
+      );
+      if (messagesModalProspect?.id_prospecto === prospectId) {
+        setProspectMessages([]);
+      }
+      setAllMessages((prev) =>
+        prev.filter((m) => m.id_prospecto !== prospectId)
+      );
+      setProspects((prev) =>
+        prev.map((p) =>
+          p.id_prospecto === prospectId ? { ...p, ultimo_mensaje: null } : p
+        )
+      );
+      toast.success("Mensajes del prospecto eliminados.");
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message || "No se pudieron borrar los mensajes."
+      );
+    }
+  };
+
+  const handleClearAllMessages = async () => {
+    if (
+      !window.confirm(
+        "¿Vaciar TODOS los mensajes guardados de esta vista? Esta acción no se puede deshacer."
+      )
+    ) {
+      return;
+    }
+    try {
+      const params = {};
+      if (campanaId) params.id_cf = Number(campanaId);
+      else if (clienteId) params.id_cliente = Number(clienteId);
+      const { data } = await api.delete(
+        "/campanas-facebook/prospeccion-clientes/mensajes",
+        { params }
+      );
+      setAllMessages([]);
+      setProspects((prev) => prev.map((p) => ({ ...p, ultimo_mensaje: null })));
+      toast.success(`Mensajes eliminados (${data?.deleted ?? 0}).`);
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message || "No se pudieron vaciar los mensajes."
+      );
+    }
+  };
+
+  const handleExportMessagesCsv = () => {
+    if (allMessages.length === 0) {
+      toast.error("No hay mensajes para exportar.");
+      return;
+    }
+    const escapeCsv = (val) => {
+      const str = val === null || val === undefined ? "" : String(val);
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+    const headers = [
+      "ID Mensaje",
+      "Fecha",
+      "ID Prospecto",
+      "Prospecto",
+      "Contacto",
+      "Origen",
+      "Etapa",
+      "Direccion",
+      "Tipo",
+      "Mensaje",
+      "ctwa_clid",
+      "Campana",
+    ];
+    const rows = allMessages.map((m) => [
+      m.id_mensaje,
+      m.fecha_mensaje ? new Date(m.fecha_mensaje).toISOString() : "",
+      m.id_prospecto,
+      m.nombre_prospecto || "",
+      m.contacto || "",
+      m.origen || "",
+      m.etapa || "",
+      m.direccion || "",
+      m.tipo_mensaje || "",
+      m.contenido || "",
+      m.ctwa_clid || "",
+      m.titulo_campana || "",
+    ]);
+    const csvContent =
+      "\uFEFF" +
+      [headers, ...rows].map((r) => r.map(escapeCsv).join(",")).join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `conversaciones_${campanaId || clienteId || "general"}_${new Date()
+      .toISOString()
+      .slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success("CSV descargado.");
+  };
 
   const openMessagesModal = async (prospect) => {
     setMessagesModalProspect(prospect);
@@ -463,6 +605,32 @@ export default function CalificacionProspectos() {
         </div>
       </div>
 
+      {/* Pestañas: Tablero Kanban / Conversaciones */}
+      <ul className="nav nav-tabs mb-3">
+        <li className="nav-item">
+          <button
+            type="button"
+            className={`nav-link ${activeTab === "kanban" ? "active fw-semibold" : ""}`}
+            onClick={() => setActiveTab("kanban")}
+          >
+            <i className="bi bi-kanban me-1"></i>
+            Tablero Kanban
+          </button>
+        </li>
+        <li className="nav-item">
+          <button
+            type="button"
+            className={`nav-link ${activeTab === "conversaciones" ? "active fw-semibold" : ""}`}
+            onClick={() => setActiveTab("conversaciones")}
+          >
+            <i className="bi bi-chat-left-text me-1"></i>
+            Conversaciones
+          </button>
+        </li>
+      </ul>
+
+      {activeTab === "kanban" ? (
+      <>
       {/* Tablero Kanban */}
       <div
         className="d-flex gap-3 pb-3"
@@ -699,6 +867,144 @@ export default function CalificacionProspectos() {
           );
         })}
       </div>
+      </>
+      ) : (
+        <div className="hot-card p-3">
+          <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              <select
+                className="form-select form-select-sm"
+                style={{ width: 170 }}
+                value={origenFilter}
+                onChange={(e) => setOrigenFilter(e.target.value)}
+              >
+                <option value="">Todos los orígenes</option>
+                {ORIGEN_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn btn-outline-secondary btn-sm"
+                onClick={fetchAllMessages}
+                disabled={loadingAllMessages}
+              >
+                <i className="bi bi-arrow-clockwise me-1"></i>
+                Actualizar
+              </button>
+            </div>
+
+            <div className="d-flex flex-wrap align-items-center gap-2">
+              <button
+                type="button"
+                className="btn btn-outline-success btn-sm"
+                onClick={handleExportMessagesCsv}
+                disabled={allMessages.length === 0}
+              >
+                <i className="bi bi-file-earmark-spreadsheet me-1"></i>
+                Exportar CSV
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline-danger btn-sm"
+                onClick={handleClearAllMessages}
+                disabled={allMessages.length === 0}
+                title="Borrar todos los mensajes de esta vista"
+              >
+                <i className="bi bi-trash me-1"></i>
+                Vaciar mensajes
+              </button>
+            </div>
+          </div>
+
+          <div className="table-responsive">
+            <table className="table table-hover align-middle mb-0 small">
+              <thead>
+                <tr>
+                  <th style={{ width: 145 }}>Fecha</th>
+                  <th>Prospecto</th>
+                  <th>Contacto</th>
+                  <th style={{ width: 100 }}>Origen</th>
+                  <th style={{ width: 120 }}>Etapa</th>
+                  <th style={{ width: 95 }}>Dirección</th>
+                  <th>Mensaje</th>
+                  <th>ctwa_clid</th>
+                  <th style={{ width: 70 }} className="text-end">
+                    Borrar
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {loadingAllMessages ? (
+                  <tr>
+                    <td colSpan={9} className="text-center text-secondary py-4">
+                      Cargando conversaciones...
+                    </td>
+                  </tr>
+                ) : allMessages.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="text-center text-secondary py-4">
+                      No hay mensajes registrados todavía.
+                    </td>
+                  </tr>
+                ) : (
+                  allMessages.map((m) => (
+                    <tr key={m.id_mensaje}>
+                      <td className="text-secondary text-nowrap">
+                        {m.fecha_mensaje
+                          ? new Date(m.fecha_mensaje).toLocaleString("es-MX")
+                          : "—"}
+                      </td>
+                      <td className="fw-semibold">{m.nombre_prospecto || "—"}</td>
+                      <td className="text-secondary">{m.contacto || "—"}</td>
+                      <td>
+                        <span className="badge bg-info bg-opacity-10 text-info text-capitalize">
+                          {m.origen}
+                        </span>
+                      </td>
+                      <td className="text-secondary">{m.etapa}</td>
+                      <td>
+                        <span
+                          className={`badge ${
+                            m.direccion === "saliente"
+                              ? "bg-primary bg-opacity-25 text-primary"
+                              : "bg-success bg-opacity-25 text-success"
+                          } text-capitalize`}
+                        >
+                          {m.direccion}
+                        </span>
+                      </td>
+                      <td style={{ maxWidth: 320 }}>{m.contenido || "—"}</td>
+                      <td className="text-secondary" style={{ maxWidth: 160 }}>
+                        <div className="text-truncate" title={m.ctwa_clid || ""}>
+                          {m.ctwa_clid ? <code>{m.ctwa_clid}</code> : "—"}
+                        </div>
+                      </td>
+                      <td className="text-end">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-danger"
+                          title="Borrar mensajes de este prospecto"
+                          onClick={() =>
+                            handleDeleteProspectMessages(
+                              m.id_prospecto,
+                              m.nombre_prospecto
+                            )
+                          }
+                        >
+                          <i className="bi bi-trash"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Modal para agregar / editar prospecto */}
       {showModal && (
@@ -915,12 +1221,29 @@ export default function CalificacionProspectos() {
                       {messagesModalProspect.origen}
                     </small>
                   </div>
-                  <button
-                    type="button"
-                    className="btn-close"
-                    aria-label="Cerrar"
-                    onClick={() => setMessagesModalProspect(null)}
-                  ></button>
+                  <div className="d-flex align-items-center gap-2">
+                    {prospectMessages.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-danger"
+                        title="Borrar mensajes de este prospecto"
+                        onClick={() =>
+                          handleDeleteProspectMessages(
+                            messagesModalProspect.id_prospecto,
+                            messagesModalProspect.nombre
+                          )
+                        }
+                      >
+                        <i className="bi bi-trash"></i>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn-close"
+                      aria-label="Cerrar"
+                      onClick={() => setMessagesModalProspect(null)}
+                    ></button>
+                  </div>
                 </div>
                 <div className="modal-body d-flex flex-column gap-2">
                   {loadingMessages ? (
