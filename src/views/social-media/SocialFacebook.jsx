@@ -45,7 +45,7 @@ function ClientAvatar({ client, size = 72, rounded = "rounded-3" }) {
 
 export default function SocialFacebook() {
   const navigate = useNavigate();
-  const { selectedClientId, isAllClients } = useClient();
+  const { clients: contextClients, selectedClientId, isAllClients } = useClient();
 
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -68,12 +68,20 @@ export default function SocialFacebook() {
       );
       setClients(data);
     } catch (error) {
-      console.error("Error cargando clientes para Facebook:", error);
-      toast.error("No se pudieron cargar los clientes de Facebook");
+      console.warn(
+        "Endpoint /social-media/facebook/clientes no disponible aún, usando fallback de clientes:",
+        error?.response?.status || error?.message
+      );
+      const baseClients = Array.isArray(contextClients) ? contextClients : [];
+      if (baseClients.length > 0) {
+        setClients(baseClients);
+      } else {
+        toast.error("No se pudieron cargar los clientes de Facebook");
+      }
     } finally {
       setLoading(false);
     }
-  }, [isAllClients, selectedClientId]);
+  }, [isAllClients, selectedClientId, contextClients]);
 
   useEffect(() => {
     fetchClients();
