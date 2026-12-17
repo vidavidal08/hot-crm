@@ -226,8 +226,16 @@ export default function SocialFacebook() {
                 >
                   <ClientAvatar client={client} size={110} rounded="rounded-4" />
                   <div
-                    className="fw-semibold small text-body text-truncate w-100"
-                    style={{ maxWidth: 140 }}
+                    className="fw-semibold small text-body text-center w-100"
+                    style={{
+                      maxWidth: 150,
+                      lineHeight: 1.25,
+                      display: "-webkit-box",
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden",
+                      wordBreak: "break-word",
+                    }}
                   >
                     {displayName}
                   </div>
