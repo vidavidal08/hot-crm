@@ -38,6 +38,12 @@ const CAMPANAS_SUBMENU = [
   { to: "/crm/campanas/google-ads", icon: "bi-google", label: "Google Ads" },
 ];
 
+const ESTRATEGIA_SUBMENU = [
+  { to: "/crm/estrategia/buyer-persona", icon: "bi-person-hearts", label: "Buyer Persona" },
+  { to: "/crm/estrategia/competencia", icon: "bi-binoculars-fill", label: "Análisis de Competencia" },
+  { to: "/crm/estrategia/pilares", icon: "bi-columns-gap", label: "Pilares de Contenido" },
+];
+
 export default function Header({
   theme,
   toggleTheme,
@@ -53,6 +59,7 @@ export default function Header({
   const isHotScannerRoute = location.pathname.startsWith("/crm/hot-scanner");
   const isSocialMediaRoute = location.pathname.startsWith("/crm/social-media");
   const isCampanasRoute = location.pathname.startsWith("/crm/campanas");
+  const isEstrategiaRoute = location.pathname.startsWith("/crm/estrategia");
 
   const [socketOnline, setSocketOnline] = useState(() => isSocketConnected());
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -60,6 +67,7 @@ export default function Header({
   const [scannerOpen, setScannerOpen] = useState(isHotScannerRoute);
   const [socialOpen, setSocialOpen] = useState(isSocialMediaRoute);
   const [campanasOpen, setCampanasOpen] = useState(isCampanasRoute);
+  const [estrategiaOpen, setEstrategiaOpen] = useState(isEstrategiaRoute);
 
   useEffect(() => {
     const handleConnect = () => setSocketOnline(true);
@@ -252,6 +260,41 @@ export default function Header({
                 <i className="bi bi-diagram-3-fill"></i>
                 <span>Mensajes y Workflow</span>
               </NavLink>
+            </li>
+
+            {/* Submenú Estrategia */}
+            <li className="nav-item">
+              <button
+                type="button"
+                className={`nav-link hot-nav-link hot-sidebar-link w-100 text-start justify-content-between border-0 bg-transparent ${
+                  isEstrategiaRoute ? "active" : ""
+                }`}
+                onClick={() => setEstrategiaOpen((prev) => !prev)}
+                aria-expanded={estrategiaOpen}
+              >
+                <span className="d-flex align-items-center gap-2">
+                  <i className="bi bi-compass-fill"></i>
+                  <span>Estrategia</span>
+                </span>
+                <i className={`bi ${estrategiaOpen ? "bi-chevron-up" : "bi-chevron-down"} small`}></i>
+              </button>
+
+              {estrategiaOpen && (
+                <ul className="nav flex-column gap-1 mt-1 ps-3">
+                  {ESTRATEGIA_SUBMENU.map((sub) => (
+                    <li className="nav-item" key={sub.to}>
+                      <NavLink
+                        className="nav-link hot-nav-link hot-sidebar-sublink"
+                        to={sub.to}
+                        onClick={closeMobile}
+                      >
+                        <i className={`bi ${sub.icon}`}></i>
+                        <span>{sub.label}</span>
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
 
             {/* Submenú Campañas (abajo de Mensajes y Workflow) */}
