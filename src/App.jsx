@@ -37,8 +37,6 @@ import CampanasGoogleAds from "./views/campanas/CampanasGoogleAds";
 import SocialFacebook from "./views/social-media/SocialFacebook";
 import SocialFacebookPublicaciones from "./views/social-media/SocialFacebookPublicaciones";
 import EstrategiaBuyerPersona from "./views/estrategia/EstrategiaBuyerPersona";
-import EstrategiaCompetencia from "./views/estrategia/EstrategiaCompetencia";
-import EstrategiaPilares from "./views/estrategia/EstrategiaPilares";
 import SocialInstagram from "./views/social-media/SocialInstagram";
 import SocialLinkedIn from "./views/social-media/SocialLinkedIn";
 import SocialTikTok from "./views/social-media/SocialTikTok";
@@ -114,8 +112,6 @@ export default function App() {
                 <Route path="/crm/social-media/facebook" element={<SocialFacebook />} />
                 <Route path="/crm/social-media/facebook/:clienteId/publicaciones" element={<SocialFacebookPublicaciones />} />
                 <Route path="/crm/estrategia/buyer-persona" element={<EstrategiaBuyerPersona />} />
-                <Route path="/crm/estrategia/competencia" element={<EstrategiaCompetencia />} />
-                <Route path="/crm/estrategia/pilares" element={<EstrategiaPilares />} />
                 <Route path="/crm/social-media/instagram" element={<SocialInstagram />} />
                 <Route path="/crm/social-media/linkedin" element={<SocialLinkedIn />} />
                 <Route path="/crm/social-media/tiktok" element={<SocialTikTok />} />

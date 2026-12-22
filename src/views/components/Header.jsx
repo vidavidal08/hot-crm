@@ -40,8 +40,6 @@ const CAMPANAS_SUBMENU = [
 
 const ESTRATEGIA_SUBMENU = [
   { to: "/crm/estrategia/buyer-persona", icon: "bi-person-hearts", label: "Buyer Persona" },
-  { to: "/crm/estrategia/competencia", icon: "bi-binoculars-fill", label: "Análisis de Competencia" },
-  { to: "/crm/estrategia/pilares", icon: "bi-columns-gap", label: "Pilares de Contenido" },
 ];
 
 export default function Header({
