@@ -46,6 +46,7 @@ import LandingFormularios from "./views/sitio-web/LandingFormularios";
 import SitioWebAnalytics from "./views/sitio-web/SitioWebAnalytics";
 import SitioWebSearchConsole from "./views/sitio-web/SitioWebSearchConsole";
 import SitioWebPageSpeed from "./views/sitio-web/SitioWebPageSpeed";
+import SitioWebGeoTracker from "./views/sitio-web/SitioWebGeoTracker";
 import Integraciones from "./views/integraciones/Integraciones";
 import Leads from "./views/leads/Leads";
 import Campaigns from "./views/campanas/Campaigns";
@@ -119,6 +120,7 @@ export default function App() {
                 <Route path="/crm/sitio-web/google-analytics" element={<SitioWebAnalytics />} />
                 <Route path="/crm/sitio-web/search-console" element={<SitioWebSearchConsole />} />
                 <Route path="/crm/sitio-web/pagespeed" element={<SitioWebPageSpeed />} />
+                <Route path="/crm/sitio-web/geo-tracker" element={<SitioWebGeoTracker />} />
                 <Route path="/crm/integraciones" element={<Integraciones />} />
                 <Route path="/crm/social-media/facebook" element={<SocialFacebook />} />
                 <Route path="/crm/social-media/facebook/:clienteId/publicaciones" element={<SocialFacebookPublicaciones />} />
