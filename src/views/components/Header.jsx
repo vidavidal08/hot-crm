@@ -35,6 +35,7 @@ const CAMPANAS_SUBMENU = [
   { to: "/crm/campanas/instagram", icon: "bi-instagram", label: "Instagram" },
   { to: "/crm/campanas/whatsapp", icon: "bi-whatsapp", label: "WhatsApp" },
   { to: "/crm/campanas/linkedin", icon: "bi-linkedin", label: "LinkedIn" },
+  { to: "/crm/campanas/tiktok", icon: "bi-tiktok", label: "TikTok" },
   { to: "/crm/campanas/google-ads", icon: "bi-google", label: "Google Ads" },
 ];
 

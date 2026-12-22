@@ -33,6 +33,7 @@ import CampanasFacebook from "./views/campanas/CampanasFacebook";
 import CampanasInstagram from "./views/campanas/CampanasInstagram";
 import CampanasWhatsApp from "./views/campanas/CampanasWhatsApp";
 import CampanasLinkedIn from "./views/campanas/CampanasLinkedIn";
+import CampanasTikTok from "./views/campanas/CampanasTikTok";
 import CampanasGoogleAds from "./views/campanas/CampanasGoogleAds";
 import SocialFacebook from "./views/social-media/SocialFacebook";
 import SocialFacebookPublicaciones from "./views/social-media/SocialFacebookPublicaciones";
@@ -132,6 +133,7 @@ export default function App() {
                 <Route path="/crm/campanas/instagram" element={<CampanasInstagram />} />
                 <Route path="/crm/campanas/whatsapp" element={<CampanasWhatsApp />} />
                 <Route path="/crm/campanas/linkedin" element={<CampanasLinkedIn />} />
+                <Route path="/crm/campanas/tiktok" element={<CampanasTikTok />} />
                 <Route path="/crm/campanas/google-ads" element={<CampanasGoogleAds />} />
                 <Route path="/crm/mensajeria" element={<Messages t={t} />} />
                 <Route path="/crm/seguimiento" element={<Tasks t={t} />} />
