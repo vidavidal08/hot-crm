@@ -583,6 +583,7 @@ export default function GenerarContenidoIA() {
           ? `Publicado en Facebook${data?.id ? ` (ID: ${data.id})` : ""}.`
           : "Publicación programada en Facebook."
       );
+      setZoomDate(null);
     } catch (err) {
       const errMsg = err.response?.data?.message || "No se pudo publicar en Facebook.";
       toast.error(Array.isArray(errMsg) ? errMsg.join(", ") : errMsg);
