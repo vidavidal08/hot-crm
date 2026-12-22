@@ -1,0 +1,670 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import toast from "react-hot-toast";
+import api from "../../services/api";
+import { useClient } from "../../context/ClientContext";
+
+const AGENT_ID = "publicador-multicanal-blogs";
+
+function toDateInputValue(date) {
+  const d = new Date(date);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function addDays(dateStr, days) {
+  const d = new Date(`${dateStr}T12:00:00`);
+  d.setDate(d.getDate() + days);
+  return toDateInputValue(d);
+}
+
+function extractPostsFromReply(replyText) {
+  if (!replyText || typeof replyText !== "string") return [];
+  const cleaned = replyText
+    .replace(/```json\s*/gi, "")
+    .replace(/```\s*/g, "")
+    .trim();
+
+  const startIdx = cleaned.indexOf("[");
+  const endIdx = cleaned.lastIndexOf("]");
+  if (startIdx !== -1 && endIdx > startIdx) {
+    try {
+      const parsed = JSON.parse(cleaned.slice(startIdx, endIdx + 1));
+      if (Array.isArray(parsed)) {
+        return parsed.map((item, idx) => ({
+          id: `post-${Date.now()}-${idx}`,
+          fecha: item.fecha || "",
+          buyer_persona: item.buyer_persona || "",
+          objetivo: item.objetivo || "",
+          hook: item.hook || "",
+          copy: item.copy || item.texto || "",
+          cta: item.cta || "",
+          hashtags: item.hashtags || "",
+          idea_visual: item.idea_visual || "",
+          estado: "borrador",
+        }));
+      }
+    } catch {
+      // Fallback to raw text below
+    }
+  }
+  return [];
+}
+
+export default function GenerarContenidoIA() {
+  const { clients, selectedClientId, setSelectedClientId } = useClient();
+
+  const resolvedClientId =
+    selectedClientId && selectedClientId !== "all"
+      ? String(selectedClientId)
+      : clients[0]?.id_cliente
+        ? String(clients[0].id_cliente)
+        : "";
+
+  const activeClient = useMemo(
+    () => clients.find((c) => String(c.id_cliente) === String(resolvedClientId)) || null,
+    [clients, resolvedClientId]
+  );
+
+  const [personas, setPersonas] = useState([]);
+  const [loadingPersonas, setLoadingPersonas] = useState(false);
+  const [selectedPersonaId, setSelectedPersonaId] = useState("all");
+  const [pageIdFacebook, setPageIdFacebook] = useState("");
+
+  const [canal, setCanal] = useState("facebook");
+  const [cantidadPosts, setCantidadPosts] = useState(3);
+  const [periodoPreset, setPeriodoPreset] = useState("1_semana"); // 1_dia | 1_semana | 1_mes | custom
+  const todayStr = useMemo(() => toDateInputValue(new Date()), []);
+  const [fechaInicio, setFechaInicio] = useState(todayStr);
+  const [fechaFin, setFechaFin] = useState(() => addDays(todayStr, 6));
+  const [temaCampana, setTemaCampana] = useState("");
+
+  const [generating, setGenerating] = useState(false);
+  const [posts, setPosts] = useState([]);
+  const [rawReply, setRawReply] = useState("");
+  const [publishingPostId, setPublishingPostId] = useState(null);
+
+  const loadClientContext = useCallback(async () => {
+    if (!resolvedClientId) {
+      setPersonas([]);
+      setPageIdFacebook("");
+      return;
+    }
+    setLoadingPersonas(true);
+    try {
+      const [bpRes, redesRes] = await Promise.allSettled([
+        api.get(`/estrategia/${resolvedClientId}/buyer-personas`),
+        api.get(`/clientes/${resolvedClientId}/redes-sociales`),
+      ]);
+      if (bpRes.status === "fulfilled") {
+        setPersonas(Array.isArray(bpRes.value.data) ? bpRes.value.data : []);
+      } else {
+        setPersonas([]);
+      }
+      if (redesRes.status === "fulfilled") {
+        setPageIdFacebook(redesRes.value.data?.page_id_facebook?.trim() || "");
+      } else {
+        setPageIdFacebook("");
+      }
+    } finally {
+      setLoadingPersonas(false);
+    }
+  }, [resolvedClientId]);
+
+  useEffect(() => {
+    setSelectedPersonaId("all");
+    setPosts([]);
+    setRawReply("");
+    loadClientContext();
+  }, [loadClientContext]);
+
+  const handlePresetChange = (preset) => {
+    setPeriodoPreset(preset);
+    if (preset === "1_dia") {
+      setFechaFin(fechaInicio);
+    } else if (preset === "1_semana") {
+      setFechaFin(addDays(fechaInicio, 6));
+    } else if (preset === "1_mes") {
+      setFechaFin(addDays(fechaInicio, 29));
+    }
+  };
+
+  const handleFechaInicioChange = (val) => {
+    setFechaInicio(val);
+    if (periodoPreset === "1_dia") {
+      setFechaFin(val);
+    } else if (periodoPreset === "1_semana") {
+      setFechaFin(addDays(val, 6));
+    } else if (periodoPreset === "1_mes") {
+      setFechaFin(addDays(val, 29));
+    }
+  };
+
+  const handleGenerate = async (e) => {
+    e.preventDefault();
+    if (!resolvedClientId) {
+      toast.error("Selecciona un cliente primero.");
+      return;
+    }
+    if (!cantidadPosts || Number(cantidadPosts) < 1) {
+      toast.error("Indica al menos 1 publicación.");
+      return;
+    }
+    if (!fechaInicio || !fechaFin || fechaFin < fechaInicio) {
+      toast.error("Verifica que el rango de fechas sea válido.");
+      return;
+    }
+
+    const targetPersonas =
+      selectedPersonaId === "all"
+        ? personas
+        : personas.filter((p) => String(p.id_buyer_persona) === String(selectedPersonaId));
+
+    const personasText =
+      targetPersonas.length > 0
+        ? targetPersonas
+            .map(
+              (p, idx) =>
+                `${idx + 1}. Perfil: ${p.nombre_perfil} | Ubicación/Demografía: ${p.edad_ubicacion || "N/A"} | Dolor: ${p.dolor_principal || "N/A"} | Objeciones: ${p.objeciones || "N/A"} | Motivadores: ${p.motivadores || "N/A"} | Promesa: ${p.promesa_valor || "N/A"}`
+            )
+            .join("\n")
+        : "Sin Buyer Personas registrados aún; apóyate en el giro general del cliente.";
+
+    const prompt = [
+      `Genera exactamente ${cantidadPosts} publicaciones para ${canal.toUpperCase()} del cliente:`,
+      `- id_cliente: ${resolvedClientId}`,
+      `- Nombre comercial: ${activeClient?.nombre_comercial || activeClient?.nombre_contacto || `Cliente #${resolvedClientId}`}`,
+      `- Periodo de publicación: del ${fechaInicio} al ${fechaFin} (distribuye las ${cantidadPosts} fechas dentro de ese rango).`,
+      temaCampana.trim() ? `- Objetivo / Campaña: ${temaCampana.trim()}` : "",
+      `- Buyer Personas objetivo:\n${personasText}`,
+      "",
+      "IMPORTANTE: Responde ÚNICAMENTE con un arreglo JSON válido (sin texto adicional fuera del JSON) con esta estructura exacta por cada publicación:",
+      `[`,
+      `  {`,
+      `    "fecha": "YYYY-MM-DD",`,
+      `    "buyer_persona": "Nombre del perfil objetivo",`,
+      `    "objetivo": "Atracción / Objeciones / Conversión",`,
+      `    "hook": "Primera frase de alto impacto",`,
+      `    "copy": "Cuerpo completo del post listo para publicar (sin repetir el hook ni hashtags si van aparte, o ya integrado)",`,
+      `    "cta": "Llamado a la acción claro",`,
+      `    "hashtags": "#tag1 #tag2 #tag3",`,
+      `    "idea_visual": "Descripción breve de imagen o video sugerido"`,
+      `  }`,
+      `]`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    setGenerating(true);
+    setPosts([]);
+    setRawReply("");
+    try {
+      const { data } = await api.post(
+        `/hermes-agentes-monitoring/hermes/agentes/${AGENT_ID}/chat`,
+        {
+          message: prompt,
+          sessionId: `gen-contenido-cli-${resolvedClientId}-${Date.now()}`,
+        }
+      );
+
+      const reply = data?.reply || data?.response || data?.message || "";
+      const parsed = extractPostsFromReply(reply);
+      if (parsed.length > 0) {
+        setPosts(parsed);
+        toast.success(`Se generaron ${parsed.length} borradores para preview.`);
+      } else {
+        setRawReply(reply || "El agente no devolvió contenido.");
+        toast.success("Respuesta recibida del agente.");
+      }
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message || "No se pudo generar el contenido con Hermes."
+      );
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const updatePostField = (postId, field, value) => {
+    setPosts((prev) =>
+      prev.map((p) => (p.id === postId ? { ...p, [field]: value } : p))
+    );
+  };
+
+  const buildFullText = (post) =>
+    [post.hook, post.copy, post.cta, post.hashtags].filter(Boolean).join("\n\n");
+
+  const handleCopyPost = async (post) => {
+    try {
+      await navigator.clipboard.writeText(buildFullText(post));
+      toast.success("Texto copiado al portapapeles.");
+    } catch {
+      toast.error("No se pudo copiar el texto.");
+    }
+  };
+
+  const handlePublishFacebook = async (post, publishNow) => {
+    const fullMessage = buildFullText(post);
+    if (!fullMessage.trim()) {
+      toast.error("El post está vacío.");
+      return;
+    }
+    if (!publishNow && !post.fecha) {
+      toast.error("Asigna una fecha válida para programar.");
+      return;
+    }
+
+    setPublishingPostId(post.id);
+    try {
+      const formData = new FormData();
+      if (pageIdFacebook) formData.append("pageId", pageIdFacebook);
+      formData.append("message", fullMessage);
+      formData.append("mediaType", "none");
+      formData.append("published", String(publishNow));
+
+      if (!publishNow && post.fecha) {
+        const scheduledDate = new Date(`${post.fecha}T10:00:00`);
+        if (scheduledDate.getTime() <= Date.now() + 10 * 60 * 1000) {
+          toast.error("Para programar en Facebook, la fecha/hora debe ser al menos 15 min en el futuro.");
+          setPublishingPostId(null);
+          return;
+        }
+        formData.append("scheduledPublishTime", scheduledDate.toISOString());
+      }
+
+      const { data } = await api.post("/meta/facebook/page/publish", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === post.id
+            ? { ...p, estado: publishNow ? "publicado" : "programado" }
+            : p
+        )
+      );
+
+      toast.success(
+        publishNow
+          ? `Publicado en Facebook${data?.id ? ` (ID: ${data.id})` : ""}.`
+          : "Publicación programada en Facebook."
+      );
+    } catch (err) {
+      const errMsg = err.response?.data?.message || "No se pudo publicar en Facebook.";
+      toast.error(Array.isArray(errMsg) ? errMsg.join(", ") : errMsg);
+    } finally {
+      setPublishingPostId(null);
+    }
+  };
+
+  return (
+    <div className="container-fluid px-3 px-lg-4 py-4">
+      <div className="hot-card p-4 mb-4">
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div>
+            <h4 className="fw-bold mb-1">
+              <i className="bi bi-magic text-warning me-2"></i>
+              Social Media — Generar Contenido IA (Hermes)
+            </h4>
+            <p className="text-secondary small mb-0">
+              Selecciona el cliente, sus Buyer Personas, la cantidad de posts y el rango de fechas para que{" "}
+              <code>publicador-multicanal-blogs</code> genere tus borradores con preview antes de publicar.
+            </p>
+          </div>
+          <span className="badge bg-warning bg-opacity-15 text-warning border border-warning border-opacity-25 px-3 py-2">
+            <i className="bi bi-robot me-1"></i>
+            Agente: Publicador Multicanal Blogs y Redes
+          </span>
+        </div>
+      </div>
+
+      <div className="row g-4">
+        {/* Columna izquierda: Configuración */}
+        <div className="col-12 col-lg-4">
+          <form onSubmit={handleGenerate} className="hot-card p-4 d-flex flex-column gap-3">
+            <div>
+              <label className="form-label small fw-semibold">Cliente *</label>
+              <select
+                className="form-select"
+                value={resolvedClientId}
+                onChange={(e) => setSelectedClientId(e.target.value)}
+              >
+                {clients.map((c) => (
+                  <option key={c.id_cliente} value={c.id_cliente}>
+                    {c.nombre_comercial || c.nombre_contacto}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <div className="d-flex align-items-center justify-content-between mb-1">
+                <label className="form-label small fw-semibold mb-0">Buyer Persona</label>
+                <Link
+                  to="/crm/estrategia/buyer-persona"
+                  className="small text-warning text-decoration-none"
+                >
+                  Gestionar
+                </Link>
+              </div>
+              <select
+                className="form-select"
+                value={selectedPersonaId}
+                onChange={(e) => setSelectedPersonaId(e.target.value)}
+                disabled={loadingPersonas}
+              >
+                <option value="all">
+                  {loadingPersonas
+                    ? "Cargando Buyer Personas..."
+                    : `Todos (${personas.length} registrados)`}
+                </option>
+                {personas.map((bp) => (
+                  <option key={bp.id_buyer_persona} value={bp.id_buyer_persona}>
+                    {bp.nombre_perfil}
+                  </option>
+                ))}
+              </select>
+              {!loadingPersonas && personas.length === 0 && (
+                <small className="text-secondary d-block mt-1">
+                  Este cliente aún no tiene Buyer Personas. Puedes agregar uno en Estrategia.
+                </small>
+              )}
+            </div>
+
+            <div>
+              <label className="form-label small fw-semibold">Canal</label>
+              <select
+                className="form-select"
+                value={canal}
+                onChange={(e) => setCanal(e.target.value)}
+              >
+                <option value="facebook">Facebook</option>
+              </select>
+              <small className="text-secondary d-block mt-1">
+                Por el momento conectado a Facebook (próximamente Instagram, TikTok y Blog).
+              </small>
+            </div>
+
+            <div>
+              <label className="form-label small fw-semibold">Cantidad de posts</label>
+              <div className="d-flex align-items-center gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={31}
+                  className="form-control"
+                  style={{ maxWidth: 100 }}
+                  value={cantidadPosts}
+                  onChange={(e) => setCantidadPosts(Number(e.target.value) || 1)}
+                />
+                {[1, 3, 5, 10].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className={`btn btn-sm ${
+                      Number(cantidadPosts) === n ? "btn-warning" : "btn-outline-secondary"
+                    }`}
+                    onClick={() => setCantidadPosts(n)}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="form-label small fw-semibold">Periodo / Fechas</label>
+              <div className="btn-group w-100 mb-2" role="group">
+                {[
+                  { id: "1_dia", label: "1 día" },
+                  { id: "1_semana", label: "1 semana" },
+                  { id: "1_mes", label: "1 mes" },
+                  { id: "custom", label: "Rango" },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`btn btn-sm ${
+                      periodoPreset === opt.id ? "btn-warning" : "btn-outline-secondary"
+                    }`}
+                    onClick={() => handlePresetChange(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <div className="row g-2">
+                <div className="col-6">
+                  <label className="form-label text-secondary mb-0" style={{ fontSize: "0.75rem" }}>
+                    Desde
+                  </label>
+                  <input
+                    type="date"
+                    className="form-control form-control-sm"
+                    value={fechaInicio}
+                    onChange={(e) => handleFechaInicioChange(e.target.value)}
+                  />
+                </div>
+                <div className="col-6">
+                  <label className="form-label text-secondary mb-0" style={{ fontSize: "0.75rem" }}>
+                    Hasta
+                  </label>
+                  <input
+                    type="date"
+                    className="form-control form-control-sm"
+                    value={fechaFin}
+                    onChange={(e) => {
+                      setPeriodoPreset("custom");
+                      setFechaFin(e.target.value);
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label className="form-label small fw-semibold">
+                Objetivo / Tema de campaña (opcional)
+              </label>
+              <textarea
+                className="form-control"
+                rows={2}
+                placeholder="Ej. Promoción del mes, atraer leads por WhatsApp..."
+                value={temaCampana}
+                onChange={(e) => setTemaCampana(e.target.value)}
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="btn btn-warning fw-semibold w-100 py-2"
+              disabled={generating || !resolvedClientId}
+            >
+              {generating ? (
+                <>
+                  <span className="spinner-border spinner-border-sm me-2" role="status"></span>
+                  Generando borradores con Hermes...
+                </>
+              ) : (
+                <>
+                  <i className="bi bi-stars me-1"></i>
+                  Generar con Hermes
+                </>
+              )}
+            </button>
+          </form>
+        </div>
+
+        {/* Columna derecha: Preview de borradores */}
+        <div className="col-12 col-lg-8">
+          <div className="hot-card p-4 h-100">
+            <div className="d-flex align-items-center justify-content-between mb-3">
+              <h5 className="fw-bold mb-0">
+                <i className="bi bi-eye text-warning me-2"></i>
+                Preview de Publicaciones
+              </h5>
+              {posts.length > 0 && (
+                <span className="badge bg-secondary bg-opacity-25 text-body">
+                  {posts.length} borradores
+                </span>
+              )}
+            </div>
+
+            {generating ? (
+              <div className="text-center text-secondary py-5">
+                <div className="spinner-border text-warning mb-3" role="status"></div>
+                <p className="mb-0">
+                  Hermes está analizando los Buyer Personas y redactando las publicaciones...
+                </p>
+              </div>
+            ) : posts.length === 0 && !rawReply ? (
+              <div className="text-center text-secondary py-5">
+                <i className="bi bi-card-text fs-1 d-block mb-2"></i>
+                <p className="mb-0">
+                  Configura los parámetros a la izquierda y da clic en{" "}
+                  <strong>Generar con Hermes</strong> para ver aquí el preview editable de cada post.
+                </p>
+              </div>
+            ) : rawReply ? (
+              <pre
+                className="p-3 rounded border border-secondary-subtle bg-body-tertiary small mb-0"
+                style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}
+              >
+                {rawReply}
+              </pre>
+            ) : (
+              <div className="d-flex flex-column gap-3">
+                {posts.map((post, idx) => (
+                  <div
+                    key={post.id}
+                    className="border border-secondary-subtle rounded-3 p-3 bg-body-tertiary bg-opacity-50"
+                  >
+                    <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                      <div className="d-flex flex-wrap align-items-center gap-2">
+                        <span className="badge bg-warning text-dark">Post #{idx + 1}</span>
+                        {post.buyer_persona && (
+                          <span className="badge bg-primary bg-opacity-15 text-primary border border-primary border-opacity-25">
+                            {post.buyer_persona}
+                          </span>
+                        )}
+                        {post.objetivo && (
+                          <span className="badge bg-secondary bg-opacity-25 text-secondary">
+                            {post.objetivo}
+                          </span>
+                        )}
+                        {post.estado !== "borrador" && (
+                          <span className="badge bg-success">
+                            {post.estado === "publicado" ? "Publicado" : "Programado"}
+                          </span>
+                        )}
+                      </div>
+                      <input
+                        type="date"
+                        className="form-control form-control-sm"
+                        style={{ width: 150 }}
+                        value={post.fecha}
+                        onChange={(e) => updatePostField(post.id, "fecha", e.target.value)}
+                      />
+                    </div>
+
+                    <div className="mb-2">
+                      <label className="form-label text-secondary mb-1" style={{ fontSize: "0.75rem" }}>
+                        Hook (gancho inicial)
+                      </label>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm fw-semibold"
+                        value={post.hook}
+                        onChange={(e) => updatePostField(post.id, "hook", e.target.value)}
+                      />
+                    </div>
+
+                    <div className="mb-2">
+                      <label className="form-label text-secondary mb-1" style={{ fontSize: "0.75rem" }}>
+                        Copy del post (editable)
+                      </label>
+                      <textarea
+                        className="form-control form-control-sm"
+                        rows={4}
+                        value={post.copy}
+                        onChange={(e) => updatePostField(post.id, "copy", e.target.value)}
+                      />
+                    </div>
+
+                    <div className="row g-2 mb-2">
+                      <div className="col-12 col-md-6">
+                        <label className="form-label text-secondary mb-1" style={{ fontSize: "0.75rem" }}>
+                          CTA
+                        </label>
+                        <input
+                          type="text"
+                          className="form-control form-control-sm"
+                          value={post.cta}
+                          onChange={(e) => updatePostField(post.id, "cta", e.target.value)}
+                        />
+                      </div>
+                      <div className="col-12 col-md-6">
+                        <label className="form-label text-secondary mb-1" style={{ fontSize: "0.75rem" }}>
+                          Hashtags
+                        </label>
+                        <input
+                          type="text"
+                          className="form-control form-control-sm"
+                          value={post.hashtags}
+                          onChange={(e) => updatePostField(post.id, "hashtags", e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    {post.idea_visual && (
+                      <div className="small text-secondary mb-3">
+                        <i className="bi bi-image me-1 text-warning"></i>
+                        <strong>Idea visual:</strong> {post.idea_visual}
+                      </div>
+                    )}
+
+                    <div className="d-flex flex-wrap justify-content-end gap-2">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary"
+                        onClick={() => handleCopyPost(post)}
+                      >
+                        <i className="bi bi-clipboard me-1"></i>
+                        Copiar
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-primary"
+                        disabled={publishingPostId === post.id}
+                        onClick={() => handlePublishFacebook(post, false)}
+                        title="Programar en Facebook para la fecha indicada a las 10:00"
+                      >
+                        <i className="bi bi-calendar-event me-1"></i>
+                        Programar en FB
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-primary"
+                        disabled={publishingPostId === post.id}
+                        onClick={() => handlePublishFacebook(post, true)}
+                      >
+                        {publishingPostId === post.id ? (
+                          <span className="spinner-border spinner-border-sm me-1" role="status"></span>
+                        ) : (
+                          <i className="bi bi-facebook me-1"></i>
+                        )}
+                        Publicar ahora en FB
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

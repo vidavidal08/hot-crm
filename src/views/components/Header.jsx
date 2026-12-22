@@ -24,6 +24,7 @@ const HOT_SCANNER_SUBMENU = [
 ];
 
 const SOCIAL_MEDIA_SUBMENU = [
+  { to: "/crm/social-media/generar-contenido", icon: "bi-magic", label: "Generar Contenido IA (Hermes)" },
   { to: "/crm/social-media/facebook", icon: "bi-facebook", label: "Facebook" },
   { to: "/crm/social-media/instagram", icon: "bi-instagram", label: "Instagram" },
   { to: "/crm/social-media/linkedin", icon: "bi-linkedin", label: "LinkedIn" },

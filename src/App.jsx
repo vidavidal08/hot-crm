@@ -37,6 +37,7 @@ import CampanasTikTok from "./views/campanas/CampanasTikTok";
 import CampanasGoogleAds from "./views/campanas/CampanasGoogleAds";
 import SocialFacebook from "./views/social-media/SocialFacebook";
 import SocialFacebookPublicaciones from "./views/social-media/SocialFacebookPublicaciones";
+import GenerarContenidoIA from "./views/social-media/GenerarContenidoIA";
 import EstrategiaBuyerPersona from "./views/estrategia/EstrategiaBuyerPersona";
 import SocialInstagram from "./views/social-media/SocialInstagram";
 import SocialLinkedIn from "./views/social-media/SocialLinkedIn";
@@ -122,6 +123,7 @@ export default function App() {
                 <Route path="/crm/sitio-web/pagespeed" element={<SitioWebPageSpeed />} />
                 <Route path="/crm/sitio-web/geo-tracker" element={<SitioWebGeoTracker />} />
                 <Route path="/crm/integraciones" element={<Integraciones />} />
+                <Route path="/crm/social-media/generar-contenido" element={<GenerarContenidoIA />} />
                 <Route path="/crm/social-media/facebook" element={<SocialFacebook />} />
                 <Route path="/crm/social-media/facebook/:clienteId/publicaciones" element={<SocialFacebookPublicaciones />} />
                 <Route path="/crm/estrategia/buyer-persona" element={<EstrategiaBuyerPersona />} />
