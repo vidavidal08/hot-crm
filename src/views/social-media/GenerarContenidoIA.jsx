@@ -73,6 +73,22 @@ function buildCalendarGrid(year, month) {
   return cells;
 }
 
+function toTimeInputValue(horaStr) {
+  if (!horaStr || typeof horaStr !== "string") return "10:00";
+  const match = horaStr.trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return "10:00";
+  return `${match[1].padStart(2, "0")}:${match[2]}`;
+}
+
+function toDbTimeValue(horaStr) {
+  return `${toTimeInputValue(horaStr)}:00`;
+}
+
+function getNowTimeHHMM() {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
+
 function mapDbRowToPost(row) {
   return {
     id: `db-${row.id_publicacion}`,
@@ -80,6 +96,7 @@ function mapDbRowToPost(row) {
     id_buyer_persona: row.id_buyer_persona ?? null,
     canal: (row.canal || "facebook").toLowerCase(),
     fecha: row.fecha_programada || "",
+    hora: toTimeInputValue(row.hora_programada),
     buyer_persona: row.buyer_persona_nombre || "General",
     objetivo: row.clasificacion || "Atracción",
     titulo: row.titulo || "",
@@ -110,13 +127,14 @@ function extractPostsFromReply(replyText, defaultCanal, defaultObjetivo, default
           id: `tmp-${Date.now()}-${idx}`,
           canal: (item.canal || defaultCanal || "facebook").toLowerCase(),
           fecha: item.fecha || "",
+          hora: toTimeInputValue(item.hora || item.hora_programada),
           buyer_persona: item.buyer_persona || defaultBuyerPersona || "General",
           objetivo: item.objetivo || (defaultObjetivo !== "mixto" ? defaultObjetivo : "Atracción"),
           titulo: item.titulo || (item.hook ? String(item.hook).slice(0, 120) : ""),
           hook: item.hook || "",
           copy: item.copy || item.texto || "",
           cta: item.cta || "",
-          hashtags: item.hashtags || "",
+          hashtags: Array.isArray(item.hashtags) ? item.hashtags.join(" ") : item.hashtags || "",
           idea_visual: item.idea_visual || "",
           estado: "borrador",
         }));
@@ -155,6 +173,8 @@ export default function GenerarContenidoIA() {
   const todayStr = useMemo(() => toDateInputValue(new Date()), []);
   const [fechaInicio, setFechaInicio] = useState(todayStr);
   const [fechaFin, setFechaFin] = useState(() => addDays(todayStr, 6));
+  const [horarioModo, setHorarioModo] = useState("agente"); // ahora | manual | agente
+  const [horaManual, setHoraManual] = useState("10:00");
   const [temaCampana, setTemaCampana] = useState("");
 
   const [generating, setGenerating] = useState(false);
@@ -313,11 +333,20 @@ export default function GenerarContenidoIA() {
           .join("\n")
         : "Categoría General: presentar el negocio, sus servicios principales, beneficios y llamado a la acción claro (sin Buyer Persona específico).";
 
+    const horaAhora = getNowTimeHHMM();
+    const horarioInstruction =
+      horarioModo === "ahora"
+        ? `- Horario de publicación: Justo ahora (${horaAhora} hrs, formato 24h) para hoy ${todayStr}.`
+        : horarioModo === "manual"
+          ? `- Horario de publicación obligatorio: ${horaManual} hrs (formato 24h) en todas las publicaciones.`
+          : `- Horario de publicación: elige tú las horas estratégicas óptimas (formato 24h "HH:MM") según el canal (${canal.toUpperCase()}) y el Buyer Persona.`;
+
     const prompt = [
       `Genera exactamente ${cantidadPosts} publicaciones para ${canal.toUpperCase()} del cliente:`,
       `- id_cliente: ${resolvedClientId}`,
       `- Nombre comercial: ${activeClient?.nombre_comercial || activeClient?.nombre_contacto || `Cliente #${resolvedClientId}`}`,
       `- Periodo de publicación: del ${fechaInicio} al ${fechaFin} (distribuye las ${cantidadPosts} fechas dentro de ese rango).`,
+      horarioInstruction,
       tipoObjetivo !== "mixto"
         ? `- Clasificación / Tipo de contenido obligatorio: ${tipoObjetivo} (enfoca todas las publicaciones en "${tipoObjetivo}").`
         : `- Clasificación / Tipo de contenido: distribuye entre Atracción, Objeciones y Conversión.`,
@@ -328,6 +357,7 @@ export default function GenerarContenidoIA() {
       `[`,
       `  {`,
       `    "fecha": "YYYY-MM-DD",`,
+      `    "hora": "HH:MM",`,
       `    "buyer_persona": "${defaultBuyerName}",`,
       `    "objetivo": "Atracción / Objeciones / Conversión",`,
       `    "hook": "Primera frase de alto impacto",`,
@@ -365,7 +395,18 @@ export default function GenerarContenidoIA() {
             id_buyer_persona: matchedPersona?.id_buyer_persona ?? null,
             canal: item.canal || canal,
             clasificacion: item.objetivo || (tipoObjetivo !== "mixto" ? tipoObjetivo : "Atracción"),
-            fecha_programada: /^\d{4}-\d{2}-\d{2}$/.test(item.fecha) ? item.fecha : fechaInicio,
+            fecha_programada:
+              horarioModo === "ahora"
+                ? todayStr
+                : /^\d{4}-\d{2}-\d{2}$/.test(item.fecha)
+                  ? item.fecha
+                  : fechaInicio,
+            hora_programada:
+              horarioModo === "ahora"
+                ? toDbTimeValue(horaAhora)
+                : horarioModo === "manual"
+                  ? toDbTimeValue(horaManual)
+                  : toDbTimeValue(item.hora),
             buyer_persona_nombre: item.buyer_persona || defaultBuyerName,
             titulo: item.titulo || item.hook?.slice(0, 120) || "",
             hook: item.hook,
@@ -419,6 +460,7 @@ export default function GenerarContenidoIA() {
         `/publicaciones-calendario/${resolvedClientId}/${post.id_publicacion}`,
         {
           fecha_programada: post.fecha,
+          hora_programada: toDbTimeValue(post.hora),
           clasificacion: post.objetivo,
           buyer_persona_nombre: post.buyer_persona,
           titulo: post.hook?.slice(0, 120) || post.titulo || "",
@@ -486,7 +528,8 @@ export default function GenerarContenidoIA() {
       formData.append("published", String(publishNow));
 
       if (!publishNow && post.fecha) {
-        const scheduledDate = new Date(`${post.fecha}T10:00:00`);
+        const horaUso = toTimeInputValue(post.hora);
+        const scheduledDate = new Date(`${post.fecha}T${horaUso}:00`);
         if (scheduledDate.getTime() <= Date.now() + 10 * 60 * 1000) {
           toast.error(
             "Para programar en Facebook, la fecha/hora debe ser al menos 15 min en el futuro."
@@ -507,6 +550,7 @@ export default function GenerarContenidoIA() {
           `/publicaciones-calendario/${resolvedClientId}/${post.id_publicacion}`,
           {
             fecha_programada: post.fecha,
+            hora_programada: toDbTimeValue(post.hora),
             hook: post.hook,
             copy: post.copy,
             cta: post.cta,
@@ -564,14 +608,23 @@ export default function GenerarContenidoIA() {
               </span>
             )}
           </div>
-          <input
-            type="date"
-            min={todayStr}
-            className="form-control form-control-sm"
-            style={{ width: 150 }}
-            value={post.fecha}
-            onChange={(e) => updatePostField(post.id, "fecha", e.target.value)}
-          />
+          <div className="d-flex align-items-center gap-2">
+            <input
+              type="date"
+              min={todayStr}
+              className="form-control form-control-sm"
+              style={{ width: 145 }}
+              value={post.fecha}
+              onChange={(e) => updatePostField(post.id, "fecha", e.target.value)}
+            />
+            <input
+              type="time"
+              className="form-control form-control-sm"
+              style={{ width: 110 }}
+              value={post.hora || "10:00"}
+              onChange={(e) => updatePostField(post.id, "hora", e.target.value)}
+            />
+          </div>
         </div>
 
         <div className="mb-2">
@@ -665,7 +718,7 @@ export default function GenerarContenidoIA() {
               className="btn btn-sm btn-outline-primary"
               disabled={publishingPostId === post.id}
               onClick={() => handlePublishFacebook(post, false)}
-              title="Programar en Facebook para la fecha indicada a las 10:00"
+              title={`Programar en Facebook para ${post.fecha || "la fecha"} a las ${post.hora || "10:00"}`}
             >
               <i className="bi bi-calendar-event me-1"></i>
               Programar en FB
@@ -863,6 +916,48 @@ export default function GenerarContenidoIA() {
                   <i className="bi bi-calendar-range me-1 text-warning"></i>
                   Del <strong>{formatFechaEs(fechaInicio)}</strong> al{" "}
                   <strong>{formatFechaEs(fechaFin)}</strong>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="form-label small fw-semibold">Horario de publicación</label>
+              <div className="btn-group w-100 mb-2" role="group">
+                {[
+                  { id: "ahora", label: "Justo ahora" },
+                  { id: "manual", label: "Elegir hora" },
+                  { id: "agente", label: "Decide el agente" },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`btn btn-sm ${
+                      horarioModo === opt.id ? "btn-warning" : "btn-outline-secondary"
+                    }`}
+                    onClick={() => setHorarioModo(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {horarioModo === "manual" ? (
+                <input
+                  type="time"
+                  className="form-control form-control-sm"
+                  style={{ maxWidth: 150 }}
+                  value={horaManual}
+                  onChange={(e) => setHoraManual(e.target.value || "10:00")}
+                />
+              ) : horarioModo === "ahora" ? (
+                <div className="small text-secondary">
+                  <i className="bi bi-clock me-1 text-warning"></i>
+                  Se asignará la fecha de hoy y la hora actual al generar.
+                </div>
+              ) : (
+                <div className="small text-secondary">
+                  <i className="bi bi-stars me-1 text-warning"></i>
+                  El agente elegirá las horas estratégicas según el canal y buyer persona.
                 </div>
               )}
             </div>
