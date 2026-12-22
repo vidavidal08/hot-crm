@@ -497,3 +497,130 @@ thead .hot-sticky-col {
   height: 72px;
   opacity: 1;
 }
+
+/* ============================================================
+   ESTÁNDAR GLOBAL DE BOTONES (Modo Dark y Modo Light)
+   Todos los botones (incluidos outline) con relleno sólido y letra blanca
+   ============================================================ */
+[data-bs-theme="dark"] .btn-primary,
+[data-bs-theme="light"] .btn-primary,
+[data-bs-theme="dark"] .btn-outline-primary,
+[data-bs-theme="light"] .btn-outline-primary {
+  --bs-btn-color: #ffffff;
+  --bs-btn-bg: #2563eb;
+  --bs-btn-border-color: #2563eb;
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: #1d4ed8;
+  --bs-btn-hover-border-color: #1d4ed8;
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: #1e40af;
+  --bs-btn-active-border-color: #1e40af;
+  --bs-btn-disabled-color: #ffffff;
+  --bs-btn-disabled-bg: #2563eb;
+  --bs-btn-disabled-border-color: #2563eb;
+}
+
+[data-bs-theme="dark"] .btn-secondary,
+[data-bs-theme="light"] .btn-secondary,
+[data-bs-theme="dark"] .btn-outline-secondary,
+[data-bs-theme="light"] .btn-outline-secondary {
+  --bs-btn-color: #ffffff;
+  --bs-btn-bg: #475569;
+  --bs-btn-border-color: #475569;
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: #334155;
+  --bs-btn-hover-border-color: #334155;
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: #1e293b;
+  --bs-btn-active-border-color: #1e293b;
+  --bs-btn-disabled-color: #ffffff;
+  --bs-btn-disabled-bg: #475569;
+  --bs-btn-disabled-border-color: #475569;
+}
+
+[data-bs-theme="dark"] .btn-success,
+[data-bs-theme="light"] .btn-success,
+[data-bs-theme="dark"] .btn-outline-success,
+[data-bs-theme="light"] .btn-outline-success {
+  --bs-btn-color: #ffffff;
+  --bs-btn-bg: #16a34a;
+  --bs-btn-border-color: #16a34a;
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: #15803d;
+  --bs-btn-hover-border-color: #15803d;
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: #166534;
+  --bs-btn-active-border-color: #166534;
+  --bs-btn-disabled-color: #ffffff;
+  --bs-btn-disabled-bg: #16a34a;
+  --bs-btn-disabled-border-color: #16a34a;
+}
+
+[data-bs-theme="dark"] .btn-danger,
+[data-bs-theme="light"] .btn-danger,
+[data-bs-theme="dark"] .btn-outline-danger,
+[data-bs-theme="light"] .btn-outline-danger {
+  --bs-btn-color: #ffffff;
+  --bs-btn-bg: #e11d48;
+  --bs-btn-border-color: #e11d48;
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: #be123c;
+  --bs-btn-hover-border-color: #be123c;
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: #9f1239;
+  --bs-btn-active-border-color: #9f1239;
+  --bs-btn-disabled-color: #ffffff;
+  --bs-btn-disabled-bg: #e11d48;
+  --bs-btn-disabled-border-color: #e11d48;
+}
+
+[data-bs-theme="dark"] .btn-warning,
+[data-bs-theme="light"] .btn-warning,
+[data-bs-theme="dark"] .btn-outline-warning,
+[data-bs-theme="light"] .btn-outline-warning {
+  --bs-btn-color: #ffffff;
+  --bs-btn-bg: #d97706;
+  --bs-btn-border-color: #d97706;
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: #b45309;
+  --bs-btn-hover-border-color: #b45309;
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: #92400e;
+  --bs-btn-active-border-color: #92400e;
+  --bs-btn-disabled-color: #ffffff;
+  --bs-btn-disabled-bg: #d97706;
+  --bs-btn-disabled-border-color: #d97706;
+}
+
+[data-bs-theme="dark"] .btn-info,
+[data-bs-theme="light"] .btn-info,
+[data-bs-theme="dark"] .btn-outline-info,
+[data-bs-theme="light"] .btn-outline-info {
+  --bs-btn-color: #ffffff;
+  --bs-btn-bg: #0284c7;
+  --bs-btn-border-color: #0284c7;
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: #0369a1;
+  --bs-btn-hover-border-color: #0369a1;
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: #075985;
+  --bs-btn-active-border-color: #075985;
+  --bs-btn-disabled-color: #ffffff;
+  --bs-btn-disabled-bg: #0284c7;
+  --bs-btn-disabled-border-color: #0284c7;
+}
+
+[data-bs-theme="dark"] .btn-dark,
+[data-bs-theme="light"] .btn-dark,
+[data-bs-theme="dark"] .btn-outline-dark,
+[data-bs-theme="light"] .btn-outline-dark {
+  --bs-btn-color: #ffffff;
+  --bs-btn-bg: #1e293b;
+  --bs-btn-border-color: #334155;
+  --bs-btn-hover-color: #ffffff;
+  --bs-btn-hover-bg: #0f172a;
+  --bs-btn-hover-border-color: #475569;
+  --bs-btn-active-color: #ffffff;
+  --bs-btn-active-bg: #020617;
+  --bs-btn-active-border-color: #475569;
+}

@@ -645,7 +645,7 @@ export default function GenerarContenidoIA() {
           </label>
           <textarea
             className="form-control form-control-sm"
-            rows={4}
+            rows={8}
             value={post.copy}
             onChange={(e) => updatePostField(post.id, "copy", e.target.value)}
           />
@@ -686,7 +686,7 @@ export default function GenerarContenidoIA() {
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
           <button
             type="button"
-            className="btn btn-sm btn-outline-danger"
+            className="btn btn-sm btn-danger"
             onClick={() => handleDeletePost(post)}
           >
             <i className="bi bi-trash me-1"></i>
@@ -697,7 +697,7 @@ export default function GenerarContenidoIA() {
             {post.id_publicacion && (
               <button
                 type="button"
-                className="btn btn-sm btn-outline-warning"
+                className="btn btn-sm btn-warning"
                 disabled={savingPostId === post.id}
                 onClick={() => handleSavePostChanges(post)}
               >
@@ -707,7 +707,7 @@ export default function GenerarContenidoIA() {
             )}
             <button
               type="button"
-              className="btn btn-sm btn-outline-secondary"
+              className="btn btn-sm btn-secondary"
               onClick={() => handleCopyPost(post)}
             >
               <i className="bi bi-clipboard me-1"></i>
@@ -715,7 +715,7 @@ export default function GenerarContenidoIA() {
             </button>
             <button
               type="button"
-              className="btn btn-sm btn-outline-primary"
+              className="btn btn-sm btn-info"
               disabled={publishingPostId === post.id}
               onClick={() => handlePublishFacebook(post, false)}
               title={`Programar en Facebook para ${post.fecha || "la fecha"} a las ${post.hora || "10:00"}`}
@@ -1219,7 +1219,8 @@ export default function GenerarContenidoIA() {
           onClick={() => setZoomDate(null)}
         >
           <div
-            className="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"
+            className="modal-dialog modal-xl modal-fullscreen-lg-down modal-dialog-centered modal-dialog-scrollable"
+            style={{ maxWidth: "min(1180px, 94vw)" }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-content">
