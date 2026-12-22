@@ -42,6 +42,8 @@ import SocialInstagram from "./views/social-media/SocialInstagram";
 import SocialLinkedIn from "./views/social-media/SocialLinkedIn";
 import SocialTikTok from "./views/social-media/SocialTikTok";
 import SitioWeb from "./views/sitio-web/SitioWeb";
+import LandingFormularios from "./views/sitio-web/LandingFormularios";
+import Integraciones from "./views/integraciones/Integraciones";
 import Leads from "./views/leads/Leads";
 import Campaigns from "./views/campanas/Campaigns";
 import Messages from "./views/mensajeria/Messages";
@@ -110,6 +112,8 @@ export default function App() {
                 <Route path="/crm/hot-scanner/linkedin" element={<HotScannerLinkedIn />} />
                 <Route path="/crm/hot-scanner/apollo" element={<HotScannerApollo />} />
                 <Route path="/crm/sitio-web" element={<SitioWeb />} />
+                <Route path="/crm/sitio-web/landing-formularios" element={<LandingFormularios />} />
+                <Route path="/crm/integraciones" element={<Integraciones />} />
                 <Route path="/crm/social-media/facebook" element={<SocialFacebook />} />
                 <Route path="/crm/social-media/facebook/:clienteId/publicaciones" element={<SocialFacebookPublicaciones />} />
                 <Route path="/crm/estrategia/buyer-persona" element={<EstrategiaBuyerPersona />} />

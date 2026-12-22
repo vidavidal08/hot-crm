@@ -43,6 +43,11 @@ const ESTRATEGIA_SUBMENU = [
   { to: "/crm/estrategia/buyer-persona", icon: "bi-person-hearts", label: "Buyer Persona" },
 ];
 
+const SITIO_WEB_SUBMENU = [
+  { to: "/crm/sitio-web/landing-formularios", icon: "bi-ui-checks-grid", label: "Landing Page / Formularios" },
+  { to: "/crm/sitio-web", icon: "bi-globe2", label: "Ver Sitio Web", end: true },
+];
+
 export default function Header({
   theme,
   toggleTheme,
@@ -59,6 +64,7 @@ export default function Header({
   const isSocialMediaRoute = location.pathname.startsWith("/crm/social-media");
   const isCampanasRoute = location.pathname.startsWith("/crm/campanas");
   const isEstrategiaRoute = location.pathname.startsWith("/crm/estrategia");
+  const isSitioWebRoute = location.pathname.startsWith("/crm/sitio-web");
 
   const [socketOnline, setSocketOnline] = useState(() => isSocketConnected());
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -67,6 +73,7 @@ export default function Header({
   const [socialOpen, setSocialOpen] = useState(isSocialMediaRoute);
   const [campanasOpen, setCampanasOpen] = useState(isCampanasRoute);
   const [estrategiaOpen, setEstrategiaOpen] = useState(isEstrategiaRoute);
+  const [sitioWebOpen, setSitioWebOpen] = useState(isSitioWebRoute);
 
   useEffect(() => {
     const handleConnect = () => setSocketOnline(true);
@@ -96,6 +103,10 @@ export default function Header({
   useEffect(() => {
     if (isCampanasRoute) setCampanasOpen(true);
   }, [isCampanasRoute]);
+
+  useEffect(() => {
+    if (isSitioWebRoute) setSitioWebOpen(true);
+  }, [isSitioWebRoute]);
 
   const closeMobile = () => setMobileOpen(false);
 
@@ -366,15 +377,51 @@ export default function Header({
               )}
             </li>
 
-            {/* Sitio Web arriba de Social Media */}
+            {/* Submenú Sitio Web arriba de Social Media */}
+            <li className="nav-item">
+              <button
+                type="button"
+                className={`nav-link hot-nav-link hot-sidebar-link w-100 text-start justify-content-between border-0 bg-transparent ${
+                  isSitioWebRoute ? "active" : ""
+                }`}
+                onClick={() => setSitioWebOpen((prev) => !prev)}
+                aria-expanded={sitioWebOpen}
+              >
+                <span className="d-flex align-items-center gap-2">
+                  <i className="bi bi-globe2"></i>
+                  <span>{t.website}</span>
+                </span>
+                <i className={`bi ${sitioWebOpen ? "bi-chevron-up" : "bi-chevron-down"} small`}></i>
+              </button>
+
+              {sitioWebOpen && (
+                <ul className="nav flex-column gap-1 mt-1 ps-3">
+                  {SITIO_WEB_SUBMENU.map((sub) => (
+                    <li className="nav-item" key={sub.to}>
+                      <NavLink
+                        className="nav-link hot-nav-link hot-sidebar-sublink"
+                        to={sub.to}
+                        end={Boolean(sub.end)}
+                        onClick={closeMobile}
+                      >
+                        <i className={`bi ${sub.icon}`}></i>
+                        <span>{sub.label}</span>
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+
+            {/* Integraciones */}
             <li className="nav-item">
               <NavLink
                 className="nav-link hot-nav-link hot-sidebar-link"
-                to="/crm/sitio-web"
+                to="/crm/integraciones"
                 onClick={closeMobile}
               >
-                <i className="bi bi-globe2"></i>
-                <span>{t.website}</span>
+                <i className="bi bi-plug-fill"></i>
+                <span>Integraciones</span>
               </NavLink>
             </li>
 
