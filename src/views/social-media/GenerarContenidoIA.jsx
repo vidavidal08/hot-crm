@@ -21,6 +21,14 @@ const MONTH_NAMES = [
   "Diciembre",
 ];
 
+const CHANNEL_META = {
+  facebook: { label: "Facebook", short: "FB", icon: "bi-facebook", badgeClass: "bg-primary text-white" },
+  instagram: { label: "Instagram", short: "IG", icon: "bi-instagram", badgeClass: "bg-danger text-white" },
+  linkedin: { label: "LinkedIn", short: "in", icon: "bi-linkedin", badgeClass: "bg-info text-dark" },
+  tiktok: { label: "TikTok", short: "TT", icon: "bi-tiktok", badgeClass: "bg-dark text-white border border-secondary" },
+  blog: { label: "Blog SEO/GEO", short: "Blog", icon: "bi-journal-richtext", badgeClass: "bg-warning text-dark" },
+};
+
 function toDateInputValue(date) {
   const d = new Date(date);
   const year = d.getFullYear();
@@ -48,7 +56,6 @@ function formatFechaEs(dateStr) {
 function buildCalendarGrid(year, month) {
   const firstDay = new Date(year, month, 1);
   const lastDay = new Date(year, month + 1, 0);
-  // Lunes = 0 ... Domingo = 6
   const startOffset = (firstDay.getDay() + 6) % 7;
   const totalDays = lastDay.getDate();
 
@@ -66,7 +73,27 @@ function buildCalendarGrid(year, month) {
   return cells;
 }
 
-function extractPostsFromReply(replyText) {
+function mapDbRowToPost(row) {
+  return {
+    id: `db-${row.id_publicacion}`,
+    id_publicacion: row.id_publicacion,
+    id_buyer_persona: row.id_buyer_persona ?? null,
+    canal: (row.canal || "facebook").toLowerCase(),
+    fecha: row.fecha_programada || "",
+    buyer_persona: row.buyer_persona_nombre || "General",
+    objetivo: row.clasificacion || "Atracción",
+    titulo: row.titulo || "",
+    hook: row.hook || "",
+    copy: row.copy || "",
+    cta: row.cta || "",
+    hashtags: row.hashtags || "",
+    idea_visual: row.idea_visual || "",
+    estado: row.estado || "borrador",
+    external_post_id: row.external_post_id || null,
+  };
+}
+
+function extractPostsFromReply(replyText, defaultCanal, defaultObjetivo, defaultBuyerPersona) {
   if (!replyText || typeof replyText !== "string") return [];
   const cleaned = replyText
     .replace(/```json\s*/gi, "")
@@ -80,10 +107,12 @@ function extractPostsFromReply(replyText) {
       const parsed = JSON.parse(cleaned.slice(startIdx, endIdx + 1));
       if (Array.isArray(parsed)) {
         return parsed.map((item, idx) => ({
-          id: `post-${Date.now()}-${idx}`,
+          id: `tmp-${Date.now()}-${idx}`,
+          canal: (item.canal || defaultCanal || "facebook").toLowerCase(),
           fecha: item.fecha || "",
-          buyer_persona: item.buyer_persona || "",
-          objetivo: item.objetivo || "",
+          buyer_persona: item.buyer_persona || defaultBuyerPersona || "General",
+          objetivo: item.objetivo || (defaultObjetivo !== "mixto" ? defaultObjetivo : "Atracción"),
+          titulo: item.titulo || (item.hook ? String(item.hook).slice(0, 120) : ""),
           hook: item.hook || "",
           copy: item.copy || item.texto || "",
           cta: item.cta || "",
@@ -115,8 +144,8 @@ export default function GenerarContenidoIA() {
   );
 
   const [personas, setPersonas] = useState([]);
-  const [loadingPersonas, setLoadingPersonas] = useState(false);
-  const [selectedPersonaId, setSelectedPersonaId] = useState("all");
+  const [loadingContext, setLoadingContext] = useState(false);
+  const [selectedPersonaId, setSelectedPersonaId] = useState("general");
   const [pageIdFacebook, setPageIdFacebook] = useState("");
 
   const [canal, setCanal] = useState("facebook");
@@ -132,16 +161,12 @@ export default function GenerarContenidoIA() {
   const [posts, setPosts] = useState([]);
   const [rawReply, setRawReply] = useState("");
   const [publishingPostId, setPublishingPostId] = useState(null);
+  const [savingPostId, setSavingPostId] = useState(null);
 
   const [viewMode, setViewMode] = useState("calendar"); // calendar | list
   const [calYear, setCalYear] = useState(() => new Date().getFullYear());
   const [calMonth, setCalMonth] = useState(() => new Date().getMonth());
-  const [selectedPostId, setSelectedPostId] = useState(null);
-
-  const selectedPost = useMemo(
-    () => posts.find((p) => p.id === selectedPostId) || null,
-    [posts, selectedPostId]
-  );
+  const [zoomDate, setZoomDate] = useState(null);
 
   const calendarCells = useMemo(
     () => buildCalendarGrid(calYear, calMonth),
@@ -158,38 +183,55 @@ export default function GenerarContenidoIA() {
     return map;
   }, [posts]);
 
+  const zoomDayPosts = useMemo(
+    () => (zoomDate ? postsByDate[zoomDate] || [] : []),
+    [zoomDate, postsByDate]
+  );
+
   const loadClientContext = useCallback(async () => {
     if (!resolvedClientId) {
       setPersonas([]);
       setPageIdFacebook("");
+      setPosts([]);
       return;
     }
-    setLoadingPersonas(true);
+    setLoadingContext(true);
     try {
-      const [bpRes, redesRes] = await Promise.allSettled([
+      const [bpRes, redesRes, calRes] = await Promise.allSettled([
         api.get(`/estrategia/${resolvedClientId}/buyer-personas`),
         api.get(`/clientes/${resolvedClientId}/redes-sociales`),
+        api.get(`/publicaciones-calendario/${resolvedClientId}`),
       ]);
+
       if (bpRes.status === "fulfilled") {
-        setPersonas(Array.isArray(bpRes.value.data) ? bpRes.value.data : []);
+        const list = Array.isArray(bpRes.value.data) ? bpRes.value.data : [];
+        setPersonas(list);
+        setSelectedPersonaId(list.length > 0 ? "all" : "general");
       } else {
         setPersonas([]);
+        setSelectedPersonaId("general");
       }
+
       if (redesRes.status === "fulfilled") {
         setPageIdFacebook(redesRes.value.data?.page_id_facebook?.trim() || "");
       } else {
         setPageIdFacebook("");
       }
+
+      if (calRes.status === "fulfilled") {
+        const rows = Array.isArray(calRes.value.data) ? calRes.value.data : [];
+        setPosts(rows.map(mapDbRowToPost));
+      } else {
+        setPosts([]);
+      }
     } finally {
-      setLoadingPersonas(false);
+      setLoadingContext(false);
     }
   }, [resolvedClientId]);
 
   useEffect(() => {
-    setSelectedPersonaId("all");
-    setPosts([]);
     setRawReply("");
-    setSelectedPostId(null);
+    setZoomDate(null);
     loadClientContext();
   }, [loadClientContext]);
 
@@ -247,20 +289,29 @@ export default function GenerarContenidoIA() {
       return;
     }
 
+    const isGeneral = selectedPersonaId === "general";
     const targetPersonas =
-      selectedPersonaId === "all"
-        ? personas
-        : personas.filter((p) => String(p.id_buyer_persona) === String(selectedPersonaId));
+      isGeneral
+        ? []
+        : selectedPersonaId === "all"
+          ? personas
+          : personas.filter((p) => String(p.id_buyer_persona) === String(selectedPersonaId));
+
+    const defaultBuyerName = isGeneral
+      ? "General"
+      : targetPersonas.length === 1
+        ? targetPersonas[0].nombre_perfil
+        : "General";
 
     const personasText =
       targetPersonas.length > 0
         ? targetPersonas
-          .map(
-            (p, idx) =>
-              `${idx + 1}. Perfil: ${p.nombre_perfil} | Ubicación/Demografía: ${p.edad_ubicacion || "N/A"} | Dolor: ${p.dolor_principal || "N/A"} | Objeciones: ${p.objeciones || "N/A"} | Motivadores: ${p.motivadores || "N/A"} | Promesa: ${p.promesa_valor || "N/A"}`
-          )
-          .join("\n")
-        : "Sin Buyer Personas registrados aún; apóyate en el giro general del cliente.";
+            .map(
+              (p, idx) =>
+                `${idx + 1}. Perfil: ${p.nombre_perfil} | Ubicación/Demografía: ${p.edad_ubicacion || "N/A"} | Dolor: ${p.dolor_principal || "N/A"} | Objeciones: ${p.objeciones || "N/A"} | Motivadores: ${p.motivadores || "N/A"} | Promesa: ${p.promesa_valor || "N/A"}`
+            )
+            .join("\n")
+        : "Categoría General: presentar el negocio, sus servicios principales, beneficios y llamado a la acción claro (sin Buyer Persona específico).";
 
     const prompt = [
       `Genera exactamente ${cantidadPosts} publicaciones para ${canal.toUpperCase()} del cliente:`,
@@ -277,7 +328,7 @@ export default function GenerarContenidoIA() {
       `[`,
       `  {`,
       `    "fecha": "YYYY-MM-DD",`,
-      `    "buyer_persona": "Nombre del perfil objetivo",`,
+      `    "buyer_persona": "${defaultBuyerName}",`,
       `    "objetivo": "Atracción / Objeciones / Conversión",`,
       `    "hook": "Primera frase de alto impacto",`,
       `    "copy": "Cuerpo completo del post listo para publicar",`,
@@ -291,9 +342,7 @@ export default function GenerarContenidoIA() {
       .join("\n");
 
     setGenerating(true);
-    setPosts([]);
     setRawReply("");
-    setSelectedPostId(null);
     try {
       const { data } = await api.post(
         `/hermes-agentes-monitoring/hermes/agentes/${AGENT_ID}/chat`,
@@ -304,16 +353,45 @@ export default function GenerarContenidoIA() {
       );
 
       const reply = data?.reply || data?.response || data?.message || "";
-      const parsed = extractPostsFromReply(reply);
+      const parsed = extractPostsFromReply(reply, canal, tipoObjetivo, defaultBuyerName);
+
       if (parsed.length > 0) {
-        setPosts(parsed);
-        const firstDate = parsed[0]?.fecha;
+        const itemsToSave = parsed.map((item) => {
+          const matchedPersona = personas.find(
+            (bp) =>
+              bp.nombre_perfil?.toLowerCase() === item.buyer_persona?.toLowerCase()
+          );
+          return {
+            id_buyer_persona: matchedPersona?.id_buyer_persona ?? null,
+            canal: item.canal || canal,
+            clasificacion: item.objetivo || (tipoObjetivo !== "mixto" ? tipoObjetivo : "Atracción"),
+            fecha_programada: /^\d{4}-\d{2}-\d{2}$/.test(item.fecha) ? item.fecha : fechaInicio,
+            buyer_persona_nombre: item.buyer_persona || defaultBuyerName,
+            titulo: item.titulo || item.hook?.slice(0, 120) || "",
+            hook: item.hook,
+            copy: item.copy,
+            cta: item.cta,
+            hashtags: item.hashtags,
+            idea_visual: item.idea_visual,
+            estado: "borrador",
+          };
+        });
+
+        const { data: savedRows } = await api.post(
+          `/publicaciones-calendario/${resolvedClientId}/lote`,
+          { items: itemsToSave }
+        );
+
+        const mappedSaved = (Array.isArray(savedRows) ? savedRows : []).map(mapDbRowToPost);
+        setPosts((prev) => [...prev, ...mappedSaved]);
+
+        const firstDate = mappedSaved[0]?.fecha;
         if (firstDate && /^\d{4}-\d{2}-\d{2}$/.test(firstDate)) {
           const [y, m] = firstDate.split("-").map(Number);
           setCalYear(y);
           setCalMonth(m - 1);
         }
-        toast.success(`Se generaron ${parsed.length} borradores para preview.`);
+        toast.success(`Se generaron y guardaron ${mappedSaved.length} borradores en el calendario.`);
       } else {
         setRawReply(reply || "El agente no devolvió contenido.");
         toast.success("Respuesta recibida del agente.");
@@ -331,6 +409,49 @@ export default function GenerarContenidoIA() {
     setPosts((prev) =>
       prev.map((p) => (p.id === postId ? { ...p, [field]: value } : p))
     );
+  };
+
+  const handleSavePostChanges = async (post) => {
+    if (!post.id_publicacion || !resolvedClientId) return;
+    setSavingPostId(post.id);
+    try {
+      const { data } = await api.put(
+        `/publicaciones-calendario/${resolvedClientId}/${post.id_publicacion}`,
+        {
+          fecha_programada: post.fecha,
+          clasificacion: post.objetivo,
+          buyer_persona_nombre: post.buyer_persona,
+          titulo: post.hook?.slice(0, 120) || post.titulo || "",
+          hook: post.hook,
+          copy: post.copy,
+          cta: post.cta,
+          hashtags: post.hashtags,
+          idea_visual: post.idea_visual,
+        }
+      );
+      const updated = mapDbRowToPost(data);
+      setPosts((prev) => prev.map((p) => (p.id === post.id ? updated : p)));
+      toast.success("Cambios guardados en el calendario.");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "No se pudieron guardar los cambios.");
+    } finally {
+      setSavingPostId(null);
+    }
+  };
+
+  const handleDeletePost = async (post) => {
+    if (!resolvedClientId) return;
+    try {
+      if (post.id_publicacion) {
+        await api.delete(
+          `/publicaciones-calendario/${resolvedClientId}/${post.id_publicacion}`
+        );
+      }
+      setPosts((prev) => prev.filter((p) => p.id !== post.id));
+      toast.success("Publicación eliminada del calendario.");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "No se pudo eliminar la publicación.");
+    }
   };
 
   const buildFullText = (post) =>
@@ -380,10 +501,26 @@ export default function GenerarContenidoIA() {
         headers: { "Content-Type": "multipart/form-data" },
       });
 
+      const nextEstado = publishNow ? "publicado" : "programado";
+      if (post.id_publicacion && resolvedClientId) {
+        await api.put(
+          `/publicaciones-calendario/${resolvedClientId}/${post.id_publicacion}`,
+          {
+            fecha_programada: post.fecha,
+            hook: post.hook,
+            copy: post.copy,
+            cta: post.cta,
+            hashtags: post.hashtags,
+            estado: nextEstado,
+            external_post_id: data?.id ? String(data.id) : null,
+          }
+        );
+      }
+
       setPosts((prev) =>
         prev.map((p) =>
           p.id === post.id
-            ? { ...p, estado: publishNow ? "publicado" : "programado" }
+            ? { ...p, estado: nextEstado, external_post_id: data?.id || p.external_post_id }
             : p
         )
       );
@@ -401,6 +538,157 @@ export default function GenerarContenidoIA() {
     }
   };
 
+  const renderPostCard = (post, idxLabel) => {
+    const ch = CHANNEL_META[post.canal] || CHANNEL_META.facebook;
+    return (
+      <div
+        key={post.id}
+        className="border border-secondary-subtle rounded-3 p-3 bg-body-tertiary bg-opacity-50"
+      >
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            <span className={`badge ${ch.badgeClass}`}>
+              <i className={`bi ${ch.icon} me-1`}></i>
+              {ch.label}
+            </span>
+            {idxLabel && <span className="badge bg-warning text-dark">{idxLabel}</span>}
+            {post.buyer_persona && (
+              <span className="badge bg-primary text-white">{post.buyer_persona}</span>
+            )}
+            {post.objetivo && (
+              <span className="badge bg-secondary text-white">{post.objetivo}</span>
+            )}
+            {post.estado !== "borrador" && (
+              <span className="badge bg-success">
+                {post.estado === "publicado" ? "Publicado" : "Programado"}
+              </span>
+            )}
+          </div>
+          <input
+            type="date"
+            min={todayStr}
+            className="form-control form-control-sm"
+            style={{ width: 150 }}
+            value={post.fecha}
+            onChange={(e) => updatePostField(post.id, "fecha", e.target.value)}
+          />
+        </div>
+
+        <div className="mb-2">
+          <label className="form-label text-secondary mb-1" style={{ fontSize: "0.75rem" }}>
+            Hook (gancho inicial)
+          </label>
+          <input
+            type="text"
+            className="form-control form-control-sm fw-semibold"
+            value={post.hook}
+            onChange={(e) => updatePostField(post.id, "hook", e.target.value)}
+          />
+        </div>
+
+        <div className="mb-2">
+          <label className="form-label text-secondary mb-1" style={{ fontSize: "0.75rem" }}>
+            Copy del post (editable)
+          </label>
+          <textarea
+            className="form-control form-control-sm"
+            rows={4}
+            value={post.copy}
+            onChange={(e) => updatePostField(post.id, "copy", e.target.value)}
+          />
+        </div>
+
+        <div className="row g-2 mb-2">
+          <div className="col-12 col-md-6">
+            <label className="form-label text-secondary mb-1" style={{ fontSize: "0.75rem" }}>
+              CTA
+            </label>
+            <input
+              type="text"
+              className="form-control form-control-sm"
+              value={post.cta}
+              onChange={(e) => updatePostField(post.id, "cta", e.target.value)}
+            />
+          </div>
+          <div className="col-12 col-md-6">
+            <label className="form-label text-secondary mb-1" style={{ fontSize: "0.75rem" }}>
+              Hashtags
+            </label>
+            <input
+              type="text"
+              className="form-control form-control-sm"
+              value={post.hashtags}
+              onChange={(e) => updatePostField(post.id, "hashtags", e.target.value)}
+            />
+          </div>
+        </div>
+
+        {post.idea_visual && (
+          <div className="small text-secondary mb-3">
+            <i className="bi bi-image me-1 text-warning"></i>
+            <strong>Idea visual:</strong> {post.idea_visual}
+          </div>
+        )}
+
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-danger"
+            onClick={() => handleDeletePost(post)}
+          >
+            <i className="bi bi-trash me-1"></i>
+            Eliminar
+          </button>
+
+          <div className="d-flex flex-wrap gap-2">
+            {post.id_publicacion && (
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-warning"
+                disabled={savingPostId === post.id}
+                onClick={() => handleSavePostChanges(post)}
+              >
+                <i className="bi bi-save me-1"></i>
+                {savingPostId === post.id ? "Guardando..." : "Guardar"}
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary"
+              onClick={() => handleCopyPost(post)}
+            >
+              <i className="bi bi-clipboard me-1"></i>
+              Copiar
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-primary"
+              disabled={publishingPostId === post.id}
+              onClick={() => handlePublishFacebook(post, false)}
+              title="Programar en Facebook para la fecha indicada a las 10:00"
+            >
+              <i className="bi bi-calendar-event me-1"></i>
+              Programar en FB
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-primary"
+              disabled={publishingPostId === post.id}
+              onClick={() => handlePublishFacebook(post, true)}
+            >
+              {publishingPostId === post.id ? (
+                <span className="spinner-border spinner-border-sm me-1" role="status"></span>
+              ) : (
+                <i className="bi bi-facebook me-1"></i>
+              )}
+              Publicar ahora en FB
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="container-fluid px-3 px-lg-4 py-4">
       <div className="hot-card p-4 mb-4">
@@ -412,7 +700,7 @@ export default function GenerarContenidoIA() {
             </h4>
             <p className="text-secondary small mb-0">
               Selecciona el cliente, sus Buyer Personas, la cantidad de posts y el periodo para que{" "}
-              <code>publicador-multicanal-blogs</code> genere tus borradores con preview antes de publicar.
+              <code>publicador-multicanal-blogs</code> genere tus borradores y los guarde en el calendario mensual.
             </p>
           </div>
           <span className="badge bg-dark text-white border border-warning px-3 py-2">
@@ -455,24 +743,22 @@ export default function GenerarContenidoIA() {
                 className="form-select"
                 value={selectedPersonaId}
                 onChange={(e) => setSelectedPersonaId(e.target.value)}
-                disabled={loadingPersonas}
+                disabled={loadingContext}
               >
-                <option value="all">
-                  {loadingPersonas
-                    ? "Cargando Buyer Personas..."
-                    : `Todos (${personas.length} registrados)`}
+                <option value="general">
+                  General (Presentación y servicios del negocio)
                 </option>
+                {personas.length > 0 && (
+                  <option value="all">
+                    Todos los Buyer Personas ({personas.length} registrados)
+                  </option>
+                )}
                 {personas.map((bp) => (
                   <option key={bp.id_buyer_persona} value={bp.id_buyer_persona}>
                     {bp.nombre_perfil}
                   </option>
                 ))}
               </select>
-              {!loadingPersonas && personas.length === 0 && (
-                <small className="text-secondary d-block mt-1">
-                  Este cliente aún no tiene Buyer Personas. Puedes agregar uno en Estrategia.
-                </small>
-              )}
             </div>
 
             <div>
@@ -485,7 +771,7 @@ export default function GenerarContenidoIA() {
                 <option value="facebook">Facebook</option>
               </select>
               <small className="text-secondary d-block mt-1">
-                Por el momento conectado a Facebook (próximamente Instagram, TikTok y Blog).
+                Por el momento conectado a Facebook (próximamente Instagram, LinkedIn y Blog).
               </small>
             </div>
 
@@ -530,8 +816,9 @@ export default function GenerarContenidoIA() {
                   <button
                     key={opt.id}
                     type="button"
-                    className={`btn btn-sm ${periodoPreset === opt.id ? "btn-warning" : "btn-outline-secondary"
-                      }`}
+                    className={`btn btn-sm ${
+                      periodoPreset === opt.id ? "btn-warning" : "btn-outline-secondary"
+                    }`}
                     onClick={() => handlePresetChange(opt.id)}
                   >
                     {opt.label}
@@ -575,7 +862,6 @@ export default function GenerarContenidoIA() {
               ) : (
                 <div className="small text-secondary">
                   <i className="bi bi-calendar-range me-1 text-warning"></i>
-                  Del <strong>{fechaInicio}</strong> al <strong>{fechaFin}</strong>
                   Del <strong>{formatFechaEs(fechaInicio)}</strong> al{" "}
                   <strong>{formatFechaEs(fechaFin)}</strong>
                 </div>
@@ -615,18 +901,18 @@ export default function GenerarContenidoIA() {
           </form>
         </div>
 
-        {/* Columna derecha: Calendario + Preview de borradores */}
+        {/* Columna derecha: Calendario con counters + Zoom al día */}
         <div className="col-12 col-lg-8">
           <div className="hot-card p-4 h-100">
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
               <div className="d-flex align-items-center gap-2">
                 <h5 className="fw-bold mb-0">
                   <i className="bi bi-calendar3 text-warning me-2"></i>
-                  Calendario y Preview
+                  Calendario Mensual
                 </h5>
                 {posts.length > 0 && (
-                  <span className="badge bg-secondary bg-opacity-25 text-white">
-                    {posts.length} borradores
+                  <span className="badge bg-dark text-white border border-secondary">
+                    {posts.length} publicaciones
                   </span>
                 )}
               </div>
@@ -634,8 +920,9 @@ export default function GenerarContenidoIA() {
               <div className="btn-group btn-group-sm" role="group">
                 <button
                   type="button"
-                  className={`btn ${viewMode === "calendar" ? "btn-warning" : "btn-outline-secondary"
-                    }`}
+                  className={`btn ${
+                    viewMode === "calendar" ? "btn-warning" : "btn-outline-secondary"
+                  }`}
                   onClick={() => setViewMode("calendar")}
                 >
                   <i className="bi bi-calendar3 me-1"></i>
@@ -643,8 +930,9 @@ export default function GenerarContenidoIA() {
                 </button>
                 <button
                   type="button"
-                  className={`btn ${viewMode === "list" ? "btn-warning" : "btn-outline-secondary"
-                    }`}
+                  className={`btn ${
+                    viewMode === "list" ? "btn-warning" : "btn-outline-secondary"
+                  }`}
                   onClick={() => setViewMode("list")}
                 >
                   <i className="bi bi-list-ul me-1"></i>
@@ -653,11 +941,13 @@ export default function GenerarContenidoIA() {
               </div>
             </div>
 
-            {generating ? (
+            {generating || loadingContext ? (
               <div className="text-center text-secondary py-5">
                 <div className="spinner-border text-warning mb-3" role="status"></div>
                 <p className="mb-0">
-                  Hermes está analizando los Buyer Personas y redactando las publicaciones...
+                  {generating
+                    ? "Hermes está analizando los Buyer Personas y redactando las publicaciones..."
+                    : "Cargando calendario del cliente..."}
                 </p>
               </div>
             ) : rawReply ? (
@@ -720,361 +1010,161 @@ export default function GenerarContenidoIA() {
                       cell.dateStr >= fechaInicio && cell.dateStr <= fechaFin;
                     const isToday = cell.dateStr === todayStr;
 
+                    // Counters por canal para este día
+                    const channelCounts = dayPosts.reduce((acc, p) => {
+                      const ch = (p.canal || "facebook").toLowerCase();
+                      acc[ch] = (acc[ch] || 0) + 1;
+                      return acc;
+                    }, {});
+
                     return (
                       <div
                         key={cell.dateStr}
-                        className={`rounded border p-1 d-flex flex-column gap-1 ${isToday
-                          ? "border-warning"
-                          : inSelectedRange
-                            ? "border-primary border-opacity-50 bg-primary bg-opacity-10"
-                            : "border-secondary-subtle"
-                          }`}
-                        style={{ minHeight: 96 }}
+                        role={dayPosts.length > 0 ? "button" : undefined}
+                        onClick={() => dayPosts.length > 0 && setZoomDate(cell.dateStr)}
+                        className={`rounded border p-1 d-flex flex-column justify-content-between ${
+                          isToday
+                            ? "border-warning"
+                            : inSelectedRange
+                              ? "border-primary border-opacity-50 bg-primary bg-opacity-10"
+                              : "border-secondary-subtle"
+                        }`}
+                        style={{
+                          minHeight: 96,
+                          cursor: dayPosts.length > 0 ? "pointer" : "default",
+                        }}
+                        title={
+                          dayPosts.length > 0
+                            ? "Clic para hacer zoom y ver el detalle del día"
+                            : undefined
+                        }
                       >
                         <div className="d-flex align-items-center justify-content-between px-1">
                           <span
-                            className={`small fw-semibold ${isToday ? "text-warning" : "text-body"
-                              }`}
+                            className={`small fw-semibold ${
+                              isToday ? "text-warning" : "text-body"
+                            }`}
                             style={{ fontSize: "0.75rem" }}
                           >
                             {cell.day}
                           </span>
-                          {inSelectedRange && (
-                            <span
-                              className="rounded-circle bg-warning d-inline-block"
-                              style={{ width: 7, height: 7 }}
-                              title="Día dentro del periodo seleccionado"
-                            />
-                          )}
+                          <div className="d-flex align-items-center gap-1">
+                            {dayPosts.length > 0 && (
+                              <i
+                                className="bi bi-zoom-in text-warning"
+                                style={{ fontSize: "0.7rem" }}
+                              ></i>
+                            )}
+                            {inSelectedRange && (
+                              <span
+                                className="rounded-circle bg-warning d-inline-block"
+                                style={{ width: 7, height: 7 }}
+                                title="Día dentro del periodo seleccionado"
+                              />
+                            )}
+                          </div>
                         </div>
 
-                        <div className="d-flex flex-column gap-1 overflow-hidden">
-                          {dayPosts.map((p) => (
-                            <button
-                              key={p.id}
-                              type="button"
-                              onClick={() => setSelectedPostId(p.id)}
-                              className={`btn btn-sm text-start px-1 py-0 text-truncate border-0 ${p.estado === "publicado"
-                                ? "bg-success text-white"
-                                : p.estado === "programado"
-                                  ? "bg-info text-dark"
-                                  : "bg-primary text-white"
-                                }`}
-                              style={{ fontSize: "0.7rem", lineHeight: 1.5 }}
-                              title={p.hook || p.copy}
-                            >
-                              <i className="bi bi-facebook me-1"></i>
-                              {p.hook || p.copy || "Post"}
-                            </button>
-                          ))}
-                        </div>
+                        {dayPosts.length > 0 && (
+                          <div className="d-flex flex-wrap gap-1 mt-1 px-1">
+                            {Object.entries(channelCounts).map(([chKey, count]) => {
+                              const meta = CHANNEL_META[chKey] || CHANNEL_META.facebook;
+                              return (
+                                <span
+                                  key={chKey}
+                                  className={`badge ${meta.badgeClass} d-inline-flex align-items-center gap-1`}
+                                  style={{ fontSize: "0.68rem", padding: "2px 5px" }}
+                                >
+                                  <i className={`bi ${meta.icon}`}></i>
+                                  {meta.short} · {count}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
                 </div>
 
-                {posts.length === 0 && (
-                  <div className="text-center text-secondary small mt-3">
-                    Los puntos amarillos marcan los días de tu periodo seleccionado (
-                    <strong>{fechaInicio}</strong> a <strong>{fechaFin}</strong>). Da clic en{" "}
-                    <strong>{formatFechaEs(fechaInicio)}</strong> a{" "}
-                    <strong>{formatFechaEs(fechaFin)}</strong>). Da clic en{" "}
-                    <strong>Generar con Hermes</strong> para llenar el calendario con tus posts.
-                  </div>
-                )}
+                <div className="text-center text-secondary small mt-3">
+                  {posts.length === 0 ? (
+                    <>
+                      Los puntos amarillos marcan tu periodo (
+                      <strong>{formatFechaEs(fechaInicio)}</strong> a{" "}
+                      <strong>{formatFechaEs(fechaFin)}</strong>). Da clic en{" "}
+                      <strong>Generar con Hermes</strong> para llenar el calendario.
+                    </>
+                  ) : (
+                    <>
+                      Haz clic en cualquier día con contadores para hacer{" "}
+                      <strong>Zoom al día</strong> y ver/editar todas sus publicaciones.
+                    </>
+                  )}
+                </div>
               </div>
             ) : posts.length === 0 ? (
               <div className="text-center text-secondary py-5">
                 <i className="bi bi-card-text fs-1 d-block mb-2"></i>
                 <p className="mb-0">
-                  Aún no hay borradores generados. Configura los parámetros y da clic en{" "}
-                  <strong>Generar con Hermes</strong>.
+                  Aún no hay publicaciones guardadas para este cliente.
                 </p>
               </div>
             ) : (
               <div className="d-flex flex-column gap-3">
-                {posts.map((post, idx) => (
-                  <div
-                    key={post.id}
-                    className="border border-secondary-subtle rounded-3 p-3 bg-body-tertiary bg-opacity-50"
-                  >
-                    <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-                      <div className="d-flex flex-wrap align-items-center gap-2">
-                        <span className="badge bg-warning text-dark">Post #{idx + 1}</span>
-                        {post.buyer_persona && (
-                          <span className="badge bg-primary text-white">
-                            {post.buyer_persona}
-                          </span>
-                        )}
-                        {post.objetivo && (
-                          <span className="badge bg-secondary text-white">
-                            {post.objetivo}
-                          </span>
-                        )}
-                        {post.estado !== "borrador" && (
-                          <span className="badge bg-success">
-                            {post.estado === "publicado" ? "Publicado" : "Programado"}
-                          </span>
-                        )}
-                      </div>
-                      <input
-                        type="date"
-                        min={todayStr}
-                        className="form-control form-control-sm"
-                        style={{ width: 150 }}
-                        value={post.fecha}
-                        onChange={(e) => updatePostField(post.id, "fecha", e.target.value)}
-                      />
-                    </div>
-
-                    <div className="mb-2">
-                      <label
-                        className="form-label text-secondary mb-1"
-                        style={{ fontSize: "0.75rem" }}
-                      >
-                        Hook (gancho inicial)
-                      </label>
-                      <input
-                        type="text"
-                        className="form-control form-control-sm fw-semibold"
-                        value={post.hook}
-                        onChange={(e) => updatePostField(post.id, "hook", e.target.value)}
-                      />
-                    </div>
-
-                    <div className="mb-2">
-                      <label
-                        className="form-label text-secondary mb-1"
-                        style={{ fontSize: "0.75rem" }}
-                      >
-                        Copy del post (editable)
-                      </label>
-                      <textarea
-                        className="form-control form-control-sm"
-                        rows={4}
-                        value={post.copy}
-                        onChange={(e) => updatePostField(post.id, "copy", e.target.value)}
-                      />
-                    </div>
-
-                    <div className="row g-2 mb-2">
-                      <div className="col-12 col-md-6">
-                        <label
-                          className="form-label text-secondary mb-1"
-                          style={{ fontSize: "0.75rem" }}
-                        >
-                          CTA
-                        </label>
-                        <input
-                          type="text"
-                          className="form-control form-control-sm"
-                          value={post.cta}
-                          onChange={(e) => updatePostField(post.id, "cta", e.target.value)}
-                        />
-                      </div>
-                      <div className="col-12 col-md-6">
-                        <label
-                          className="form-label text-secondary mb-1"
-                          style={{ fontSize: "0.75rem" }}
-                        >
-                          Hashtags
-                        </label>
-                        <input
-                          type="text"
-                          className="form-control form-control-sm"
-                          value={post.hashtags}
-                          onChange={(e) => updatePostField(post.id, "hashtags", e.target.value)}
-                        />
-                      </div>
-                    </div>
-
-                    {post.idea_visual && (
-                      <div className="small text-secondary mb-3">
-                        <i className="bi bi-image me-1 text-warning"></i>
-                        <strong>Idea visual:</strong> {post.idea_visual}
-                      </div>
-                    )}
-
-                    <div className="d-flex flex-wrap justify-content-end gap-2">
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-secondary"
-                        onClick={() => handleCopyPost(post)}
-                      >
-                        <i className="bi bi-clipboard me-1"></i>
-                        Copiar
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-outline-primary"
-                        disabled={publishingPostId === post.id}
-                        onClick={() => handlePublishFacebook(post, false)}
-                        title="Programar en Facebook para la fecha indicada a las 10:00"
-                      >
-                        <i className="bi bi-calendar-event me-1"></i>
-                        Programar en FB
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-primary"
-                        disabled={publishingPostId === post.id}
-                        onClick={() => handlePublishFacebook(post, true)}
-                      >
-                        {publishingPostId === post.id ? (
-                          <span className="spinner-border spinner-border-sm me-1" role="status"></span>
-                        ) : (
-                          <i className="bi bi-facebook me-1"></i>
-                        )}
-                        Publicar ahora en FB
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                {posts.map((post, idx) => renderPostCard(post, `Post #${idx + 1}`))}
               </div>
             )}
           </div>
         </div>
       </div>
 
-      {/* Modal de preview al hacer clic en un post del calendario */}
-      {selectedPost && (
+      {/* Modal de Zoom al Día */}
+      {zoomDate && (
         <div
           className="modal fade show d-block"
           tabIndex="-1"
           role="dialog"
           style={{ backgroundColor: "rgba(0, 0, 0, 0.65)" }}
-          onClick={() => setSelectedPostId(null)}
+          onClick={() => setZoomDate(null)}
         >
           <div
-            className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"
+            className="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-content">
               <div className="modal-header">
                 <h5 className="modal-title fw-bold">
-                  <i className="bi bi-facebook text-primary me-2"></i>
-                  Preview del Post — {selectedPost.fecha || "Sin fecha"}
-                  Preview del Post —{" "}
-                  {selectedPost.fecha ? formatFechaEs(selectedPost.fecha) : "Sin fecha"}
+                  <i className="bi bi-zoom-in text-warning me-2"></i>
+                  Detalle del día — {formatFechaEs(zoomDate)} ({zoomDayPosts.length}{" "}
+                  {zoomDayPosts.length === 1 ? "publicación" : "publicaciones"})
                 </h5>
                 <button
                   type="button"
                   className="btn-close"
                   aria-label="Cerrar"
-                  onClick={() => setSelectedPostId(null)}
+                  onClick={() => setZoomDate(null)}
                 ></button>
               </div>
               <div className="modal-body d-flex flex-column gap-3">
-                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                  <div className="d-flex flex-wrap gap-2">
-                    {selectedPost.buyer_persona && (
-                      <span className="badge bg-primary text-white">
-                        {selectedPost.buyer_persona}
-                      </span>
-                    )}
-                    {selectedPost.objetivo && (
-                      <span className="badge bg-secondary text-white">
-                        {selectedPost.objetivo}
-                      </span>
-                    )}
+                {zoomDayPosts.length === 0 ? (
+                  <div className="text-center text-secondary py-4">
+                    No hay publicaciones para este día.
                   </div>
-                  <input
-                    type="date"
-                    min={todayStr}
-                    className="form-control form-control-sm"
-                    style={{ width: 155 }}
-                    value={selectedPost.fecha}
-                    onChange={(e) =>
-                      updatePostField(selectedPost.id, "fecha", e.target.value)
-                    }
-                  />
-                </div>
-
-                <div>
-                  <label className="form-label small fw-semibold">Hook</label>
-                  <input
-                    type="text"
-                    className="form-control fw-semibold"
-                    value={selectedPost.hook}
-                    onChange={(e) =>
-                      updatePostField(selectedPost.id, "hook", e.target.value)
-                    }
-                  />
-                </div>
-
-                <div>
-                  <label className="form-label small fw-semibold">Copy</label>
-                  <textarea
-                    className="form-control"
-                    rows={5}
-                    value={selectedPost.copy}
-                    onChange={(e) =>
-                      updatePostField(selectedPost.id, "copy", e.target.value)
-                    }
-                  />
-                </div>
-
-                <div className="row g-2">
-                  <div className="col-12 col-md-6">
-                    <label className="form-label small fw-semibold">CTA</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={selectedPost.cta}
-                      onChange={(e) =>
-                        updatePostField(selectedPost.id, "cta", e.target.value)
-                      }
-                    />
-                  </div>
-                  <div className="col-12 col-md-6">
-                    <label className="form-label small fw-semibold">Hashtags</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={selectedPost.hashtags}
-                      onChange={(e) =>
-                        updatePostField(selectedPost.id, "hashtags", e.target.value)
-                      }
-                    />
-                  </div>
-                </div>
-
-                {selectedPost.idea_visual && (
-                  <div className="small text-secondary">
-                    <i className="bi bi-image me-1 text-warning"></i>
-                    <strong>Idea visual:</strong> {selectedPost.idea_visual}
-                  </div>
+                ) : (
+                  zoomDayPosts.map((post, idx) =>
+                    renderPostCard(post, `#${idx + 1}`)
+                  )
                 )}
               </div>
-              <div className="modal-footer justify-content-between">
+              <div className="modal-footer">
                 <button
                   type="button"
-                  className="btn btn-sm btn-outline-secondary"
-                  onClick={() => handleCopyPost(selectedPost)}
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setZoomDate(null)}
                 >
-                  <i className="bi bi-clipboard me-1"></i>
-                  Copiar texto
+                  Cerrar
                 </button>
-                <div className="d-flex gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-primary"
-                    disabled={publishingPostId === selectedPost.id}
-                    onClick={() => handlePublishFacebook(selectedPost, false)}
-                  >
-                    <i className="bi bi-calendar-event me-1"></i>
-                    Programar en FB
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary"
-                    disabled={publishingPostId === selectedPost.id}
-                    onClick={() => handlePublishFacebook(selectedPost, true)}
-                  >
-                    <i className="bi bi-facebook me-1"></i>
-                    Publicar ahora en FB
-                  </button>
-                </div>
               </div>
             </div>
           </div>
