@@ -109,6 +109,7 @@ export default function AgentesConsulta() {
   const [agentModelsMap, setAgentModelsMap] = useState({});
   const [savingModelId, setSavingModelId] = useState(null);
   const [skillsModalAgent, setSkillsModalAgent] = useState(null);
+  const [soulModalAgent, setSoulModalAgent] = useState(null);
   const [skillsList, setSkillsList] = useState([]);
   const [loadingSkills, setLoadingSkills] = useState(false);
   const [skillsSearch, setSkillsSearch] = useState("");
@@ -1147,6 +1148,43 @@ export default function AgentesConsulta() {
                       </div>
                     )}
 
+                    {/* 3.5 Breve descripción / SOUL.md antes de datos extra */}
+                    {(profile.description || profile.soulMd) && (
+                      <div className="mt-2 p-2 rounded border border-secondary-subtle bg-secondary bg-opacity-10">
+                        <div className="d-flex align-items-center justify-content-between gap-2 mb-1">
+                          <span className="text-secondary fw-semibold" style={{ fontSize: "0.72rem" }}>
+                            <i className="bi bi-file-earmark-text me-1 text-warning"></i>
+                            Rol / Descripción (<code>SOUL.md</code>)
+                          </span>
+                          {profile.soulMd && (
+                            <button
+                              type="button"
+                              className="btn btn-link btn-sm p-0 text-warning text-decoration-none"
+                              style={{ fontSize: "0.72rem" }}
+                              onClick={() => setSoulModalAgent(profile)}
+                            >
+                              Ver SOUL.md
+                            </button>
+                          )}
+                        </div>
+                        {profile.description && (
+                          <div
+                            className="small text-body"
+                            style={{
+                              fontSize: "0.78rem",
+                              display: "-webkit-box",
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: "vertical",
+                              overflow: "hidden",
+                            }}
+                            title={profile.description}
+                          >
+                            {profile.description}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {/* 4. Bloque protegido con ojito (Puerto, Consumo y Ruta) */}
                     <div className="rounded-3 border border-secondary-subtle p-2 px-3 mt-3 bg-body-tertiary bg-opacity-25">
                       <div className="d-flex align-items-center justify-content-between mb-2">
@@ -1733,6 +1771,54 @@ export default function AgentesConsulta() {
                   type="button"
                   className="btn btn-secondary btn-sm"
                   onClick={() => setSkillsModalAgent(null)}
+                >
+                  Cerrar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal para ver SOUL.md completo */}
+      {soulModalAgent && (
+        <div
+          className="modal fade show d-block"
+          tabIndex="-1"
+          role="dialog"
+          style={{ backgroundColor: "rgba(0, 0, 0, 0.65)" }}
+          onClick={() => setSoulModalAgent(null)}
+        >
+          <div
+            className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-content">
+              <div className="modal-header">
+                <h5 className="modal-title fw-bold">
+                  <i className="bi bi-file-earmark-text text-warning me-2"></i>
+                  SOUL.md · {soulModalAgent.name}
+                </h5>
+                <button
+                  type="button"
+                  className="btn-close"
+                  aria-label="Cerrar"
+                  onClick={() => setSoulModalAgent(null)}
+                ></button>
+              </div>
+              <div className="modal-body">
+                <pre
+                  className="mb-0 p-3 rounded border border-secondary-subtle bg-body-tertiary small"
+                  style={{ whiteSpace: "pre-wrap", fontFamily: "inherit" }}
+                >
+                  {soulModalAgent.soulMd || "Sin contenido en SOUL.md"}
+                </pre>
+              </div>
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setSoulModalAgent(null)}
                 >
                   Cerrar
                 </button>
