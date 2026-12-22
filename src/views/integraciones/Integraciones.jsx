@@ -32,17 +32,6 @@ const INTEGRACIONES_CARDS = [
       "Genera una URL única por cliente para recibir leads desde formularios externos o automatizaciones directo en tu CRM.",
     actionLabel: "Configurar",
   },
-  {
-    id: "tiktok-ads",
-    title: "TikTok Ads",
-    subtitle: "Campañas y captura de leads",
-    icon: "bi-tiktok",
-    badge: "Próximamente",
-    badgeClass: "bg-secondary",
-    description:
-      "Vincula la cuenta publicitaria de TikTok para sincronizar formularios de leads y métricas en la sección de Campañas.",
-    actionLabel: "Por conectar",
-  },
 ];
 
 export default function Integraciones() {
