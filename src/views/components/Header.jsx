@@ -46,6 +46,7 @@ const ESTRATEGIA_SUBMENU = [
 const SITIO_WEB_SUBMENU = [
   { to: "/crm/sitio-web/landing-formularios", icon: "bi-ui-checks-grid", label: "Landing Page / Formularios" },
   { to: "/crm/sitio-web", icon: "bi-globe2", label: "Ver Sitio Web", end: true },
+  { to: "/crm/sitio-web/google-analytics", icon: "bi-graph-up-arrow", label: "Google Analytics" },
 ];
 
 export default function Header({
