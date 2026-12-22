@@ -182,6 +182,11 @@ export default function GenerarContenidoIA() {
   const [rawReply, setRawReply] = useState("");
   const [publishingPostId, setPublishingPostId] = useState(null);
   const [savingPostId, setSavingPostId] = useState(null);
+  const [previewIds, setPreviewIds] = useState({});
+
+  const togglePreview = (postId) => {
+    setPreviewIds((prev) => ({ ...prev, [postId]: !prev[postId] }));
+  };
 
   const [viewMode, setViewMode] = useState("calendar"); // calendar | list
   const [calYear, setCalYear] = useState(() => new Date().getFullYear());
@@ -352,6 +357,10 @@ export default function GenerarContenidoIA() {
         : `- Clasificación / Tipo de contenido: distribuye entre Atracción, Objeciones y Conversión.`,
       temaCampana.trim() ? `- Objetivo / Campaña: ${temaCampana.trim()}` : "",
       `- Buyer Personas objetivo:\n${personasText}`,
+      `- Formato visual del contenido (MUY IMPORTANTE para ${canal.toUpperCase()}):`,
+      `  * Usa emojis/iconos relevantes al inicio de frases o como viñetas (ej. ✅, 👉, 🔥, 💡, 📍, 💬) para hacerlo visual y atractivo.`,
+      `  * Resalta palabras o frases clave usando NEGRITAS UNICODE reales (ej. 𝗧𝗲𝘅𝘁𝗼 𝗲𝗻 𝗻𝗲𝗴𝗿𝗶𝘁𝗮) para que se vean en negrita directamente en Facebook; NO uses Markdown (**texto** ni ##) porque Facebook no lo interpreta.`,
+      `  * Usa párrafos cortos separados por saltos de línea (\\n\\n) y listas con viñetas/emojis para lectura rápida en celular.`,
       "",
       "IMPORTANTE: Responde ÚNICAMENTE con un arreglo JSON válido (sin texto adicional fuera del JSON) con esta estructura exacta por cada publicación:",
       `[`,
@@ -584,6 +593,10 @@ export default function GenerarContenidoIA() {
 
   const renderPostCard = (post, idxLabel) => {
     const ch = CHANNEL_META[post.canal] || CHANNEL_META.facebook;
+    const isPreview = Boolean(previewIds[post.id]);
+    const clientDisplayName =
+      activeClient?.nombre_comercial || activeClient?.nombre_contacto || "Tu Página de Facebook";
+
     return (
       <div
         key={post.id}
@@ -609,6 +622,15 @@ export default function GenerarContenidoIA() {
             )}
           </div>
           <div className="d-flex align-items-center gap-2">
+            <button
+              type="button"
+              className={`btn btn-sm ${isPreview ? "btn-warning" : "btn-secondary"}`}
+              onClick={() => togglePreview(post.id)}
+              title="Alternar entre edición y vista previa tipo Facebook"
+            >
+              <i className={`bi ${isPreview ? "bi-pencil-square" : "bi-eye"} me-1`}></i>
+              {isPreview ? "Editar" : "Vista previa FB"}
+            </button>
             <input
               type="date"
               min={todayStr}
@@ -627,60 +649,102 @@ export default function GenerarContenidoIA() {
           </div>
         </div>
 
-        <div className="mb-2">
-          <label className="form-label text-secondary mb-1" style={{ fontSize: "0.75rem" }}>
-            Hook (gancho inicial)
-          </label>
-          <input
-            type="text"
-            className="form-control form-control-sm fw-semibold"
-            value={post.hook}
-            onChange={(e) => updatePostField(post.id, "hook", e.target.value)}
-          />
-        </div>
+        {isPreview ? (
+          <div className="rounded-3 border border-secondary-subtle p-3 mb-3 bg-body">
+            <div className="d-flex align-items-center gap-2 mb-3">
+              <div
+                className="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold flex-shrink-0"
+                style={{ width: 40, height: 40, fontSize: "1rem" }}
+              >
+                {clientDisplayName.slice(0, 2).toUpperCase()}
+              </div>
+              <div>
+                <div className="fw-bold lh-sm">{clientDisplayName}</div>
+                <div className="text-secondary" style={{ fontSize: "0.75rem" }}>
+                  {post.fecha ? formatFechaEs(post.fecha) : "Sin fecha"} · {post.hora || "10:00"} hrs ·{" "}
+                  <i className="bi bi-globe-americas"></i>
+                </div>
+              </div>
+            </div>
 
-        <div className="mb-2">
-          <label className="form-label text-secondary mb-1" style={{ fontSize: "0.75rem" }}>
-            Copy del post (editable)
-          </label>
-          <textarea
-            className="form-control form-control-sm"
-            rows={8}
-            value={post.copy}
-            onChange={(e) => updatePostField(post.id, "copy", e.target.value)}
-          />
-        </div>
+            <div
+              className="mb-3"
+              style={{ whiteSpace: "pre-wrap", fontSize: "0.95rem", lineHeight: 1.55 }}
+            >
+              {buildFullText(post) || "Sin contenido todavía."}
+            </div>
 
-        <div className="row g-2 mb-2">
-          <div className="col-12 col-md-6">
-            <label className="form-label text-secondary mb-1" style={{ fontSize: "0.75rem" }}>
-              CTA
-            </label>
-            <input
-              type="text"
-              className="form-control form-control-sm"
-              value={post.cta}
-              onChange={(e) => updatePostField(post.id, "cta", e.target.value)}
-            />
-          </div>
-          <div className="col-12 col-md-6">
-            <label className="form-label text-secondary mb-1" style={{ fontSize: "0.75rem" }}>
-              Hashtags
-            </label>
-            <input
-              type="text"
-              className="form-control form-control-sm"
-              value={post.hashtags}
-              onChange={(e) => updatePostField(post.id, "hashtags", e.target.value)}
-            />
-          </div>
-        </div>
+            {post.idea_visual && (
+              <div className="rounded border border-secondary-subtle p-2 bg-body-tertiary small text-secondary">
+                <i className="bi bi-image me-1 text-warning"></i>
+                <strong>Sugerencia visual:</strong> {post.idea_visual}
+              </div>
+            )}
 
-        {post.idea_visual && (
-          <div className="small text-secondary mb-3">
-            <i className="bi bi-image me-1 text-warning"></i>
-            <strong>Idea visual:</strong> {post.idea_visual}
+            <div className="d-flex justify-content-between text-secondary small border-top border-secondary-subtle pt-2 mt-3">
+              <span><i className="bi bi-hand-thumbs-up me-1"></i>Me gusta</span>
+              <span><i className="bi bi-chat me-1"></i>Comentar</span>
+              <span><i className="bi bi-share me-1"></i>Compartir</span>
+            </div>
           </div>
+        ) : (
+          <>
+            <div className="mb-2">
+              <label className="form-label text-secondary mb-1" style={{ fontSize: "0.75rem" }}>
+                Hook (gancho inicial)
+              </label>
+              <input
+                type="text"
+                className="form-control form-control-sm fw-semibold"
+                value={post.hook}
+                onChange={(e) => updatePostField(post.id, "hook", e.target.value)}
+              />
+            </div>
+
+            <div className="mb-2">
+              <label className="form-label text-secondary mb-1" style={{ fontSize: "0.75rem" }}>
+                Copy del post (editable)
+              </label>
+              <textarea
+                className="form-control form-control-sm"
+                rows={8}
+                value={post.copy}
+                onChange={(e) => updatePostField(post.id, "copy", e.target.value)}
+              />
+            </div>
+
+            <div className="row g-2 mb-2">
+              <div className="col-12 col-md-6">
+                <label className="form-label text-secondary mb-1" style={{ fontSize: "0.75rem" }}>
+                  CTA
+                </label>
+                <input
+                  type="text"
+                  className="form-control form-control-sm"
+                  value={post.cta}
+                  onChange={(e) => updatePostField(post.id, "cta", e.target.value)}
+                />
+              </div>
+              <div className="col-12 col-md-6">
+                <label className="form-label text-secondary mb-1" style={{ fontSize: "0.75rem" }}>
+                  Hashtags
+                </label>
+                <input
+                  type="text"
+                  className="form-control form-control-sm"
+                  value={post.hashtags}
+                  onChange={(e) => updatePostField(post.id, "hashtags", e.target.value)}
+                />
+              </div>
+            </div>
+
+            {post.idea_visual && (
+              <div className="small text-secondary mb-3">
+                <i className="bi bi-image me-1 text-warning"></i>
+                <strong>Idea visual:</strong> {post.idea_visual}
+              </div>
+            )}
+          </>
         )}
 
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
