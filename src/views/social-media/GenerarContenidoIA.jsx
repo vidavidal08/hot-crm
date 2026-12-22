@@ -129,10 +129,10 @@ function extractPostsFromReply(replyText, defaultCanal, defaultObjetivo, default
 }
 
 export default function GenerarContenidoIA() {
-  const { clients, selectedClientId, setSelectedClientId } = useClient();
+  const { clients, selectedClientId, selectClient } = useClient();
 
   const resolvedClientId =
-    selectedClientId && selectedClientId !== "all"
+    selectedClientId && selectedClientId !== "all" && selectedClientId !== "todos"
       ? String(selectedClientId)
       : clients[0]?.id_cliente
         ? String(clients[0].id_cliente)
@@ -306,11 +306,11 @@ export default function GenerarContenidoIA() {
     const personasText =
       targetPersonas.length > 0
         ? targetPersonas
-            .map(
-              (p, idx) =>
-                `${idx + 1}. Perfil: ${p.nombre_perfil} | Ubicación/Demografía: ${p.edad_ubicacion || "N/A"} | Dolor: ${p.dolor_principal || "N/A"} | Objeciones: ${p.objeciones || "N/A"} | Motivadores: ${p.motivadores || "N/A"} | Promesa: ${p.promesa_valor || "N/A"}`
-            )
-            .join("\n")
+          .map(
+            (p, idx) =>
+              `${idx + 1}. Perfil: ${p.nombre_perfil} | Ubicación/Demografía: ${p.edad_ubicacion || "N/A"} | Dolor: ${p.dolor_principal || "N/A"} | Objeciones: ${p.objeciones || "N/A"} | Motivadores: ${p.motivadores || "N/A"} | Promesa: ${p.promesa_valor || "N/A"}`
+          )
+          .join("\n")
         : "Categoría General: presentar el negocio, sus servicios principales, beneficios y llamado a la acción claro (sin Buyer Persona específico).";
 
     const prompt = [
@@ -719,10 +719,10 @@ export default function GenerarContenidoIA() {
               <select
                 className="form-select"
                 value={resolvedClientId}
-                onChange={(e) => setSelectedClientId(e.target.value)}
+                onChange={(e) => selectClient(e.target.value)}
               >
                 {clients.map((c) => (
-                  <option key={c.id_cliente} value={c.id_cliente}>
+                  <option key={c.id_cliente} value={String(c.id_cliente)}>
                     {c.nombre_comercial || c.nombre_contacto}
                   </option>
                 ))}
@@ -816,9 +816,8 @@ export default function GenerarContenidoIA() {
                   <button
                     key={opt.id}
                     type="button"
-                    className={`btn btn-sm ${
-                      periodoPreset === opt.id ? "btn-warning" : "btn-outline-secondary"
-                    }`}
+                    className={`btn btn-sm ${periodoPreset === opt.id ? "btn-warning" : "btn-outline-secondary"
+                      }`}
                     onClick={() => handlePresetChange(opt.id)}
                   >
                     {opt.label}
@@ -894,7 +893,7 @@ export default function GenerarContenidoIA() {
               ) : (
                 <>
                   <i className="bi bi-stars me-1"></i>
-                  Generar con Hermes
+                  Generar Agente Publicador Multicanal Blogs y Redes
                 </>
               )}
             </button>
@@ -920,9 +919,8 @@ export default function GenerarContenidoIA() {
               <div className="btn-group btn-group-sm" role="group">
                 <button
                   type="button"
-                  className={`btn ${
-                    viewMode === "calendar" ? "btn-warning" : "btn-outline-secondary"
-                  }`}
+                  className={`btn ${viewMode === "calendar" ? "btn-warning" : "btn-outline-secondary"
+                    }`}
                   onClick={() => setViewMode("calendar")}
                 >
                   <i className="bi bi-calendar3 me-1"></i>
@@ -930,9 +928,8 @@ export default function GenerarContenidoIA() {
                 </button>
                 <button
                   type="button"
-                  className={`btn ${
-                    viewMode === "list" ? "btn-warning" : "btn-outline-secondary"
-                  }`}
+                  className={`btn ${viewMode === "list" ? "btn-warning" : "btn-outline-secondary"
+                    }`}
                   onClick={() => setViewMode("list")}
                 >
                   <i className="bi bi-list-ul me-1"></i>
@@ -1022,13 +1019,12 @@ export default function GenerarContenidoIA() {
                         key={cell.dateStr}
                         role={dayPosts.length > 0 ? "button" : undefined}
                         onClick={() => dayPosts.length > 0 && setZoomDate(cell.dateStr)}
-                        className={`rounded border p-1 d-flex flex-column justify-content-between ${
-                          isToday
-                            ? "border-warning"
-                            : inSelectedRange
-                              ? "border-primary border-opacity-50 bg-primary bg-opacity-10"
-                              : "border-secondary-subtle"
-                        }`}
+                        className={`rounded border p-1 d-flex flex-column justify-content-between ${isToday
+                          ? "border-warning"
+                          : inSelectedRange
+                            ? "border-primary border-opacity-50 bg-primary bg-opacity-10"
+                            : "border-secondary-subtle"
+                          }`}
                         style={{
                           minHeight: 96,
                           cursor: dayPosts.length > 0 ? "pointer" : "default",
@@ -1041,9 +1037,8 @@ export default function GenerarContenidoIA() {
                       >
                         <div className="d-flex align-items-center justify-content-between px-1">
                           <span
-                            className={`small fw-semibold ${
-                              isToday ? "text-warning" : "text-body"
-                            }`}
+                            className={`small fw-semibold ${isToday ? "text-warning" : "text-body"
+                              }`}
                             style={{ fontSize: "0.75rem" }}
                           >
                             {cell.day}
@@ -1093,7 +1088,7 @@ export default function GenerarContenidoIA() {
                       Los puntos amarillos marcan tu periodo (
                       <strong>{formatFechaEs(fechaInicio)}</strong> a{" "}
                       <strong>{formatFechaEs(fechaFin)}</strong>). Da clic en{" "}
-                      <strong>Generar con Hermes</strong> para llenar el calendario.
+                      <strong>Generar Agente Publicador Multicanal Blogs y Redes</strong> para llenar el calendario.
                     </>
                   ) : (
                     <>
