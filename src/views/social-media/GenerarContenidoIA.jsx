@@ -35,6 +35,16 @@ function addDays(dateStr, days) {
   return toDateInputValue(d);
 }
 
+function formatFechaEs(dateStr) {
+  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || "";
+  const d = new Date(`${dateStr}T12:00:00`);
+  return new Intl.DateTimeFormat("es-MX", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(d);
+}
+
 function buildCalendarGrid(year, month) {
   const firstDay = new Date(year, month, 1);
   const lastDay = new Date(year, month + 1, 0);
@@ -245,11 +255,11 @@ export default function GenerarContenidoIA() {
     const personasText =
       targetPersonas.length > 0
         ? targetPersonas
-            .map(
-              (p, idx) =>
-                `${idx + 1}. Perfil: ${p.nombre_perfil} | Ubicación/Demografía: ${p.edad_ubicacion || "N/A"} | Dolor: ${p.dolor_principal || "N/A"} | Objeciones: ${p.objeciones || "N/A"} | Motivadores: ${p.motivadores || "N/A"} | Promesa: ${p.promesa_valor || "N/A"}`
-            )
-            .join("\n")
+          .map(
+            (p, idx) =>
+              `${idx + 1}. Perfil: ${p.nombre_perfil} | Ubicación/Demografía: ${p.edad_ubicacion || "N/A"} | Dolor: ${p.dolor_principal || "N/A"} | Objeciones: ${p.objeciones || "N/A"} | Motivadores: ${p.motivadores || "N/A"} | Promesa: ${p.promesa_valor || "N/A"}`
+          )
+          .join("\n")
         : "Sin Buyer Personas registrados aún; apóyate en el giro general del cliente.";
 
     const prompt = [
@@ -520,9 +530,8 @@ export default function GenerarContenidoIA() {
                   <button
                     key={opt.id}
                     type="button"
-                    className={`btn btn-sm ${
-                      periodoPreset === opt.id ? "btn-warning" : "btn-outline-secondary"
-                    }`}
+                    className={`btn btn-sm ${periodoPreset === opt.id ? "btn-warning" : "btn-outline-secondary"
+                      }`}
                     onClick={() => handlePresetChange(opt.id)}
                   >
                     {opt.label}
@@ -567,6 +576,8 @@ export default function GenerarContenidoIA() {
                 <div className="small text-secondary">
                   <i className="bi bi-calendar-range me-1 text-warning"></i>
                   Del <strong>{fechaInicio}</strong> al <strong>{fechaFin}</strong>
+                  Del <strong>{formatFechaEs(fechaInicio)}</strong> al{" "}
+                  <strong>{formatFechaEs(fechaFin)}</strong>
                 </div>
               )}
             </div>
@@ -623,9 +634,8 @@ export default function GenerarContenidoIA() {
               <div className="btn-group btn-group-sm" role="group">
                 <button
                   type="button"
-                  className={`btn ${
-                    viewMode === "calendar" ? "btn-warning" : "btn-outline-secondary"
-                  }`}
+                  className={`btn ${viewMode === "calendar" ? "btn-warning" : "btn-outline-secondary"
+                    }`}
                   onClick={() => setViewMode("calendar")}
                 >
                   <i className="bi bi-calendar3 me-1"></i>
@@ -633,9 +643,8 @@ export default function GenerarContenidoIA() {
                 </button>
                 <button
                   type="button"
-                  className={`btn ${
-                    viewMode === "list" ? "btn-warning" : "btn-outline-secondary"
-                  }`}
+                  className={`btn ${viewMode === "list" ? "btn-warning" : "btn-outline-secondary"
+                    }`}
                   onClick={() => setViewMode("list")}
                 >
                   <i className="bi bi-list-ul me-1"></i>
@@ -714,20 +723,18 @@ export default function GenerarContenidoIA() {
                     return (
                       <div
                         key={cell.dateStr}
-                        className={`rounded border p-1 d-flex flex-column gap-1 ${
-                          isToday
-                            ? "border-warning"
-                            : inSelectedRange
-                              ? "border-primary border-opacity-50 bg-primary bg-opacity-10"
-                              : "border-secondary-subtle"
-                        }`}
+                        className={`rounded border p-1 d-flex flex-column gap-1 ${isToday
+                          ? "border-warning"
+                          : inSelectedRange
+                            ? "border-primary border-opacity-50 bg-primary bg-opacity-10"
+                            : "border-secondary-subtle"
+                          }`}
                         style={{ minHeight: 96 }}
                       >
                         <div className="d-flex align-items-center justify-content-between px-1">
                           <span
-                            className={`small fw-semibold ${
-                              isToday ? "text-warning" : "text-body"
-                            }`}
+                            className={`small fw-semibold ${isToday ? "text-warning" : "text-body"
+                              }`}
                             style={{ fontSize: "0.75rem" }}
                           >
                             {cell.day}
@@ -747,13 +754,12 @@ export default function GenerarContenidoIA() {
                               key={p.id}
                               type="button"
                               onClick={() => setSelectedPostId(p.id)}
-                              className={`btn btn-sm text-start px-1 py-0 text-truncate border-0 ${
-                                p.estado === "publicado"
-                                  ? "bg-success text-white"
-                                  : p.estado === "programado"
-                                    ? "bg-info text-dark"
-                                    : "bg-primary text-white"
-                              }`}
+                              className={`btn btn-sm text-start px-1 py-0 text-truncate border-0 ${p.estado === "publicado"
+                                ? "bg-success text-white"
+                                : p.estado === "programado"
+                                  ? "bg-info text-dark"
+                                  : "bg-primary text-white"
+                                }`}
                               style={{ fontSize: "0.7rem", lineHeight: 1.5 }}
                               title={p.hook || p.copy}
                             >
@@ -771,6 +777,8 @@ export default function GenerarContenidoIA() {
                   <div className="text-center text-secondary small mt-3">
                     Los puntos amarillos marcan los días de tu periodo seleccionado (
                     <strong>{fechaInicio}</strong> a <strong>{fechaFin}</strong>). Da clic en{" "}
+                    <strong>{formatFechaEs(fechaInicio)}</strong> a{" "}
+                    <strong>{formatFechaEs(fechaFin)}</strong>). Da clic en{" "}
                     <strong>Generar con Hermes</strong> para llenar el calendario con tus posts.
                   </div>
                 )}
@@ -946,6 +954,8 @@ export default function GenerarContenidoIA() {
                 <h5 className="modal-title fw-bold">
                   <i className="bi bi-facebook text-primary me-2"></i>
                   Preview del Post — {selectedPost.fecha || "Sin fecha"}
+                  Preview del Post —{" "}
+                  {selectedPost.fecha ? formatFechaEs(selectedPost.fecha) : "Sin fecha"}
                 </h5>
                 <button
                   type="button"
