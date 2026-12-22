@@ -480,19 +480,6 @@ export default function GenerarContenidoIA() {
             </div>
 
             <div>
-              <label className="form-label small fw-semibold">Cantidad de posts</label>
-              <input
-                type="number"
-                min={1}
-                max={31}
-                className="form-control"
-                style={{ maxWidth: 120 }}
-                value={cantidadPosts}
-                onChange={(e) => setCantidadPosts(Number(e.target.value) || 1)}
-              />
-            </div>
-
-            <div>
               <label className="form-label small fw-semibold">
                 Clasificación / Tipo de contenido
               </label>
@@ -506,6 +493,19 @@ export default function GenerarContenidoIA() {
                 <option value="Objeciones">Objeciones (MOFU — Confianza y dudas)</option>
                 <option value="Conversión">Conversión (BOFU — Oferta y leads)</option>
               </select>
+            </div>
+
+            <div>
+              <label className="form-label small fw-semibold">Cantidad de posts</label>
+              <input
+                type="number"
+                min={1}
+                max={31}
+                className="form-control"
+                style={{ maxWidth: 120 }}
+                value={cantidadPosts}
+                onChange={(e) => setCantidadPosts(Number(e.target.value) || 1)}
+              />
             </div>
 
             <div>
