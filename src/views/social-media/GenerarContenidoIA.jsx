@@ -110,7 +110,8 @@ export default function GenerarContenidoIA() {
   const [pageIdFacebook, setPageIdFacebook] = useState("");
 
   const [canal, setCanal] = useState("facebook");
-  const [cantidadPosts, setCantidadPosts] = useState(3);
+  const [cantidadPosts, setCantidadPosts] = useState(1);
+  const [tipoObjetivo, setTipoObjetivo] = useState("mixto");
   const [periodoPreset, setPeriodoPreset] = useState("1_semana"); // 1_dia | 1_semana | 1_mes | custom
   const todayStr = useMemo(() => toDateInputValue(new Date()), []);
   const [fechaInicio, setFechaInicio] = useState(todayStr);
@@ -256,6 +257,9 @@ export default function GenerarContenidoIA() {
       `- id_cliente: ${resolvedClientId}`,
       `- Nombre comercial: ${activeClient?.nombre_comercial || activeClient?.nombre_contacto || `Cliente #${resolvedClientId}`}`,
       `- Periodo de publicación: del ${fechaInicio} al ${fechaFin} (distribuye las ${cantidadPosts} fechas dentro de ese rango).`,
+      tipoObjetivo !== "mixto"
+        ? `- Clasificación / Tipo de contenido obligatorio: ${tipoObjetivo} (enfoca todas las publicaciones en "${tipoObjetivo}").`
+        : `- Clasificación / Tipo de contenido: distribuye entre Atracción, Objeciones y Conversión.`,
       temaCampana.trim() ? `- Objetivo / Campaña: ${temaCampana.trim()}` : "",
       `- Buyer Personas objetivo:\n${personasText}`,
       "",
@@ -477,29 +481,31 @@ export default function GenerarContenidoIA() {
 
             <div>
               <label className="form-label small fw-semibold">Cantidad de posts</label>
-              <div className="d-flex align-items-center gap-2">
-                <input
-                  type="number"
-                  min={1}
-                  max={31}
-                  className="form-control"
-                  style={{ maxWidth: 100 }}
-                  value={cantidadPosts}
-                  onChange={(e) => setCantidadPosts(Number(e.target.value) || 1)}
-                />
-                {[1, 3, 5, 10].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    className={`btn btn-sm ${
-                      Number(cantidadPosts) === n ? "btn-warning" : "btn-outline-secondary"
-                    }`}
-                    onClick={() => setCantidadPosts(n)}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
+              <input
+                type="number"
+                min={1}
+                max={31}
+                className="form-control"
+                style={{ maxWidth: 120 }}
+                value={cantidadPosts}
+                onChange={(e) => setCantidadPosts(Number(e.target.value) || 1)}
+              />
+            </div>
+
+            <div>
+              <label className="form-label small fw-semibold">
+                Clasificación / Tipo de contenido
+              </label>
+              <select
+                className="form-select"
+                value={tipoObjetivo}
+                onChange={(e) => setTipoObjetivo(e.target.value)}
+              >
+                <option value="mixto">Mixto (Atracción, Objeciones y Conversión)</option>
+                <option value="Atracción">Atracción (TOFU — Alcance y valor)</option>
+                <option value="Objeciones">Objeciones (MOFU — Confianza y dudas)</option>
+                <option value="Conversión">Conversión (BOFU — Oferta y leads)</option>
+              </select>
             </div>
 
             <div>
