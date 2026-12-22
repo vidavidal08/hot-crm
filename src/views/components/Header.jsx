@@ -47,6 +47,8 @@ const SITIO_WEB_SUBMENU = [
   { to: "/crm/sitio-web/landing-formularios", icon: "bi-ui-checks-grid", label: "Landing Page / Formularios" },
   { to: "/crm/sitio-web", icon: "bi-globe2", label: "Ver Sitio Web", end: true },
   { to: "/crm/sitio-web/google-analytics", icon: "bi-graph-up-arrow", label: "Google Analytics" },
+  { to: "/crm/sitio-web/search-console", icon: "bi-search", label: "Google Search Console" },
+  { to: "/crm/sitio-web/pagespeed", icon: "bi-speedometer", label: "PageSpeed / SEO Score" },
 ];
 
 export default function Header({
