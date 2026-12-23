@@ -1045,7 +1045,7 @@ export default function GenerarContenidoIA() {
               )}
             </div>
 
-            <div>
+            {/* <div>
               <label className="form-label small fw-semibold">
                 Objetivo / Tema de campaña (opcional)
               </label>
@@ -1056,11 +1056,11 @@ export default function GenerarContenidoIA() {
                 value={temaCampana}
                 onChange={(e) => setTemaCampana(e.target.value)}
               />
-            </div>
+            </div> */}
 
             <div>
               <label className="form-label small fw-semibold">
-                Más detalles (idea o enfoque para la IA)
+                Más detalles (opcional — idea o enfoque para la IA)
               </label>
               <textarea
                 className="form-control"
