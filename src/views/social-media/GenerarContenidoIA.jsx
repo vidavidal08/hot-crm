@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../services/api";
 import { useClient } from "../../context/ClientContext";
@@ -110,8 +110,63 @@ function mapDbRowToPost(row) {
   };
 }
 
+const UNICODE_BOLD_ACCENTS = {
+  á: "𝗮\u0301",
+  é: "𝗲\u0301",
+  í: "𝗶\u0301",
+  ó: "𝗼\u0301",
+  ú: "𝘂\u0301",
+  ü: "𝘂\u0308",
+  ñ: "𝗻\u0303",
+  Á: "𝗔\u0301",
+  É: "𝗘\u0301",
+  Í: "𝗜\u0301",
+  Ó: "𝗢\u0301",
+  Ú: "𝗨\u0301",
+  Ü: "𝗨\u0308",
+  Ñ: "𝗡\u0303",
+};
+
+function toUnicodeBold(text) {
+  if (!text) return "";
+  return Array.from(String(text))
+    .map((ch) => {
+      if (UNICODE_BOLD_ACCENTS[ch]) return UNICODE_BOLD_ACCENTS[ch];
+      const code = ch.codePointAt(0);
+      if (code >= 65 && code <= 90) return String.fromCodePoint(0x1d5d4 + (code - 65));
+      if (code >= 97 && code <= 122) return String.fromCodePoint(0x1d5ee + (code - 97));
+      if (code >= 48 && code <= 57) return String.fromCodePoint(0x1d7ec + (code - 48));
+      return ch;
+    })
+    .join("");
+}
+
+function formatMarkdownBoldToUnicode(text) {
+  if (!text) return "";
+  return String(text).replace(/\*\*([^\n*]+?)\*\*/g, (_, inner) => toUnicodeBold(inner));
+}
+
+function stripDuplicateHook(hook, copy) {
+  const cleanHook = (hook || "").trim();
+  const cleanCopy = (copy || "").trim();
+  if (!cleanHook || !cleanCopy) return cleanCopy;
+  const normalize = (s) => s.replace(/\*\*/g, "").trim().toLowerCase();
+  const normHook = normalize(cleanHook);
+  const normCopy = normalize(cleanCopy);
+  if (normCopy.startsWith(normHook)) {
+    // Remove the duplicated hook from the start of copy
+    const lines = cleanCopy.split(/\n+/);
+    if (lines.length > 1 && normalize(lines[0]) === normHook) {
+      return lines.slice(1).join("\n\n").trim();
+    }
+    return cleanCopy.slice(cleanHook.length).replace(/^[\s\n]+/, "").trim();
+  }
+  return cleanCopy;
+}
+
 function extractPostsFromReply(replyText, defaultCanal, defaultObjetivo, defaultBuyerPersona) {
   if (!replyText || typeof replyText !== "string") return [];
+
   const cleaned = replyText
     .replace(/```json\s*/gi, "")
     .replace(/```\s*/g, "")
@@ -123,21 +178,27 @@ function extractPostsFromReply(replyText, defaultCanal, defaultObjetivo, default
     try {
       const parsed = JSON.parse(cleaned.slice(startIdx, endIdx + 1));
       if (Array.isArray(parsed)) {
-        return parsed.map((item, idx) => ({
-          id: `tmp-${Date.now()}-${idx}`,
-          canal: (item.canal || defaultCanal || "facebook").toLowerCase(),
-          fecha: item.fecha || "",
-          hora: toTimeInputValue(item.hora || item.hora_programada),
-          buyer_persona: item.buyer_persona || defaultBuyerPersona || "General",
-          objetivo: item.objetivo || (defaultObjetivo !== "mixto" ? defaultObjetivo : "Atracción"),
-          titulo: item.titulo || (item.hook ? String(item.hook).slice(0, 120) : ""),
-          hook: item.hook || "",
-          copy: item.copy || item.texto || "",
-          cta: item.cta || "",
-          hashtags: Array.isArray(item.hashtags) ? item.hashtags.join(" ") : item.hashtags || "",
-          idea_visual: item.idea_visual || "",
-          estado: "borrador",
-        }));
+        return parsed.map((item, idx) => {
+          const formattedHook = formatMarkdownBoldToUnicode(item.hook || "");
+          const rawCopy = stripDuplicateHook(formattedHook, item.copy || item.texto || "");
+          const formattedCopy = formatMarkdownBoldToUnicode(rawCopy);
+          const formattedCta = formatMarkdownBoldToUnicode(item.cta || "");
+          return {
+            id: `tmp-${Date.now()}-${idx}`,
+            canal: (item.canal || defaultCanal || "facebook").toLowerCase(),
+            fecha: item.fecha || "",
+            hora: toTimeInputValue(item.hora || item.hora_programada),
+            buyer_persona: item.buyer_persona || defaultBuyerPersona || "General",
+            objetivo: item.objetivo || (defaultObjetivo !== "mixto" ? defaultObjetivo : "Atracción"),
+            titulo: item.titulo || (formattedHook ? String(formattedHook).slice(0, 120) : ""),
+            hook: formattedHook,
+            copy: formattedCopy,
+            cta: formattedCta,
+            hashtags: Array.isArray(item.hashtags) ? item.hashtags.join(" ") : item.hashtags || "",
+            idea_visual: item.idea_visual || "",
+            estado: "borrador",
+          };
+        });
       }
     } catch {
       // Fallback to raw text below
@@ -147,6 +208,7 @@ function extractPostsFromReply(replyText, defaultCanal, defaultObjetivo, default
 }
 
 export default function GenerarContenidoIA() {
+  const navigate = useNavigate();
   const { clients, selectedClientId, selectClient } = useClient();
 
   const resolvedClientId =
@@ -357,10 +419,13 @@ export default function GenerarContenidoIA() {
         : `- Clasificación / Tipo de contenido: distribuye entre Atracción, Objeciones y Conversión.`,
       temaCampana.trim() ? `- Objetivo / Campaña: ${temaCampana.trim()}` : "",
       `- Buyer Personas objetivo:\n${personasText}`,
-      `- Formato visual del contenido (MUY IMPORTANTE para ${canal.toUpperCase()}):`,
-      `  * Usa emojis/iconos relevantes al inicio de frases o como viñetas (ej. ✅, 👉, 🔥, 💡, 📍, 💬) para hacerlo visual y atractivo.`,
-      `  * Resalta palabras o frases clave usando NEGRITAS UNICODE reales (ej. 𝗧𝗲𝘅𝘁𝗼 𝗲𝗻 𝗻𝗲𝗴𝗿𝗶𝘁𝗮) para que se vean en negrita directamente en Facebook; NO uses Markdown (**texto** ni ##) porque Facebook no lo interpreta.`,
-      `  * Usa párrafos cortos separados por saltos de línea (\\n\\n) y listas con viñetas/emojis para lectura rápida en celular.`,
+      `- Formato visual y estructura del contenido (MUY IMPORTANTE para ${canal.toUpperCase()}):`,
+      `  * Estructura escaneable y aireada (prohibido mandar un solo bloque largo de texto):`,
+      `    1) En "hook": 1 título/gancho corto enmarcado con emojis al inicio y al final, en negrita (ej. **🚀✨ ¡Haz crecer tu negocio hoy! ✨🚀**).`,
+      `    2) En "copy" (NUNCA repitas aquí la frase del "hook"): inicia con 1-2 líneas cortas conectando con el dolor del cliente, seguido de una lista de 4 a 6 beneficios/puntos con ✅ (cada punto en su propia línea usando \\n), y luego 1 o 2 bloques cortos de detalles/valor iniciando con emoji (📍, 💡, 🎯, 🕒) separados por doble salto de línea (\\n\\n).`,
+      `    3) En "cta": llamado a la acción claro iniciando con emoji (📩 o 👉) + invitación breve a comentar o compartir si aplica.`,
+      `  * NEGRITAS OBLIGATORIAS: Usa **palabra o frase** (doble asterisco) para resaltar siempre la idea principal, los encabezados de cada bloque y 2-3 palabras clave importantes (el sistema las convertirá automáticamente a negritas Unicode reales para Facebook).`,
+      `  * ESPACIADO: Usa \\n entre elementos de lista con ✅ y \\n\\n entre cada sección para que sea muy fácil de leer en celular.`,
       "",
       "IMPORTANTE: Responde ÚNICAMENTE con un arreglo JSON válido (sin texto adicional fuera del JSON) con esta estructura exacta por cada publicación:",
       `[`,
@@ -505,8 +570,12 @@ export default function GenerarContenidoIA() {
     }
   };
 
-  const buildFullText = (post) =>
-    [post.hook, post.copy, post.cta, post.hashtags].filter(Boolean).join("\n\n");
+  const buildFullText = (post) => {
+    const hookText = formatMarkdownBoldToUnicode(post.hook);
+    const copyText = formatMarkdownBoldToUnicode(stripDuplicateHook(hookText, post.copy));
+    const ctaText = formatMarkdownBoldToUnicode(post.cta);
+    return [hookText, copyText, ctaText, post.hashtags].filter(Boolean).join("\n\n");
+  };
 
   const handleCopyPost = async (post) => {
     try {
@@ -1178,7 +1247,12 @@ export default function GenerarContenidoIA() {
                       <div
                         key={cell.dateStr}
                         role={dayPosts.length > 0 ? "button" : undefined}
-                        onClick={() => dayPosts.length > 0 && setZoomDate(cell.dateStr)}
+                        onClick={() => {
+                          if (dayPosts.length === 0) return;
+                          const qs = new URLSearchParams({ fecha: cell.dateStr });
+                          if (resolvedClientId) qs.set("clienteId", resolvedClientId);
+                          navigate(`/crm/social-media/generar-contenido/publicaciones?${qs.toString()}`);
+                        }}
                         className={`rounded border p-1 d-flex flex-column justify-content-between ${isToday
                           ? "border-warning"
                           : inSelectedRange
@@ -1191,7 +1265,7 @@ export default function GenerarContenidoIA() {
                         }}
                         title={
                           dayPosts.length > 0
-                            ? "Clic para hacer zoom y ver el detalle del día"
+                            ? "Clic para abrir la tabla de publicaciones de este día"
                             : undefined
                         }
                       >
@@ -1252,8 +1326,8 @@ export default function GenerarContenidoIA() {
                     </>
                   ) : (
                     <>
-                      Haz clic en cualquier día con contadores para hacer{" "}
-                      <strong>Zoom al día</strong> y ver/editar todas sus publicaciones.
+                      Haz clic en cualquier día con contadores para abrir la{" "}
+                      <strong>tabla de publicaciones</strong> y ver o editar su detalle.
                     </>
                   )}
                 </div>
