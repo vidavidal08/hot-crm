@@ -121,6 +121,7 @@ const DUMMY_ACTIVITY = [
 const TABS = [
   { id: "datos", label: "Datos Cliente", icon: "bi-person-vcard" },
   { id: "conocimiento", label: "Conocimiento & Redes", icon: "bi-journal-richtext" },
+  { id: "servicios", label: "Detallar Servicios", icon: "bi-box-seam" },
   { id: "compras", label: "Compras", icon: "bi-bag-check" },
   { id: "monitoreo", label: "Agentes & Consumo", icon: "bi-robot" }
   // { id: "actividad", label: "Actividad & Mensajes", icon: "bi-chat-dots" },
@@ -949,8 +950,6 @@ export default function DetallesCliente() {
             </div>
           </div>
 
-          <ServiciosNegocioPanel clientId={id} />
-
           {/* Items dinámicos para el JSON (agregar + tabla de llave y descripción) */}
           <div className="hot-card p-3 p-md-4">
             <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
@@ -1243,6 +1242,11 @@ export default function DetallesCliente() {
             </div>
           </div>
         </form>
+      )}
+
+      {/* TAB: Detallar Servicios */}
+      {activeTab === "servicios" && (
+        <ServiciosNegocioPanel clientId={id} />
       )}
 
       {/* TAB 3: Compras */}
