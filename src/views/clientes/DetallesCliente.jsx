@@ -120,7 +120,8 @@ const DUMMY_ACTIVITY = [
 
 const TABS = [
   { id: "datos", label: "Datos Cliente", icon: "bi-person-vcard" },
-  { id: "conocimiento", label: "Conocimiento & Redes", icon: "bi-journal-richtext" },
+  { id: "conocimiento", label: "Conocimiento Negocio", icon: "bi-journal-richtext" },
+  { id: "redes", label: "Links Redes", icon: "bi-share" },
   { id: "servicios", label: "Detallar Servicios", icon: "bi-box-seam" },
   { id: "compras", label: "Compras", icon: "bi-bag-check" },
   { id: "monitoreo", label: "Agentes & Consumo", icon: "bi-robot" }
@@ -1105,143 +1106,147 @@ export default function DetallesCliente() {
 
 
 
-          <div className="hot-card p-3 p-md-4">
-            <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-              <div>
-                <h5 className="fw-bold mb-0">
-                  <i className="bi bi-share text-info me-2"></i>
-                  Redes Sociales y Canales de Origen
-                </h5>
-                <p className="text-secondary small mb-0 mt-1">
-                  Registra los nombres de sus redes e identificadores (`page_id`, `phone_number_id`, `ig_business_id`) para saber de dónde llega cada mensaje.
-                </p>
-              </div>
-              <button
-                type="button"
-                className="btn btn-outline-info btn-sm"
-                onClick={handleAddNetwork}
-              >
-                <i className="bi bi-plus-lg me-1"></i>
-                Agregar red social
-              </button>
-            </div>
+        </form>
+      )}
 
-            <div className="table-responsive">
-              <table className="table align-middle mb-0 small">
-                <thead>
-                  <tr className="text-secondary">
-                    <th style={{ minWidth: 150 }}>Red / Plataforma</th>
-                    <th style={{ minWidth: 210 }}>URL (opcional)</th>
-                    <th style={{ minWidth: 210 }}>ID Canal / Webhook</th>
-                    <th className="text-end" style={{ width: 140 }}>Acciones</th>
+      {/* TAB: Links Redes */}
+      {activeTab === "redes" && (
+        <div className="hot-card p-3 p-md-4">
+          <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div>
+              <h5 className="fw-bold mb-0">
+                <i className="bi bi-share text-info me-2"></i>
+                Redes Sociales y Canales de Origen
+              </h5>
+              <p className="text-secondary small mb-0 mt-1">
+                Registra los nombres de sus redes e identificadores (`page_id`, `phone_number_id`, `ig_business_id`) para saber de dónde llega cada mensaje.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-outline-info btn-sm"
+              onClick={handleAddNetwork}
+            >
+              <i className="bi bi-plus-lg me-1"></i>
+              Agregar red social
+            </button>
+          </div>
+
+          <div className="table-responsive">
+            <table className="table align-middle mb-0 small">
+              <thead>
+                <tr className="text-secondary">
+                  <th style={{ minWidth: 150 }}>Red / Plataforma</th>
+                  <th style={{ minWidth: 210 }}>URL (opcional)</th>
+                  <th style={{ minWidth: 210 }}>ID Canal / Webhook</th>
+                  <th className="text-end" style={{ width: 140 }}>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {form.redes_sociales.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="text-center text-secondary py-4">
+                      Sin redes registradas. Haz clic en &ldquo;Agregar red social&rdquo;.
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {form.redes_sociales.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="text-center text-secondary py-4">
-                        Sin redes registradas. Haz clic en &ldquo;Agregar red social&rdquo;.
-                      </td>
-                    </tr>
-                  ) : (
-                    form.redes_sociales.map((row) => {
-                      const meta = PLATFORMS.find((p) => p.id === row.plataforma) || PLATFORMS[0];
-                      return (
-                        <tr key={row.id}>
-                          <td>
-                            <select
-                              className="form-select form-select-sm"
-                              value={row.plataforma}
-                              onChange={(e) =>
-                                handleNetworkChange(row.id, "plataforma", e.target.value)
-                              }
+                ) : (
+                  form.redes_sociales.map((row) => {
+                    const meta = PLATFORMS.find((p) => p.id === row.plataforma) || PLATFORMS[0];
+                    return (
+                      <tr key={row.id}>
+                        <td>
+                          <select
+                            className="form-select form-select-sm"
+                            value={row.plataforma}
+                            onChange={(e) =>
+                              handleNetworkChange(row.id, "plataforma", e.target.value)
+                            }
+                          >
+                            {PLATFORMS.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.label}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            className="form-control form-control-sm"
+                            placeholder="https://..."
+                            value={row.url}
+                            onChange={(e) =>
+                              handleNetworkChange(row.id, "url", e.target.value)
+                            }
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="text"
+                            className="form-control form-control-sm"
+                            placeholder={`Ej. ${meta.placeholderId}`}
+                            value={row.external_account_id}
+                            onChange={(e) =>
+                              handleNetworkChange(
+                                row.id,
+                                "external_account_id",
+                                e.target.value
+                              )
+                            }
+                          />
+                        </td>
+                        <td className="text-end">
+                          <div className="d-inline-flex align-items-center gap-1">
+                            <button
+                              type="button"
+                              className="btn btn-outline-success btn-sm"
+                              onClick={() => handleSaveSocialRow(row)}
+                              disabled={savingSocialRowId === row.id}
+                              title="Guardar en redes_sociales"
                             >
-                              {PLATFORMS.map((p) => (
-                                <option key={p.id} value={p.id}>
-                                  {p.label}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                          <td>
-                            <input
-                              type="text"
-                              className="form-control form-control-sm"
-                              placeholder="https://..."
-                              value={row.url}
-                              onChange={(e) =>
-                                handleNetworkChange(row.id, "url", e.target.value)
-                              }
-                            />
-                          </td>
-                          <td>
-                            <input
-                              type="text"
-                              className="form-control form-control-sm"
-                              placeholder={`Ej. ${meta.placeholderId}`}
-                              value={row.external_account_id}
-                              onChange={(e) =>
-                                handleNetworkChange(
-                                  row.id,
-                                  "external_account_id",
-                                  e.target.value
+                              {savingSocialRowId === row.id ? (
+                                <span
+                                  className="spinner-border spinner-border-sm"
+                                  role="status"
+                                  aria-hidden="true"
+                                ></span>
+                              ) : (
+                                <i className="bi bi-check-lg"></i>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline-info btn-sm"
+                              onClick={() =>
+                                navigate(
+                                  `/crm/clientes/${id}/configuracion?canal=${encodeURIComponent(
+                                    row.plataforma || ""
+                                  )}`
                                 )
                               }
-                            />
-                          </td>
-                          <td className="text-end">
-                            <div className="d-inline-flex align-items-center gap-1">
-                              <button
-                                type="button"
-                                className="btn btn-outline-success btn-sm"
-                                onClick={() => handleSaveSocialRow(row)}
-                                disabled={savingSocialRowId === row.id}
-                                title="Guardar en redes_sociales"
-                              >
-                                {savingSocialRowId === row.id ? (
-                                  <span
-                                    className="spinner-border spinner-border-sm"
-                                    role="status"
-                                    aria-hidden="true"
-                                  ></span>
-                                ) : (
-                                  <i className="bi bi-check-lg"></i>
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-outline-info btn-sm"
-                                onClick={() =>
-                                  navigate(
-                                    `/crm/clientes/${id}/configuracion?canal=${encodeURIComponent(
-                                      row.plataforma || ""
-                                    )}`
-                                  )
-                                }
-                                title="Configuración"
-                              >
-                                <i className="bi bi-gear"></i>
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-outline-danger btn-sm"
-                                onClick={() => setSocialToDelete(row)}
-                                disabled={savingSocialRowId === row.id}
-                                title="Eliminar red"
-                              >
-                                <i className="bi bi-trash"></i>
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                              title="Configuración"
+                            >
+                              <i className="bi bi-gear"></i>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-outline-danger btn-sm"
+                              onClick={() => setSocialToDelete(row)}
+                              disabled={savingSocialRowId === row.id}
+                              title="Eliminar red"
+                            >
+                              <i className="bi bi-trash"></i>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
-        </form>
+        </div>
       )}
 
       {/* TAB: Detallar Servicios */}
