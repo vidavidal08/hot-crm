@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../services/api";
+import ServiciosNegocioPanel from "./ServiciosNegocioPanel";
 import { useClient } from "../../context/ClientContext";
 import { fetchHermesProfiles } from "../../services/hermesProfiles";
 
@@ -947,6 +948,8 @@ export default function DetallesCliente() {
               </div>
             </div>
           </div>
+
+          <ServiciosNegocioPanel clientId={id} />
 
           {/* Items dinámicos para el JSON (agregar + tabla de llave y descripción) */}
           <div className="hot-card p-3 p-md-4">

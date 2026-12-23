@@ -224,8 +224,10 @@ export default function GenerarContenidoIA() {
   );
 
   const [personas, setPersonas] = useState([]);
+  const [servicios, setServicios] = useState([]);
   const [loadingContext, setLoadingContext] = useState(false);
   const [selectedPersonaId, setSelectedPersonaId] = useState("general");
+  const [selectedServicioId, setSelectedServicioId] = useState("");
   const [pageIdFacebook, setPageIdFacebook] = useState("");
 
   const [canal, setCanal] = useState("facebook");
@@ -238,6 +240,7 @@ export default function GenerarContenidoIA() {
   const [horarioModo, setHorarioModo] = useState("agente"); // ahora | manual | agente
   const [horaManual, setHoraManual] = useState("10:00");
   const [temaCampana, setTemaCampana] = useState("");
+  const [masDetalles, setMasDetalles] = useState("");
 
   const [generating, setGenerating] = useState(false);
   const [posts, setPosts] = useState([]);
@@ -278,14 +281,17 @@ export default function GenerarContenidoIA() {
   const loadClientContext = useCallback(async () => {
     if (!resolvedClientId) {
       setPersonas([]);
+      setServicios([]);
+      setSelectedServicioId("");
       setPageIdFacebook("");
       setPosts([]);
       return;
     }
     setLoadingContext(true);
     try {
-      const [bpRes, redesRes, calRes] = await Promise.allSettled([
+      const [bpRes, srvRes, redesRes, calRes] = await Promise.allSettled([
         api.get(`/estrategia/${resolvedClientId}/buyer-personas`),
+        api.get(`/clientes/${resolvedClientId}/servicios`),
         api.get(`/clientes/${resolvedClientId}/redes-sociales`),
         api.get(`/publicaciones-calendario/${resolvedClientId}`),
       ]);
@@ -297,6 +303,19 @@ export default function GenerarContenidoIA() {
       } else {
         setPersonas([]);
         setSelectedPersonaId("general");
+      }
+
+      if (srvRes.status === "fulfilled") {
+        const srvList = Array.isArray(srvRes.value.data)
+          ? srvRes.value.data.filter((s) => s.activo !== false)
+          : [];
+        setServicios(srvList);
+        setSelectedServicioId((prev) =>
+          srvList.some((s) => String(s.id_servicio) === String(prev)) ? prev : ""
+        );
+      } else {
+        setServicios([]);
+        setSelectedServicioId("");
       }
 
       if (redesRes.status === "fulfilled") {
@@ -390,7 +409,9 @@ export default function GenerarContenidoIA() {
           horaManual,
           tipoObjetivo,
           buyerPersonaId: selectedPersonaId,
+          idServicio: selectedServicioId ? Number(selectedServicioId) : undefined,
           temaCampana: temaCampana.trim() || undefined,
+          masDetalles: masDetalles.trim() || undefined,
         }
       );
 
@@ -1001,6 +1022,31 @@ export default function GenerarContenidoIA() {
 
             <div>
               <label className="form-label small fw-semibold">
+                Servicio / Producto (opcional)
+              </label>
+              <select
+                className="form-select"
+                value={selectedServicioId}
+                onChange={(e) => setSelectedServicioId(e.target.value)}
+                disabled={loadingContext}
+              >
+                <option value="">General / Todos los servicios del negocio</option>
+                {servicios.map((srv) => (
+                  <option key={srv.id_servicio} value={srv.id_servicio}>
+                    {srv.nombre}
+                    {srv.precio_texto ? ` (${srv.precio_texto})` : ""}
+                  </option>
+                ))}
+              </select>
+              {servicios.length === 0 && !loadingContext && (
+                <div className="form-text small">
+                  Puedes detallar servicios en la ficha del cliente para seleccionarlos aquí.
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="form-label small fw-semibold">
                 Objetivo / Tema de campaña (opcional)
               </label>
               <textarea
@@ -1009,6 +1055,19 @@ export default function GenerarContenidoIA() {
                 placeholder="Ej. Promoción del mes, atraer leads por WhatsApp..."
                 value={temaCampana}
                 onChange={(e) => setTemaCampana(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label className="form-label small fw-semibold">
+                Más detalles (idea o enfoque para la IA)
+              </label>
+              <textarea
+                className="form-control"
+                rows={3}
+                placeholder="Ej. Enfócate en negocios locales sin página web, destaca entrega en 48 hrs y urgencia de fin de mes..."
+                value={masDetalles}
+                onChange={(e) => setMasDetalles(e.target.value)}
               />
             </div>
 
