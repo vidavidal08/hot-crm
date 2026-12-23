@@ -376,146 +376,27 @@ export default function GenerarContenidoIA() {
       return;
     }
 
-    const isGeneral = selectedPersonaId === "general";
-    const targetPersonas =
-      isGeneral
-        ? []
-        : selectedPersonaId === "all"
-          ? personas
-          : personas.filter((p) => String(p.id_buyer_persona) === String(selectedPersonaId));
-
-    const defaultBuyerName = isGeneral
-      ? "General"
-      : targetPersonas.length === 1
-        ? targetPersonas[0].nombre_perfil
-        : "General";
-
-    const personasText =
-      targetPersonas.length > 0
-        ? targetPersonas
-          .map(
-            (p, idx) =>
-              `${idx + 1}. Perfil: ${p.nombre_perfil} | Ubicación/Demografía: ${p.edad_ubicacion || "N/A"} | Dolor: ${p.dolor_principal || "N/A"} | Objeciones: ${p.objeciones || "N/A"} | Motivadores: ${p.motivadores || "N/A"} | Promesa: ${p.promesa_valor || "N/A"}`
-          )
-          .join("\n")
-        : "Categoría General: presentar el negocio, sus servicios principales, beneficios y llamado a la acción claro (sin Buyer Persona específico).";
-
-    const horaAhora = getNowTimeHHMM();
-    const horarioInstruction =
-      horarioModo === "ahora"
-        ? `- Horario de publicación: Justo ahora (${horaAhora} hrs, formato 24h) para hoy ${todayStr}.`
-        : horarioModo === "manual"
-          ? `- Horario de publicación obligatorio: ${horaManual} hrs (formato 24h) en todas las publicaciones.`
-          : `- Horario de publicación: elige tú las horas estratégicas óptimas (formato 24h "HH:MM") según el canal (${canal.toUpperCase()}) y el Buyer Persona.`;
-
-    const prompt = [
-      `Genera exactamente ${cantidadPosts} publicaciones para ${canal.toUpperCase()} del cliente:`,
-      `- id_cliente: ${resolvedClientId}`,
-      `- Nombre comercial: ${activeClient?.nombre_comercial || activeClient?.nombre_contacto || `Cliente #${resolvedClientId}`}`,
-      `- Periodo de publicación: del ${fechaInicio} al ${fechaFin} (distribuye las ${cantidadPosts} fechas dentro de ese rango).`,
-      horarioInstruction,
-      tipoObjetivo !== "mixto"
-        ? `- Clasificación / Tipo de contenido obligatorio: ${tipoObjetivo} (enfoca todas las publicaciones en "${tipoObjetivo}").`
-        : `- Clasificación / Tipo de contenido: distribuye entre Atracción, Objeciones y Conversión.`,
-      temaCampana.trim() ? `- Objetivo / Campaña: ${temaCampana.trim()}` : "",
-      `- Buyer Personas objetivo:\n${personasText}`,
-      `- Formato visual y estructura del contenido (MUY IMPORTANTE para ${canal.toUpperCase()}):`,
-      `  * Estructura escaneable y aireada (prohibido mandar un solo bloque largo de texto):`,
-      `    1) En "hook": 1 título/gancho corto enmarcado con emojis al inicio y al final, en negrita (ej. **🚀✨ ¡Haz crecer tu negocio hoy! ✨🚀**).`,
-      `    2) En "copy" (NUNCA repitas aquí la frase del "hook"): inicia con 1-2 líneas cortas conectando con el dolor del cliente, seguido de una lista de 4 a 6 beneficios/puntos usando un ícono/emoji distinto y acorde al tema de cada línea (NUNCA repitas ✅ ni el mismo ícono en toda la lista; varía según lo que dice cada punto, ej. 🎯, 📈, ⚡, 💡, 🔥, 💰, 📱; cada punto en su propia línea usando \\n), y luego 1 o 2 bloques cortos de detalles/valor iniciando con emoji (📍, 💡, 🎯, 🕒) separados por doble salto de línea (\\n\\n).`,
-      `    3) En "cta": llamado a la acción claro iniciando con emoji (📩 o 👉) + invitación breve a comentar o compartir si aplica.`,
-      `  * NEGRITAS OBLIGATORIAS: Usa **palabra o frase** (doble asterisco) para resaltar siempre la idea principal, los encabezados de cada bloque y 2-3 palabras clave importantes (el sistema las convertirá automáticamente a negritas Unicode reales para Facebook).`,
-      `  * ESPACIADO Y VARIEDAD DE ÍCONOS: Usa \\n entre elementos de lista y \\n\\n entre cada sección para que sea muy fácil de leer en celular. Nunca uses íconos repetitivos (evita ✅ en todo); elige emojis acordes al contexto de cada frase.`,
-      "",
-      "IMPORTANTE: Responde ÚNICAMENTE con un arreglo JSON válido (sin texto adicional fuera del JSON) con esta estructura exacta por cada publicación:",
-      `[`,
-      `  {`,
-      `    "fecha": "YYYY-MM-DD",`,
-      `    "hora": "HH:MM",`,
-      `    "buyer_persona": "${defaultBuyerName}",`,
-      `    "objetivo": "Atracción / Objeciones / Conversión",`,
-      `    "hook": "Primera frase de alto impacto",`,
-      `    "copy": "Cuerpo completo del post listo para publicar",`,
-      `    "cta": "Llamado a la acción claro",`,
-      `    "hashtags": "#tag1 #tag2 #tag3",`,
-      `    "idea_visual": "Descripción breve de imagen o video sugerido"`,
-      `  }`,
-      `]`,
-    ]
-      .filter(Boolean)
-      .join("\n");
-
     setGenerating(true);
     setRawReply("");
     try {
       const { data } = await api.post(
-        `/hermes-agentes-monitoring/hermes/agentes/${AGENT_ID}/chat`,
+        `/publicaciones-calendario/${resolvedClientId}/generar`,
         {
-          message: prompt,
-          sessionId: `gen-contenido-cli-${resolvedClientId}-${Date.now()}`,
+          cantidadPosts: Number(cantidadPosts),
+          canal,
+          fechaInicio,
+          fechaFin,
+          horarioModo,
+          horaManual,
+          tipoObjetivo,
+          buyerPersonaId: selectedPersonaId,
+          temaCampana: temaCampana.trim() || undefined,
         }
       );
 
-      const reply = data?.reply || data?.response || data?.message || "";
-      const parsed = extractPostsFromReply(reply, canal, tipoObjetivo, defaultBuyerName);
-
-      if (parsed.length > 0) {
-        const totalCostUsd =
-          typeof data?.costUsd === "number"
-            ? data.costUsd
-            : typeof data?.actualCostUsd === "number"
-              ? data.actualCostUsd
-              : typeof data?.estimatedCostUsd === "number"
-                ? data.estimatedCostUsd
-                : null;
-        const perPostCostUsd =
-          totalCostUsd !== null && Number.isFinite(totalCostUsd)
-            ? Number((totalCostUsd / parsed.length).toFixed(6))
-            : null;
-        const usedModel = data?.model || null;
-        const hermesSessionId = data?.hermesSessionId || data?.sessionId || null;
-
-        const itemsToSave = parsed.map((item) => {
-          const matchedPersona = personas.find(
-            (bp) =>
-              bp.nombre_perfil?.toLowerCase() === item.buyer_persona?.toLowerCase()
-          );
-          return {
-            id_buyer_persona: matchedPersona?.id_buyer_persona ?? null,
-            canal: item.canal || canal,
-            clasificacion: item.objetivo || (tipoObjetivo !== "mixto" ? tipoObjetivo : "Atracción"),
-            fecha_programada:
-              horarioModo === "ahora"
-                ? todayStr
-                : /^\d{4}-\d{2}-\d{2}$/.test(item.fecha)
-                  ? item.fecha
-                  : fechaInicio,
-            hora_programada:
-              horarioModo === "ahora"
-                ? toDbTimeValue(horaAhora)
-                : horarioModo === "manual"
-                  ? toDbTimeValue(horaManual)
-                  : toDbTimeValue(item.hora),
-            buyer_persona_nombre: item.buyer_persona || defaultBuyerName,
-            titulo: item.titulo || item.hook?.slice(0, 120) || "",
-            hook: item.hook,
-            copy: item.copy,
-            cta: item.cta,
-            hashtags: item.hashtags,
-            idea_visual: item.idea_visual,
-            estado: "borrador",
-            costo_usd: perPostCostUsd,
-            modelo: usedModel,
-            hermes_session_id: hermesSessionId,
-          };
-        });
-
-        const { data: savedRows } = await api.post(
-          `/publicaciones-calendario/${resolvedClientId}/lote`,
-          { items: itemsToSave }
-        );
-
-        const mappedSaved = (Array.isArray(savedRows) ? savedRows : []).map(mapDbRowToPost);
+      const savedRows = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+      if (savedRows.length > 0) {
+        const mappedSaved = savedRows.map(mapDbRowToPost);
         setPosts((prev) => [...prev, ...mappedSaved]);
 
         const firstDate = mappedSaved[0]?.fecha;
@@ -524,14 +405,18 @@ export default function GenerarContenidoIA() {
           setCalYear(y);
           setCalMonth(m - 1);
         }
-        toast.success(`Se generaron y guardaron ${mappedSaved.length} borradores en el calendario.`);
+        const costLabel =
+          typeof data?.usage?.totalCostUsd === "number"
+            ? ` ($${data.usage.totalCostUsd.toFixed(5)} USD)`
+            : "";
+        toast.success(`Se generaron y guardaron ${mappedSaved.length} borradores${costLabel}.`);
       } else {
-        setRawReply(reply || "El agente no devolvió contenido.");
-        toast.success("Respuesta recibida del agente.");
+        setRawReply("No se recibieron publicaciones generadas.");
+        toast.error("No se pudieron generar publicaciones.");
       }
     } catch (err) {
       toast.error(
-        err.response?.data?.message || "No se pudo generar el contenido con Hermes."
+        err.response?.data?.message || "No se pudo generar el contenido con IA."
       );
     } finally {
       setGenerating(false);
