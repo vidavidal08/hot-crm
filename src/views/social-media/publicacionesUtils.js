@@ -59,6 +59,14 @@ export function mapDbRowToPost(row) {
         : null,
     modelo: row.modelo || null,
     hermes_session_id: row.hermes_session_id || null,
+    tokens_input:
+      row.tokens_input !== null && row.tokens_input !== undefined && row.tokens_input !== ""
+        ? Number(row.tokens_input)
+        : null,
+    tokens_output:
+      row.tokens_output !== null && row.tokens_output !== undefined && row.tokens_output !== ""
+        ? Number(row.tokens_output)
+        : null,
   };
 }
 

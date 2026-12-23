@@ -144,6 +144,29 @@ export default function SocialPublicacionesLista() {
   const columns = useMemo(
     () => [
       {
+        key: "hook",
+        label: "Publicación (Hook / Copy)",
+        sticky: true,
+        sortValue: (row) => row.hook || row.copy || "",
+        headerStyle: { minWidth: 260, maxWidth: 360 },
+        cellStyle: { minWidth: 260, maxWidth: 360 },
+        render: (row) => (
+          <div>
+            <div className="fw-semibold text-truncate" style={{ maxWidth: 340 }}>
+              {row.hook || row.titulo || "(Sin título)"}
+            </div>
+            {row.copy && (
+              <div
+                className="text-secondary text-truncate"
+                style={{ maxWidth: 340, fontSize: "0.78rem" }}
+              >
+                {row.copy}
+              </div>
+            )}
+          </div>
+        ),
+      },
+      {
         key: "canal",
         label: "Red",
         sortValue: (row) => row.canal,
@@ -171,27 +194,6 @@ export default function SocialPublicacionesLista() {
         ),
       },
       {
-        key: "hook",
-        label: "Publicación (Hook / Copy)",
-        sortValue: (row) => row.hook || row.copy || "",
-        cellStyle: { maxWidth: 380 },
-        render: (row) => (
-          <div>
-            <div className="fw-semibold text-truncate" style={{ maxWidth: 360 }}>
-              {row.hook || row.titulo || "(Sin título)"}
-            </div>
-            {row.copy && (
-              <div
-                className="text-secondary text-truncate"
-                style={{ maxWidth: 360, fontSize: "0.78rem" }}
-              >
-                {row.copy}
-              </div>
-            )}
-          </div>
-        ),
-      },
-      {
         key: "buyer_persona",
         label: "Buyer Persona",
         render: (row) => (
@@ -215,6 +217,29 @@ export default function SocialPublicacionesLista() {
         render: (row) => {
           const meta = ESTADO_META[row.estado] || ESTADO_META.borrador;
           return <span className={`badge ${meta.badgeClass}`}>{meta.label}</span>;
+        },
+      },
+      {
+        key: "tokens",
+        label: "Tokens (In / Out)",
+        align: "end",
+        sortValue: (row) =>
+          typeof row.tokens_input === "number" || typeof row.tokens_output === "number"
+            ? (row.tokens_input || 0) + (row.tokens_output || 0)
+            : -1,
+        render: (row) => {
+          const hasIn = typeof row.tokens_input === "number" && Number.isFinite(row.tokens_input);
+          const hasOut = typeof row.tokens_output === "number" && Number.isFinite(row.tokens_output);
+          if (!hasIn && !hasOut) {
+            return <span className="text-secondary font-monospace small">—</span>;
+          }
+          return (
+            <span className="text-nowrap font-monospace small text-light">
+              {hasIn ? row.tokens_input.toLocaleString("es-MX") : "—"}
+              <span className="text-secondary mx-1">/</span>
+              {hasOut ? row.tokens_output.toLocaleString("es-MX") : "—"}
+            </span>
+          );
         },
       },
       {
