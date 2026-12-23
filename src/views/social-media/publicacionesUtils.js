@@ -53,7 +53,35 @@ export function mapDbRowToPost(row) {
     idea_visual: row.idea_visual || "",
     estado: row.estado || "borrador",
     external_post_id: row.external_post_id || null,
+    costo_usd:
+      row.costo_usd !== null && row.costo_usd !== undefined && row.costo_usd !== ""
+        ? Number(row.costo_usd)
+        : null,
+    modelo: row.modelo || null,
+    hermes_session_id: row.hermes_session_id || null,
   };
+}
+
+export function formatCostUsd(val) {
+  if (val === null || val === undefined || !Number.isFinite(Number(val))) return "—";
+  const num = Number(val);
+  if (num === 0) return "$0.0000 USD";
+  return `$${num.toFixed(num < 0.01 ? 5 : 4)} USD`;
+}
+
+export function formatCostMxn(usdVal, rate) {
+  if (
+    usdVal === null ||
+    usdVal === undefined ||
+    !Number.isFinite(Number(usdVal)) ||
+    !Number.isFinite(Number(rate)) ||
+    Number(rate) <= 0
+  ) {
+    return "—";
+  }
+  const mxn = Number(usdVal) * Number(rate);
+  if (mxn === 0) return "$0.00 MXN";
+  return `$${mxn.toFixed(mxn < 1 ? 4 : 2)} MXN`;
 }
 
 const UNICODE_BOLD_ACCENTS = {

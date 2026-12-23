@@ -2,10 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../services/api";
+import { fetchUsdToMxnRate } from "../../services/exchangeRate";
 import { useClient } from "../../context/ClientContext";
 import {
   CHANNEL_META,
   buildFullText,
+  formatCostMxn,
+  formatCostUsd,
   formatFechaEs,
   mapDbRowToPost,
   toDateInputValue,
@@ -45,6 +48,19 @@ export default function SocialPublicacionDetalle() {
   const [isPreview, setIsPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [mxnRate, setMxnRate] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    fetchUsdToMxnRate()
+      .then((rate) => {
+        if (active) setMxnRate(rate);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const todayStr = useMemo(() => toDateInputValue(new Date()), []);
 
@@ -366,6 +382,12 @@ export default function SocialPublicacionDetalle() {
               </span>
             ) : (
               <span className="badge bg-dark border border-secondary text-secondary">Borrador</span>
+            )}
+            {typeof activePost.costo_usd === "number" && (
+              <span className="badge bg-dark border border-warning text-warning font-monospace">
+                {formatCostUsd(activePost.costo_usd)}
+                {mxnRate ? ` · ${formatCostMxn(activePost.costo_usd, mxnRate)}` : ""}
+              </span>
             )}
           </div>
 

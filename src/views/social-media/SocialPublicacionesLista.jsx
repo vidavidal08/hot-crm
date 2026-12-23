@@ -2,10 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../services/api";
+import { fetchUsdToMxnRate } from "../../services/exchangeRate";
 import { useClient } from "../../context/ClientContext";
 import HotTable from "../../componentes/HotTable";
 import {
   CHANNEL_META,
+  formatCostMxn,
+  formatCostUsd,
   formatFechaEs,
   mapDbRowToPost,
 } from "./publicacionesUtils";
@@ -39,6 +42,7 @@ export default function SocialPublicacionesLista() {
 
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [mxnRate, setMxnRate] = useState(null);
   const [filterFecha, setFilterFecha] = useState(paramFecha);
   const [filterCanal, setFilterCanal] = useState("todos");
   const [filterEstado, setFilterEstado] = useState("todos");
@@ -46,6 +50,20 @@ export default function SocialPublicacionesLista() {
   useEffect(() => {
     setFilterFecha(paramFecha);
   }, [paramFecha]);
+
+  useEffect(() => {
+    let active = true;
+    fetchUsdToMxnRate()
+      .then((rate) => {
+        if (active) setMxnRate(rate);
+      })
+      .catch(() => {
+        // Si falla el tipo de cambio, se muestra "-" en MXN
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const fetchPosts = useCallback(async () => {
     if (!resolvedClientId) {
@@ -90,6 +108,18 @@ export default function SocialPublicacionesLista() {
       return true;
     });
   }, [posts, filterFecha, filterCanal, filterEstado]);
+
+  const totalCostUsd = useMemo(() => {
+    let sum = 0;
+    let hasAny = false;
+    for (const p of filteredPosts) {
+      if (typeof p.costo_usd === "number" && Number.isFinite(p.costo_usd)) {
+        sum += p.costo_usd;
+        hasAny = true;
+      }
+    }
+    return hasAny ? sum : null;
+  }, [filteredPosts]);
 
   const openDetail = useCallback(
     (post) => {
@@ -188,6 +218,32 @@ export default function SocialPublicacionesLista() {
         },
       },
       {
+        key: "costo_usd",
+        label: "Costo (USD)",
+        align: "end",
+        sortValue: (row) =>
+          typeof row.costo_usd === "number" ? row.costo_usd : -1,
+        render: (row) => (
+          <span className="text-nowrap font-monospace small text-warning">
+            {formatCostUsd(row.costo_usd)}
+          </span>
+        ),
+      },
+      {
+        key: "costo_mxn",
+        label: mxnRate ? `Costo (MXN) · TC $${mxnRate.toFixed(2)}` : "Costo (MXN)",
+        align: "end",
+        sortValue: (row) =>
+          typeof row.costo_usd === "number" && mxnRate
+            ? row.costo_usd * mxnRate
+            : -1,
+        render: (row) => (
+          <span className="text-nowrap font-monospace small text-info">
+            {formatCostMxn(row.costo_usd, mxnRate)}
+          </span>
+        ),
+      },
+      {
         key: "acciones",
         label: "Detalle",
         align: "end",
@@ -207,7 +263,7 @@ export default function SocialPublicacionesLista() {
         ),
       },
     ],
-    [openDetail]
+    [openDetail, mxnRate]
   );
 
   const clientName =
@@ -255,10 +311,21 @@ export default function SocialPublicacionesLista() {
             </p>
           </div>
 
-          <span className="badge bg-dark text-white border border-secondary px-3 py-2">
-            {filteredPosts.length}{" "}
-            {filteredPosts.length === 1 ? "publicación" : "publicaciones"}
-          </span>
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            {totalCostUsd !== null && (
+              <span
+                className="badge bg-dark text-white border border-warning px-3 py-2 font-monospace"
+                title="Costo acumulado de las publicaciones mostradas"
+              >
+                Costo total: {formatCostUsd(totalCostUsd)}
+                {mxnRate ? ` · ${formatCostMxn(totalCostUsd, mxnRate)}` : ""}
+              </span>
+            )}
+            <span className="badge bg-dark text-white border border-secondary px-3 py-2">
+              {filteredPosts.length}{" "}
+              {filteredPosts.length === 1 ? "publicación" : "publicaciones"}
+            </span>
+          </div>
         </div>
       </div>
 

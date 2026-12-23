@@ -422,10 +422,10 @@ export default function GenerarContenidoIA() {
       `- Formato visual y estructura del contenido (MUY IMPORTANTE para ${canal.toUpperCase()}):`,
       `  * Estructura escaneable y aireada (prohibido mandar un solo bloque largo de texto):`,
       `    1) En "hook": 1 título/gancho corto enmarcado con emojis al inicio y al final, en negrita (ej. **🚀✨ ¡Haz crecer tu negocio hoy! ✨🚀**).`,
-      `    2) En "copy" (NUNCA repitas aquí la frase del "hook"): inicia con 1-2 líneas cortas conectando con el dolor del cliente, seguido de una lista de 4 a 6 beneficios/puntos con ✅ (cada punto en su propia línea usando \\n), y luego 1 o 2 bloques cortos de detalles/valor iniciando con emoji (📍, 💡, 🎯, 🕒) separados por doble salto de línea (\\n\\n).`,
+      `    2) En "copy" (NUNCA repitas aquí la frase del "hook"): inicia con 1-2 líneas cortas conectando con el dolor del cliente, seguido de una lista de 4 a 6 beneficios/puntos usando un ícono/emoji distinto y acorde al tema de cada línea (NUNCA repitas ✅ ni el mismo ícono en toda la lista; varía según lo que dice cada punto, ej. 🎯, 📈, ⚡, 💡, 🔥, 💰, 📱; cada punto en su propia línea usando \\n), y luego 1 o 2 bloques cortos de detalles/valor iniciando con emoji (📍, 💡, 🎯, 🕒) separados por doble salto de línea (\\n\\n).`,
       `    3) En "cta": llamado a la acción claro iniciando con emoji (📩 o 👉) + invitación breve a comentar o compartir si aplica.`,
       `  * NEGRITAS OBLIGATORIAS: Usa **palabra o frase** (doble asterisco) para resaltar siempre la idea principal, los encabezados de cada bloque y 2-3 palabras clave importantes (el sistema las convertirá automáticamente a negritas Unicode reales para Facebook).`,
-      `  * ESPACIADO: Usa \\n entre elementos de lista con ✅ y \\n\\n entre cada sección para que sea muy fácil de leer en celular.`,
+      `  * ESPACIADO Y VARIEDAD DE ÍCONOS: Usa \\n entre elementos de lista y \\n\\n entre cada sección para que sea muy fácil de leer en celular. Nunca uses íconos repetitivos (evita ✅ en todo); elige emojis acordes al contexto de cada frase.`,
       "",
       "IMPORTANTE: Responde ÚNICAMENTE con un arreglo JSON válido (sin texto adicional fuera del JSON) con esta estructura exacta por cada publicación:",
       `[`,
@@ -460,6 +460,21 @@ export default function GenerarContenidoIA() {
       const parsed = extractPostsFromReply(reply, canal, tipoObjetivo, defaultBuyerName);
 
       if (parsed.length > 0) {
+        const totalCostUsd =
+          typeof data?.costUsd === "number"
+            ? data.costUsd
+            : typeof data?.actualCostUsd === "number"
+              ? data.actualCostUsd
+              : typeof data?.estimatedCostUsd === "number"
+                ? data.estimatedCostUsd
+                : null;
+        const perPostCostUsd =
+          totalCostUsd !== null && Number.isFinite(totalCostUsd)
+            ? Number((totalCostUsd / parsed.length).toFixed(6))
+            : null;
+        const usedModel = data?.model || null;
+        const hermesSessionId = data?.hermesSessionId || data?.sessionId || null;
+
         const itemsToSave = parsed.map((item) => {
           const matchedPersona = personas.find(
             (bp) =>
@@ -489,6 +504,9 @@ export default function GenerarContenidoIA() {
             hashtags: item.hashtags,
             idea_visual: item.idea_visual,
             estado: "borrador",
+            costo_usd: perPostCostUsd,
+            modelo: usedModel,
+            hermes_session_id: hermesSessionId,
           };
         });
 
