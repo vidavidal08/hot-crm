@@ -10,6 +10,7 @@ import {
   formatCostMxn,
   formatCostUsd,
   formatFechaEs,
+  formatHora12h,
   mapDbRowToPost,
 } from "./publicacionesUtils";
 
@@ -186,9 +187,12 @@ export default function SocialPublicacionesLista() {
         sortValue: (row) => `${row.fecha || ""} ${row.hora || ""}`,
         render: (row) => (
           <div className="text-nowrap">
-            <div className="fw-semibold">{row.fecha ? formatFechaEs(row.fecha) : "Sin fecha"}</div>
-            <div className="text-secondary" style={{ fontSize: "0.75rem" }}>
-              {row.hora || "10:00"} hrs
+            <div className="small text-secondary">
+              {row.fecha ? formatFechaEs(row.fecha) : "Sin fecha"}
+            </div>
+            <div className="fw-bold text-warning d-flex align-items-center gap-1" style={{ fontSize: "1rem" }}>
+              <i className="bi bi-clock" style={{ fontSize: "0.85rem" }}></i>
+              <span>{formatHora12h(row.hora)}</span>
             </div>
           </div>
         ),

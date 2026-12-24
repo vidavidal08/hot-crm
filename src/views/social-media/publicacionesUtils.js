@@ -35,6 +35,14 @@ export function toDbTimeValue(horaStr) {
   return `${toTimeInputValue(horaStr)}:00`;
 }
 
+export function formatHora12h(horaStr) {
+  const [hStr, mStr] = toTimeInputValue(horaStr).split(":");
+  const h24 = Number(hStr);
+  const period = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 || 12;
+  return `${h12}:${mStr} ${period}`;
+}
+
 export function mapDbRowToPost(row) {
   return {
     id: `db-${row.id_publicacion}`,
