@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../services/api";
+import { appendFacebookMediaToFormData } from "../../services/socialMediaService";
 import { fetchUsdToMxnRate } from "../../services/exchangeRate";
+import PostMediaManager from "./components/PostMediaManager";
 import { useClient } from "../../context/ClientContext";
 import {
   CHANNEL_META,
@@ -151,9 +153,14 @@ export default function SocialPublicacionDetalle() {
           cta: draft.cta,
           hashtags: draft.hashtags,
           idea_visual: draft.idea_visual,
+          formato: draft.formato || "texto",
+          cantidad_imagenes: Number(draft.cantidad_imagenes || 0),
+          origen_media: draft.origen_media || null,
+          media_url: draft.media_url || null,
+          media_urls: Array.isArray(draft.media_urls) ? draft.media_urls : [],
         }
       );
-      const updated = mapDbRowToPost(data);
+      const updated = { ...mapDbRowToPost(data), localFiles: draft.localFiles || [] };
       setPost(updated);
       setDraft(updated);
       setIsEditing(false);
@@ -208,7 +215,7 @@ export default function SocialPublicacionDetalle() {
       const formData = new FormData();
       if (pageIdFacebook) formData.append("pageId", pageIdFacebook);
       formData.append("message", fullMessage);
-      formData.append("mediaType", "none");
+      appendFacebookMediaToFormData(formData, target);
       formData.append("published", String(publishNow));
 
       if (!publishNow && target.fecha) {
@@ -440,6 +447,12 @@ export default function SocialPublicacionDetalle() {
                 {buildFullText(activePost) || "Sin contenido todavía."}
               </div>
 
+              <PostMediaManager
+                post={activePost}
+                readOnlyPreview
+                onChange={(patch) => setDraft((prev) => ({ ...(prev || {}), ...patch }))}
+              />
+
               {activePost.idea_visual && (
                 <div className="rounded border border-secondary-subtle p-2 bg-body-tertiary small text-secondary">
                   <i className="bi bi-image me-1 text-warning"></i>
@@ -534,6 +547,11 @@ export default function SocialPublicacionDetalle() {
                 onChange={(e) => updateDraftField("idea_visual", e.target.value)}
               />
             </div>
+
+            <PostMediaManager
+              post={activePost}
+              onChange={(patch) => setDraft((prev) => ({ ...(prev || {}), ...patch }))}
+            />
           </div>
         ) : (
           <div className="d-flex flex-column gap-3">
@@ -576,6 +594,12 @@ export default function SocialPublicacionDetalle() {
                 </div>
               </div>
             )}
+
+            <PostMediaManager
+              post={activePost}
+              readOnlyPreview
+              onChange={() => {}}
+            />
           </div>
         )}
 

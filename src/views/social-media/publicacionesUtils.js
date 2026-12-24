@@ -51,6 +51,16 @@ export function mapDbRowToPost(row) {
     cta: row.cta || "",
     hashtags: row.hashtags || "",
     idea_visual: row.idea_visual || "",
+    formato: (row.formato || "texto").toLowerCase(),
+    cantidad_imagenes: Number(row.cantidad_imagenes || 0),
+    origen_media: row.origen_media || null,
+    media_url: row.media_url || null,
+    media_urls: Array.isArray(row.media_urls)
+      ? row.media_urls
+      : row.media_url
+        ? [row.media_url]
+        : [],
+    localFiles: [],
     estado: row.estado || "borrador",
     external_post_id: row.external_post_id || null,
     costo_usd:

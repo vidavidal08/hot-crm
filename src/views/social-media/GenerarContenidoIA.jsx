@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../services/api";
+import { appendFacebookMediaToFormData } from "../../services/socialMediaService";
+import PostMediaManager from "./components/PostMediaManager";
 import { useClient } from "../../context/ClientContext";
 
 const AGENT_ID = "publicador-multicanal-blogs";
@@ -105,6 +107,16 @@ function mapDbRowToPost(row) {
     cta: row.cta || "",
     hashtags: row.hashtags || "",
     idea_visual: row.idea_visual || "",
+    formato: (row.formato || "texto").toLowerCase(),
+    cantidad_imagenes: Number(row.cantidad_imagenes || 0),
+    origen_media: row.origen_media || null,
+    media_url: row.media_url || null,
+    media_urls: Array.isArray(row.media_urls)
+      ? row.media_urls
+      : row.media_url
+        ? [row.media_url]
+        : [],
+    localFiles: [],
     estado: row.estado || "borrador",
     external_post_id: row.external_post_id || null,
   };
@@ -231,6 +243,9 @@ export default function GenerarContenidoIA() {
   const [pageIdFacebook, setPageIdFacebook] = useState("");
 
   const [canal, setCanal] = useState("facebook");
+  const [formatoPublicacion, setFormatoPublicacion] = useState("texto"); // texto | imagenes | video | reel
+  const [cantidadImagenes, setCantidadImagenes] = useState(1);
+  const [origenMedia, setOrigenMedia] = useState("unsplash"); // unsplash | upload | url
   const [cantidadPosts, setCantidadPosts] = useState(1);
   const [tipoObjetivo, setTipoObjetivo] = useState("mixto");
   const [periodoPreset, setPeriodoPreset] = useState("1_semana"); // 1_dia | 1_semana | 1_mes | custom
@@ -412,6 +427,10 @@ export default function GenerarContenidoIA() {
           idServicio: selectedServicioId ? Number(selectedServicioId) : undefined,
           temaCampana: temaCampana.trim() || undefined,
           masDetalles: masDetalles.trim() || undefined,
+          formato: formatoPublicacion,
+          cantidadImagenes:
+            formatoPublicacion === "imagenes" ? Math.max(1, Number(cantidadImagenes) || 1) : undefined,
+          origenMedia: formatoPublicacion === "texto" ? undefined : origenMedia,
         }
       );
 
@@ -450,6 +469,12 @@ export default function GenerarContenidoIA() {
     );
   };
 
+  const patchPostFields = (postId, patch) => {
+    setPosts((prev) =>
+      prev.map((p) => (p.id === postId ? { ...p, ...patch } : p))
+    );
+  };
+
   const handleSavePostChanges = async (post) => {
     if (!post.id_publicacion || !resolvedClientId) return;
     setSavingPostId(post.id);
@@ -467,9 +492,14 @@ export default function GenerarContenidoIA() {
           cta: post.cta,
           hashtags: post.hashtags,
           idea_visual: post.idea_visual,
+          formato: post.formato || "texto",
+          cantidad_imagenes: Number(post.cantidad_imagenes || 0),
+          origen_media: post.origen_media || null,
+          media_url: post.media_url || null,
+          media_urls: Array.isArray(post.media_urls) ? post.media_urls : [],
         }
       );
-      const updated = mapDbRowToPost(data);
+      const updated = { ...mapDbRowToPost(data), localFiles: post.localFiles || [] };
       setPosts((prev) => prev.map((p) => (p.id === post.id ? updated : p)));
       toast.success("Cambios guardados en el calendario.");
     } catch (err) {
@@ -526,7 +556,7 @@ export default function GenerarContenidoIA() {
       const formData = new FormData();
       if (pageIdFacebook) formData.append("pageId", pageIdFacebook);
       formData.append("message", fullMessage);
-      formData.append("mediaType", "none");
+      appendFacebookMediaToFormData(formData, post);
       formData.append("published", String(publishNow));
 
       if (!publishNow && post.fecha) {
@@ -668,6 +698,12 @@ export default function GenerarContenidoIA() {
               {buildFullText(post) || "Sin contenido todavía."}
             </div>
 
+            <PostMediaManager
+              post={post}
+              readOnlyPreview
+              onChange={(patch) => patchPostFields(post.id, patch)}
+            />
+
             {post.idea_visual && (
               <div className="rounded border border-secondary-subtle p-2 bg-body-tertiary small text-secondary">
                 <i className="bi bi-image me-1 text-warning"></i>
@@ -738,6 +774,11 @@ export default function GenerarContenidoIA() {
                 <strong>Idea visual:</strong> {post.idea_visual}
               </div>
             )}
+
+            <PostMediaManager
+              post={post}
+              onChange={(patch) => patchPostFields(post.id, patch)}
+            />
           </>
         )}
 
@@ -900,6 +941,107 @@ export default function GenerarContenidoIA() {
                 <option value="Objeciones">Objeciones (MOFU — Confianza y dudas)</option>
                 <option value="Conversión">Conversión (BOFU — Oferta y leads)</option>
               </select>
+            </div>
+
+            <div>
+              <label className="form-label small fw-semibold">
+                Formato de publicación
+              </label>
+              <select
+                className="form-select"
+                value={formatoPublicacion}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setFormatoPublicacion(next);
+                  if (next === "imagenes") setOrigenMedia("unsplash");
+                  else if (next === "video" || next === "reel") setOrigenMedia("upload");
+                }}
+              >
+                <option value="texto">Texto plano (solo copy)</option>
+                <option value="imagenes">Imágenes (1 foto o carrusel / varias fotos)</option>
+                <option value="video">Video</option>
+                <option value="reel">Reel</option>
+              </select>
+
+              {formatoPublicacion === "imagenes" && (
+                <div className="mt-2 p-2 rounded border border-secondary-subtle bg-body-tertiary d-flex flex-column gap-2">
+                  <div className="d-flex align-items-center justify-content-between gap-2">
+                    <label className="form-label small mb-0">
+                      ¿Cuántas imágenes por post?
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={10}
+                      className="form-control form-control-sm"
+                      style={{ width: 80 }}
+                      value={cantidadImagenes}
+                      onChange={(e) =>
+                        setCantidadImagenes(
+                          Math.max(1, Math.min(10, Number(e.target.value) || 1))
+                        )
+                      }
+                    />
+                  </div>
+                  <div className="small text-secondary">
+                    {cantidadImagenes > 1
+                      ? `Se publicará como carrusel / multi-foto (${cantidadImagenes} imágenes).`
+                      : "Publicación con 1 imagen."}
+                  </div>
+                  <div className="btn-group w-100" role="group">
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${
+                        origenMedia === "unsplash" ? "btn-warning" : "btn-outline-secondary"
+                      }`}
+                      onClick={() => setOrigenMedia("unsplash")}
+                    >
+                      <i className="bi bi-stars me-1"></i>
+                      Buscar en Unsplash
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${
+                        origenMedia === "upload" ? "btn-warning" : "btn-outline-secondary"
+                      }`}
+                      onClick={() => setOrigenMedia("upload")}
+                    >
+                      <i className="bi bi-upload me-1"></i>
+                      Subir desde PC
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {(formatoPublicacion === "video" || formatoPublicacion === "reel") && (
+                <div className="mt-2 p-2 rounded border border-secondary-subtle bg-body-tertiary d-flex flex-column gap-2">
+                  <div className="small text-secondary">
+                    Origen del {formatoPublicacion === "reel" ? "Reel" : "Video"} (se adjunta en cada borrador):
+                  </div>
+                  <div className="btn-group w-100" role="group">
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${
+                        origenMedia === "upload" ? "btn-warning" : "btn-outline-secondary"
+                      }`}
+                      onClick={() => setOrigenMedia("upload")}
+                    >
+                      <i className="bi bi-upload me-1"></i>
+                      Subir desde PC
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${
+                        origenMedia === "url" ? "btn-warning" : "btn-outline-secondary"
+                      }`}
+                      onClick={() => setOrigenMedia("url")}
+                    >
+                      <i className="bi bi-link-45deg me-1"></i>
+                      Pegar URL
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div>
