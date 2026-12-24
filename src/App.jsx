@@ -40,6 +40,7 @@ import SocialFacebookPublicaciones from "./views/social-media/SocialFacebookPubl
 import GenerarContenidoIA from "./views/social-media/GenerarContenidoIA";
 import SocialPublicacionesLista from "./views/social-media/SocialPublicacionesLista";
 import SocialPublicacionDetalle from "./views/social-media/SocialPublicacionDetalle";
+import SocialCreativos from "./views/social-media/SocialCreativos";
 import EstrategiaBuyerPersona from "./views/estrategia/EstrategiaBuyerPersona";
 import SocialInstagram from "./views/social-media/SocialInstagram";
 import SocialLinkedIn from "./views/social-media/SocialLinkedIn";
@@ -128,6 +129,7 @@ export default function App() {
                 <Route path="/crm/social-media/generar-contenido" element={<GenerarContenidoIA />} />
                 <Route path="/crm/social-media/generar-contenido/publicaciones" element={<SocialPublicacionesLista />} />
                 <Route path="/crm/social-media/generar-contenido/publicaciones/:postId" element={<SocialPublicacionDetalle />} />
+                <Route path="/crm/social-media/creativos" element={<SocialCreativos />} />
                 <Route path="/crm/social-media/facebook" element={<SocialFacebook />} />
                 <Route path="/crm/social-media/facebook/:clienteId/publicaciones" element={<SocialFacebookPublicaciones />} />
                 <Route path="/crm/estrategia/buyer-persona" element={<EstrategiaBuyerPersona />} />
@@ -137,6 +139,8 @@ export default function App() {
                 <Route path="/crm/agentes-monitoring" element={<AgentesMonitoring />} />
                 <Route path="/crm/agentes-monitoring/dashboard" element={<AgentesDashboard />} />
                 <Route path="/crm/agentes-monitoring/consulta" element={<AgentesConsulta />} />
+                <Route path="/crm/agentes-monitoring/agentes/hermes" element={<AgentesConsulta engineFilter="hermes" />} />
+                <Route path="/crm/agentes-monitoring/agentes/antigravity" element={<AgentesConsulta engineFilter="antigravity" />} />
                 <Route path="/crm/agentes-monitoring/consumo" element={<AgentesConsumo />} />
                 <Route path="/crm/agentes-monitoring/sesiones" element={<AgentesSesiones />} />
                 <Route path="/crm/agentes-monitoring/mensajes" element={<AgentesMensajes />} />

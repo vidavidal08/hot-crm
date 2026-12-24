@@ -11,7 +11,8 @@ import {
 
 const AGENTES_SUBMENU = [
   { to: "/crm/agentes-monitoring/dashboard", icon: "bi-speedometer2", label: "Dashboard General" },
-  { to: "/crm/agentes-monitoring/consulta", icon: "bi-robot", label: "Agentes" },
+  { to: "/crm/agentes-monitoring/agentes/hermes", icon: "bi-robot", label: "Agentes / Hermes" },
+  { to: "/crm/agentes-monitoring/agentes/antigravity", icon: "bi-stars", label: "Agentes / Antigravity" },
   { to: "/crm/agentes-monitoring/sesiones", icon: "bi-collection", label: "Sesiones (DTO)" },
   { to: "/crm/agentes-monitoring/mensajes", icon: "bi-chat-left-text", label: "Mensajes (DTO)" },
   { to: "/crm/agentes-monitoring/uso-modelos", icon: "bi-cpu", label: "Uso de Modelos (DTO)" },
@@ -23,8 +24,7 @@ const HOT_SCANNER_SUBMENU = [
   { to: "/crm/hot-scanner/apollo", icon: "bi-rocket-takeoff-fill", label: "Apollo.io" },
 ];
 
-const SOCIAL_MEDIA_SUBMENU = [
-  { to: "/crm/social-media/generar-contenido", icon: "bi-magic", label: "Generar Contenido IA (Hermes)" },
+const SOCIAL_CHANNELS_SUBMENU = [
   { to: "/crm/social-media/facebook", icon: "bi-facebook", label: "Facebook" },
   { to: "/crm/social-media/instagram", icon: "bi-instagram", label: "Instagram" },
   { to: "/crm/social-media/linkedin", icon: "bi-linkedin", label: "LinkedIn" },
@@ -67,6 +67,9 @@ export default function Header({
   const isMonitoringRoute = location.pathname.startsWith("/crm/agentes-monitoring");
   const isHotScannerRoute = location.pathname.startsWith("/crm/hot-scanner");
   const isSocialMediaRoute = location.pathname.startsWith("/crm/social-media");
+  const isSocialChannelsRoute = SOCIAL_CHANNELS_SUBMENU.some((item) =>
+    location.pathname.startsWith(item.to)
+  );
   const isCampanasRoute = location.pathname.startsWith("/crm/campanas");
   const isEstrategiaRoute = location.pathname.startsWith("/crm/estrategia");
   const isSitioWebRoute = location.pathname.startsWith("/crm/sitio-web");
@@ -76,6 +79,7 @@ export default function Header({
   const [monitoringOpen, setMonitoringOpen] = useState(isMonitoringRoute);
   const [scannerOpen, setScannerOpen] = useState(isHotScannerRoute);
   const [socialOpen, setSocialOpen] = useState(isSocialMediaRoute);
+  const [redesOpen, setRedesOpen] = useState(isSocialChannelsRoute);
   const [campanasOpen, setCampanasOpen] = useState(isCampanasRoute);
   const [estrategiaOpen, setEstrategiaOpen] = useState(isEstrategiaRoute);
   const [sitioWebOpen, setSitioWebOpen] = useState(isSitioWebRoute);
@@ -430,7 +434,7 @@ export default function Header({
               </NavLink>
             </li>
 
-            {/* Submenú Social Media (arriba de Campañas) */}
+            {/* Submenú Redes Sociales (arriba de Ingresos) */}
             <li className="nav-item">
               <button
                 type="button"
@@ -449,18 +453,61 @@ export default function Header({
 
               {socialOpen && (
                 <ul className="nav flex-column gap-1 mt-1 ps-3">
-                  {SOCIAL_MEDIA_SUBMENU.map((sub) => (
-                    <li className="nav-item" key={sub.to}>
-                      <NavLink
-                        className="nav-link hot-nav-link hot-sidebar-sublink"
-                        to={sub.to}
-                        onClick={closeMobile}
-                      >
-                        <i className={`bi ${sub.icon}`}></i>
-                        <span>{sub.label}</span>
-                      </NavLink>
-                    </li>
-                  ))}
+                  <li className="nav-item">
+                    <NavLink
+                      className="nav-link hot-nav-link hot-sidebar-sublink"
+                      to="/crm/social-media/generar-contenido"
+                      onClick={closeMobile}
+                    >
+                      <i className="bi bi-magic"></i>
+                      <span>Generar Contenido IA (Hermes)</span>
+                    </NavLink>
+                  </li>
+
+                  <li className="nav-item">
+                    <button
+                      type="button"
+                      className={`nav-link hot-nav-link hot-sidebar-sublink w-100 text-start justify-content-between border-0 bg-transparent ${
+                        isSocialChannelsRoute ? "active" : ""
+                      }`}
+                      onClick={() => setRedesOpen((prev) => !prev)}
+                      aria-expanded={redesOpen}
+                    >
+                      <span className="d-flex align-items-center gap-2">
+                        <i className="bi bi-diagram-3"></i>
+                        <span>Redes</span>
+                      </span>
+                      <i className={`bi ${redesOpen ? "bi-chevron-up" : "bi-chevron-down"} small`}></i>
+                    </button>
+
+                    {redesOpen && (
+                      <ul className="nav flex-column gap-1 mt-1 ps-3">
+                        {SOCIAL_CHANNELS_SUBMENU.map((sub) => (
+                          <li className="nav-item" key={sub.to}>
+                            <NavLink
+                              className="nav-link hot-nav-link hot-sidebar-sublink"
+                              to={sub.to}
+                              onClick={closeMobile}
+                            >
+                              <i className={`bi ${sub.icon}`}></i>
+                              <span>{sub.label}</span>
+                            </NavLink>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+
+                  <li className="nav-item">
+                    <NavLink
+                      className="nav-link hot-nav-link hot-sidebar-sublink"
+                      to="/crm/social-media/creativos"
+                      onClick={closeMobile}
+                    >
+                      <i className="bi bi-palette2"></i>
+                      <span>Creativos</span>
+                    </NavLink>
+                  </li>
                 </ul>
               )}
             </li>
