@@ -246,6 +246,12 @@ export default function SocialPublicacionDetalle() {
             copy: target.copy,
             cta: target.cta,
             hashtags: target.hashtags,
+            idea_visual: target.idea_visual,
+            formato: target.formato || "texto",
+            cantidad_imagenes: Number(target.cantidad_imagenes || 0),
+            origen_media: target.origen_media || null,
+            media_url: target.media_url || null,
+            media_urls: Array.isArray(target.media_urls) ? target.media_urls : [],
             estado: nextEstado,
             external_post_id: data?.id ? String(data.id) : null,
           }

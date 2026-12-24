@@ -587,6 +587,12 @@ export default function GenerarContenidoIA() {
             copy: post.copy,
             cta: post.cta,
             hashtags: post.hashtags,
+            idea_visual: post.idea_visual,
+            formato: post.formato || "texto",
+            cantidad_imagenes: Number(post.cantidad_imagenes || 0),
+            origen_media: post.origen_media || null,
+            media_url: post.media_url || null,
+            media_urls: Array.isArray(post.media_urls) ? post.media_urls : [],
             estado: nextEstado,
             external_post_id: data?.id ? String(data.id) : null,
           }
