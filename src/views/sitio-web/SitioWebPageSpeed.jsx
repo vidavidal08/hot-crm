@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../services/api";
 import { useClient } from "../../context/ClientContext";
@@ -8,6 +9,26 @@ function scoreColorClass(score) {
   if (score >= 90) return "success";
   if (score >= 50) return "warning";
   return "danger";
+}
+
+function mapDbRowToStrategyResult(row) {
+  if (!row) return null;
+  return {
+    id_auditoria: row.id_auditoria,
+    strategy: row.strategy,
+    finalUrl: row.url,
+    scores: {
+      performance: row.performance_score ?? null,
+      accessibility: row.accessibility_score ?? null,
+      bestPractices: row.best_practices_score ?? null,
+      seo: row.seo_score ?? null,
+    },
+    metrics: row.metrics_json || {},
+    opportunities: Array.isArray(row.opportunities_json)
+      ? row.opportunities_json
+      : [],
+    fetchTime: row.fecha_creacion || null,
+  };
 }
 
 function ScoreBadge({ label, score }) {
@@ -50,7 +71,7 @@ function StrategyPanel({ title, icon, data }) {
           {title}
         </h6>
         <span className="badge bg-secondary bg-opacity-25 text-light small">
-          Lighthouse
+          {data.id_auditoria ? `#${data.id_auditoria} · ` : ""}Lighthouse
         </span>
       </div>
 
@@ -143,6 +164,8 @@ function StrategyPanel({ title, icon, data }) {
 
 export default function SitioWebPageSpeed() {
   const { clients, selectedClientId } = useClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const auditoriaIdParam = searchParams.get("auditoriaId");
 
   const resolvedClientId = useMemo(() => {
     if (
@@ -167,7 +190,32 @@ export default function SitioWebPageSpeed() {
   const [analyzing, setAnalyzing] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [result, setResult] = useState(null);
+  const [activeAuditoriaId, setActiveAuditoriaId] = useState(null);
   const [historial, setHistorial] = useState([]);
+
+  const loadAuditoriaById = useCallback(async (idAuditoria) => {
+    if (!idAuditoria) return;
+    try {
+      const { data } = await api.get(
+        `/posicionamiento-web/pagespeed/auditoria/${idAuditoria}`
+      );
+      const mapped = mapDbRowToStrategyResult(data);
+      setActiveAuditoriaId(Number(idAuditoria));
+      setResult({
+        url: data.url,
+        mobile: data.strategy === "mobile" ? mapped : null,
+        desktop: data.strategy === "desktop" ? mapped : null,
+        singleStrategy: data.strategy,
+        analyzedAt: data.fecha_creacion,
+      });
+      if (data.url) setUrlInput(data.url);
+    } catch (err) {
+      const msg =
+        err?.response?.data?.message ||
+        `No se encontró la auditoría #${idAuditoria}`;
+      toast.error(msg);
+    }
+  }, []);
 
   const fetchHistorial = useCallback(async () => {
     setLoadingHistory(true);
@@ -177,23 +225,49 @@ export default function SitioWebPageSpeed() {
       const { data } = await api.get("/posicionamiento-web/pagespeed/historial", {
         params,
       });
-      setHistorial(Array.isArray(data?.auditorias) ? data.auditorias : []);
+      const rows = Array.isArray(data?.auditorias) ? data.auditorias : [];
+      setHistorial(rows);
       if (data?.sitio_web_url) {
         setUrlInput(data.sitio_web_url);
       } else {
         setUrlInput("");
+      }
+
+      if (!auditoriaIdParam && rows.length > 0) {
+        const latestMobile = rows.find((r) => r.strategy === "mobile");
+        const latestDesktop = rows.find((r) => r.strategy === "desktop");
+        setActiveAuditoriaId(rows[0].id_auditoria);
+        setResult({
+          url: rows[0].url,
+          mobile: mapDbRowToStrategyResult(latestMobile),
+          desktop: mapDbRowToStrategyResult(latestDesktop),
+          analyzedAt: rows[0].fecha_creacion,
+        });
       }
     } catch {
       setHistorial([]);
     } finally {
       setLoadingHistory(false);
     }
-  }, [resolvedClientId]);
+  }, [resolvedClientId, auditoriaIdParam]);
 
   useEffect(() => {
     setResult(null);
+    setActiveAuditoriaId(null);
     fetchHistorial();
   }, [fetchHistorial]);
+
+  useEffect(() => {
+    if (auditoriaIdParam) {
+      loadAuditoriaById(auditoriaIdParam);
+    }
+  }, [auditoriaIdParam, loadAuditoriaById]);
+
+  const handleSelectHistorialRow = (item) => {
+    const next = new URLSearchParams(searchParams);
+    next.set("auditoriaId", String(item.id_auditoria));
+    setSearchParams(next);
+  };
 
   const handleAnalyze = async (e) => {
     e.preventDefault();
@@ -215,7 +289,17 @@ export default function SitioWebPageSpeed() {
         payload,
         { timeout: 65000 }
       );
+
+      if (searchParams.has("auditoriaId")) {
+        const next = new URLSearchParams(searchParams);
+        next.delete("auditoriaId");
+        setSearchParams(next);
+      }
+
       setResult(data);
+      setActiveAuditoriaId(
+        data?.savedIds?.mobile || data?.savedIds?.desktop || null
+      );
       if (data?.url) setUrlInput(data.url);
       toast.success("Análisis PageSpeed completado");
       fetchHistorial();
@@ -230,6 +314,18 @@ export default function SitioWebPageSpeed() {
     }
   };
 
+  const showMobile =
+    result &&
+    (result.singleStrategy
+      ? result.singleStrategy === "mobile"
+      : Boolean(result.mobile) || strategy === "both" || strategy === "mobile");
+
+  const showDesktop =
+    result &&
+    (result.singleStrategy
+      ? result.singleStrategy === "desktop"
+      : Boolean(result.desktop) || strategy === "both" || strategy === "desktop");
+
   return (
     <div className="container-fluid px-3 px-lg-4 py-4 d-flex flex-column gap-4">
       <div className="hot-card p-4">
@@ -242,9 +338,17 @@ export default function SitioWebPageSpeed() {
             <p className="text-secondary small mb-0">
               Analiza rendimiento, accesibilidad, buenas prácticas y SEO técnico
               con Google PageSpeed Insights v5
-              {activeClient ? ` · Cliente: ${activeClient.nombre_comercial || activeClient.nombre}` : ""}.
+              {activeClient
+                ? ` · Cliente: ${activeClient.nombre_comercial || activeClient.nombre}`
+                : ""}
+              .
             </p>
           </div>
+          {activeAuditoriaId && (
+            <span className="badge bg-info bg-opacity-25 text-info border border-info border-opacity-25">
+              Viendo lectura #{activeAuditoriaId}
+            </span>
+          )}
         </div>
 
         <form onSubmit={handleAnalyze} className="row g-2 align-items-end">
@@ -300,8 +404,8 @@ export default function SitioWebPageSpeed() {
 
       {result && (
         <div className="row g-3">
-          {(strategy === "both" || strategy === "mobile") && (
-            <div className={strategy === "both" ? "col-12 col-xl-6" : "col-12"}>
+          {showMobile && (
+            <div className={showDesktop ? "col-12 col-xl-6" : "col-12"}>
               <StrategyPanel
                 title="Móvil (Mobile)"
                 icon="bi-phone"
@@ -309,8 +413,8 @@ export default function SitioWebPageSpeed() {
               />
             </div>
           )}
-          {(strategy === "both" || strategy === "desktop") && (
-            <div className={strategy === "both" ? "col-12 col-xl-6" : "col-12"}>
+          {showDesktop && (
+            <div className={showMobile ? "col-12 col-xl-6" : "col-12"}>
               <StrategyPanel
                 title="Escritorio (Desktop)"
                 icon="bi-laptop"
@@ -341,6 +445,7 @@ export default function SitioWebPageSpeed() {
             <table className="table table-dark table-hover align-middle small mb-0">
               <thead>
                 <tr>
+                  <th>ID</th>
                   <th>Fecha</th>
                   <th>URL</th>
                   <th>Dispositivo</th>
@@ -349,62 +454,90 @@ export default function SitioWebPageSpeed() {
                   <th className="text-center">Práct.</th>
                   <th className="text-center">SEO</th>
                   <th>LCP / CLS</th>
+                  <th className="text-end">Detalle</th>
                 </tr>
               </thead>
               <tbody>
-                {historial.map((item) => (
-                  <tr key={item.id_auditoria}>
-                    <td className="text-nowrap text-secondary">
-                      {new Date(item.fecha_creacion).toLocaleString("es-MX")}
-                    </td>
-                    <td className="text-truncate" style={{ maxWidth: 260 }}>
-                      {item.url}
-                    </td>
-                    <td>
-                      <span className="badge bg-secondary bg-opacity-50">
-                        {item.strategy}
-                      </span>
-                    </td>
-                    <td className="text-center">
-                      <span
-                        className={`badge bg-${scoreColorClass(
-                          item.performance_score
-                        )}`}
-                      >
-                        {item.performance_score ?? "—"}
-                      </span>
-                    </td>
-                    <td className="text-center">
-                      <span
-                        className={`badge bg-${scoreColorClass(
-                          item.accessibility_score
-                        )}`}
-                      >
-                        {item.accessibility_score ?? "—"}
-                      </span>
-                    </td>
-                    <td className="text-center">
-                      <span
-                        className={`badge bg-${scoreColorClass(
-                          item.best_practices_score
-                        )}`}
-                      >
-                        {item.best_practices_score ?? "—"}
-                      </span>
-                    </td>
-                    <td className="text-center">
-                      <span
-                        className={`badge bg-${scoreColorClass(item.seo_score)}`}
-                      >
-                        {item.seo_score ?? "—"}
-                      </span>
-                    </td>
-                    <td className="text-nowrap text-secondary">
-                      {item.metrics_json?.lcp || "—"} /{" "}
-                      {item.metrics_json?.cls || "—"}
-                    </td>
-                  </tr>
-                ))}
+                {historial.map((item) => {
+                  const isActive =
+                    Number(activeAuditoriaId) === Number(item.id_auditoria);
+                  return (
+                    <tr
+                      key={item.id_auditoria}
+                      className={isActive ? "table-active" : ""}
+                      style={{ cursor: "pointer" }}
+                      onClick={() => handleSelectHistorialRow(item)}
+                    >
+                      <td className="text-secondary fw-semibold">
+                        #{item.id_auditoria}
+                      </td>
+                      <td className="text-nowrap text-secondary">
+                        {new Date(item.fecha_creacion).toLocaleString("es-MX")}
+                      </td>
+                      <td className="text-truncate" style={{ maxWidth: 240 }}>
+                        {item.url}
+                      </td>
+                      <td>
+                        <span className="badge bg-secondary bg-opacity-50">
+                          {item.strategy}
+                        </span>
+                      </td>
+                      <td className="text-center">
+                        <span
+                          className={`badge bg-${scoreColorClass(
+                            item.performance_score
+                          )}`}
+                        >
+                          {item.performance_score ?? "—"}
+                        </span>
+                      </td>
+                      <td className="text-center">
+                        <span
+                          className={`badge bg-${scoreColorClass(
+                            item.accessibility_score
+                          )}`}
+                        >
+                          {item.accessibility_score ?? "—"}
+                        </span>
+                      </td>
+                      <td className="text-center">
+                        <span
+                          className={`badge bg-${scoreColorClass(
+                            item.best_practices_score
+                          )}`}
+                        >
+                          {item.best_practices_score ?? "—"}
+                        </span>
+                      </td>
+                      <td className="text-center">
+                        <span
+                          className={`badge bg-${scoreColorClass(
+                            item.seo_score
+                          )}`}
+                        >
+                          {item.seo_score ?? "—"}
+                        </span>
+                      </td>
+                      <td className="text-nowrap text-secondary">
+                        {item.metrics_json?.lcp || "—"} /{" "}
+                        {item.metrics_json?.cls || "—"}
+                      </td>
+                      <td className="text-end">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-info"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSelectHistorialRow(item);
+                          }}
+                        >
+                          <i className="bi bi-eye me-1"></i>
+                          Ver
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
