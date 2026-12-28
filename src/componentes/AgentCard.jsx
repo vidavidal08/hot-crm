@@ -132,6 +132,12 @@ export default function AgentCard({
               <div className="d-flex flex-wrap align-items-center gap-2">
                 <span className="fw-bold fs-5">{profile.name}</span>
                 <ProfileBadges profile={profile} />
+                {profile.location && (
+                  <span className="badge rounded-1 border border-info-subtle text-info bg-info bg-opacity-10 fw-normal px-2 py-1">
+                    <i className="bi bi-hdd-network me-1"></i>
+                    {profile.location}
+                  </span>
+                )}
                 {profile.clientName && (
                   <span className="badge bg-primary bg-opacity-15 text-primary border border-primary border-opacity-25 fw-normal px-2 py-1">
                     <i className="bi bi-building me-1"></i>

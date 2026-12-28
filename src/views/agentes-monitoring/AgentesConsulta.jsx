@@ -124,6 +124,24 @@ export default function AgentesConsulta({ engineFilter = null }) {
     );
   };
 
+  const isAntigravityProfile = (profile) => {
+    const runtime = (profile?.engine || profile?.runtime || profile?.type || "").toLowerCase();
+    return runtime === "antigravity" || profile?.isAntigravity === true;
+  };
+
+  const getAgentApiBase = (profileOrId) => {
+    const profile =
+      typeof profileOrId === "object" && profileOrId !== null
+        ? profileOrId
+        : profiles.find((p) => p.id === profileOrId);
+    const useAntigravity = profile
+      ? isAntigravityProfile(profile)
+      : engineFilter === "antigravity";
+    return useAntigravity
+      ? "/antigravity-agentes-monitoring/agentes"
+      : "/hermes-agentes-monitoring/hermes/agentes";
+  };
+
   const canChatWithAgent = (profile) =>
     profile?.gatewayStatus === "running" &&
     Boolean(profile?.port) &&
@@ -151,7 +169,7 @@ export default function AgentesConsulta({ engineFilter = null }) {
 
     try {
       const { data } = await api.get(
-        `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(profile.id)}/models`
+        `${getAgentApiBase(profile)}/${encodeURIComponent(profile.id)}/models`
       );
       if (data?.groups) {
         setChatModelGroups(data.groups);
@@ -210,7 +228,7 @@ export default function AgentesConsulta({ engineFilter = null }) {
 
     try {
       const { data } = await api.post(
-        `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(chatAgent.id)}/chat`,
+        `${getAgentApiBase(chatAgent)}/${encodeURIComponent(chatAgent.id)}/chat`,
         {
           message: text,
           sessionId: chatSessionId,
@@ -257,14 +275,34 @@ export default function AgentesConsulta({ engineFilter = null }) {
   const loadProfiles = async () => {
     setLoading(true);
     try {
-      const { data } = await api.get("/hermes-agentes-monitoring/hermes/profiles");
-      const list = Array.isArray(data?.profiles) ? data.profiles : [];
+      let list = [];
+      if (engineFilter === "antigravity") {
+        const { data } = await api.get("/antigravity-agentes-monitoring/profiles");
+        list = Array.isArray(data?.profiles) ? data.profiles : [];
+      } else if (engineFilter === "hermes") {
+        const { data } = await api.get("/hermes-agentes-monitoring/hermes/profiles");
+        list = Array.isArray(data?.profiles) ? data.profiles : [];
+      } else {
+        const [hermesRes, agRes] = await Promise.allSettled([
+          api.get("/hermes-agentes-monitoring/hermes/profiles"),
+          api.get("/antigravity-agentes-monitoring/profiles"),
+        ]);
+        const hermesList =
+          hermesRes.status === "fulfilled" && Array.isArray(hermesRes.value?.data?.profiles)
+            ? hermesRes.value.data.profiles
+            : [];
+        const agList =
+          agRes.status === "fulfilled" && Array.isArray(agRes.value?.data?.profiles)
+            ? agRes.value.data.profiles
+            : [];
+        list = [...hermesList, ...agList];
+      }
       setProfiles(list);
 
       const entries = await Promise.allSettled(
         list.map(async (p) => {
           const res = await api.get(
-            `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(p.id)}/models`
+            `${getAgentApiBase(p)}/${encodeURIComponent(p.id)}/models`
           );
           return [p.id, res.data?.groups || null];
         })
@@ -292,7 +330,7 @@ export default function AgentesConsulta({ engineFilter = null }) {
     setSavingModelId(agentId);
     try {
       await api.patch(
-        `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(agentId)}/model`,
+        `${getAgentApiBase(agentId)}/${encodeURIComponent(agentId)}/model`,
         { model: nextModel }
       );
       setProfiles((prev) =>
@@ -314,7 +352,7 @@ export default function AgentesConsulta({ engineFilter = null }) {
     setLoadingSkills(true);
     try {
       const { data } = await api.get(
-        `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(profile.id)}/skills`
+        `${getAgentApiBase(profile)}/${encodeURIComponent(profile.id)}/skills`
       );
       setSkillsList(Array.isArray(data?.skills) ? data.skills : []);
     } catch (err) {
@@ -401,7 +439,7 @@ export default function AgentesConsulta({ engineFilter = null }) {
     setLoadingLogs(true);
     try {
       const { data } = await api.get(
-        `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(agentId)}/logs`,
+        `${getAgentApiBase(agentId)}/${encodeURIComponent(agentId)}/logs`,
         {
           params: {
             file,
@@ -438,7 +476,7 @@ export default function AgentesConsulta({ engineFilter = null }) {
     setRestartingAgentId(target.id);
     try {
       await api.post(
-        `/hermes-agentes-monitoring/hermes/agentes/${encodeURIComponent(target.id)}/restart`
+        `${getAgentApiBase(target)}/${encodeURIComponent(target.id)}/restart`
       );
       toast.success(`Gateway de ${target.name} reiniciado correctamente`);
       setRestartTargetAgent(null);

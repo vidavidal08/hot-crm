@@ -14,7 +14,7 @@ const translations = {
     clients: "Clientes",
     prospecting: "Hot Scanner (Prospección en frío)",
     website: "Sitio Web",
-    socialMedia: "Social Media",
+    socialMedia: "Redes Sociales",
     agentsMonitoring: "Agentes Monitoring",
     income: "Ingresos",
     leads: "Leads & Clientes",
