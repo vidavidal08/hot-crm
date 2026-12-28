@@ -253,6 +253,7 @@ export default function GenerarContenidoIA() {
   const [fechaInicio, setFechaInicio] = useState(todayStr);
   const [fechaFin, setFechaFin] = useState(() => addDays(todayStr, 6));
   const [horarioModo, setHorarioModo] = useState("agente"); // ahora | manual | agente
+  const [agentEngine, setAgentEngine] = useState("/hermes"); // /hermes | /antigravity
   const [horaManual, setHoraManual] = useState("10:00");
   const [temaCampana, setTemaCampana] = useState("");
   const [masDetalles, setMasDetalles] = useState("");
@@ -431,6 +432,7 @@ export default function GenerarContenidoIA() {
           cantidadImagenes:
             formatoPublicacion === "imagenes" ? Math.max(1, Number(cantidadImagenes) || 1) : undefined,
           origenMedia: formatoPublicacion === "texto" ? undefined : origenMedia,
+          engine: agentEngine === "/antigravity" ? "antigravity" : "hermes",
         }
       );
 
@@ -1219,6 +1221,25 @@ export default function GenerarContenidoIA() {
               />
             </div>
 
+            <div>
+              <label className="form-label small fw-semibold">
+                Motor / Agente generador
+              </label>
+              <select
+                className="form-select"
+                value={agentEngine}
+                onChange={(e) => setAgentEngine(e.target.value)}
+                disabled={generating}
+              >
+                <option value="/hermes">
+                  /hermes — Agente Publicador Multicanal Blogs y Redes
+                </option>
+                <option value="/antigravity">
+                  /antigravity — Agente Planner Redes &amp; Blog (Raspberry)
+                </option>
+              </select>
+            </div>
+
             <button
               type="submit"
               className="btn btn-warning fw-semibold w-100 py-2"
@@ -1227,12 +1248,14 @@ export default function GenerarContenidoIA() {
               {generating ? (
                 <>
                   <span className="spinner-border spinner-border-sm me-2" role="status"></span>
-                  Generando borradores con Hermes...
+                  Generando borradores con {agentEngine}...
                 </>
               ) : (
                 <>
                   <i className="bi bi-stars me-1"></i>
-                  Generar Agente Publicador Multicanal Blogs y Redes
+                  {agentEngine === "/antigravity"
+                    ? "Generar con Agente Planner Redes & Blog (/antigravity)"
+                    : "Generar Agente Publicador Multicanal Blogs y Redes (/hermes)"}
                 </>
               )}
             </button>
