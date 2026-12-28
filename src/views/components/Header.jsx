@@ -460,7 +460,7 @@ export default function Header({
                       onClick={closeMobile}
                     >
                       <i className="bi bi-magic"></i>
-                      <span>Generar Contenido IA (Hermes)</span>
+                      <span>Generar Contenido IA</span>
                     </NavLink>
                   </li>
 

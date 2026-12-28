@@ -254,7 +254,7 @@ export default function GenerarContenidoIA() {
   const [fechaInicio, setFechaInicio] = useState(todayStr);
   const [fechaFin, setFechaFin] = useState(() => addDays(todayStr, 6));
   const [horarioModo, setHorarioModo] = useState("agente"); // ahora | manual | agente
-  const [agentEngine, setAgentEngine] = useState("/hermes"); // /hermes | /antigravity
+  const [agentEngine, setAgentEngine] = useState("/antigravity"); // /hermes | /antigravity
   const [mxnRate, setMxnRate] = useState(null);
 
   useEffect(() => {
@@ -868,7 +868,7 @@ export default function GenerarContenidoIA() {
           <div>
             <h4 className="fw-bold mb-1">
               <i className="bi bi-magic text-warning me-2"></i>
-              Social Media — Generar Contenido IA (Hermes)
+              Social Media — Generar Contenido IA
             </h4>
             <p className="text-secondary small mb-0">
               Selecciona el cliente, sus Buyer Personas, la cantidad de posts y el periodo para que{" "}
