@@ -168,6 +168,19 @@ export default function SocialPublicacionesLista() {
         ),
       },
       {
+        key: "servicio_nombre",
+        label: "Servicio / Producto",
+        sortValue: (row) => row.servicio_nombre || "",
+        render: (row) =>
+          row.servicio_nombre ? (
+            <span className="badge bg-info bg-opacity-15 text-info border border-info border-opacity-25">
+              {row.servicio_nombre}
+            </span>
+          ) : (
+            <span className="text-secondary small">General</span>
+          ),
+      },
+      {
         key: "canal",
         label: "Red",
         sortValue: (row) => row.canal,

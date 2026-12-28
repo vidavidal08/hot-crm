@@ -97,6 +97,8 @@ function mapDbRowToPost(row) {
     id: `db-${row.id_publicacion}`,
     id_publicacion: row.id_publicacion,
     id_buyer_persona: row.id_buyer_persona ?? null,
+    id_servicio: row.id_servicio ?? null,
+    servicio_nombre: row.servicio_nombre || "",
     canal: (row.canal || "facebook").toLowerCase(),
     fecha: row.fecha_programada || "",
     hora: toTimeInputValue(row.hora_programada),
