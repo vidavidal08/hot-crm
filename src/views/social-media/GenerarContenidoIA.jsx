@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../services/api";
+import { fetchUsdToMxnRate } from "../../services/exchangeRate";
 import { appendFacebookMediaToFormData } from "../../services/socialMediaService";
 import PostMediaManager from "./components/PostMediaManager";
 import { useClient } from "../../context/ClientContext";
@@ -254,6 +255,15 @@ export default function GenerarContenidoIA() {
   const [fechaFin, setFechaFin] = useState(() => addDays(todayStr, 6));
   const [horarioModo, setHorarioModo] = useState("agente"); // ahora | manual | agente
   const [agentEngine, setAgentEngine] = useState("/hermes"); // /hermes | /antigravity
+  const [mxnRate, setMxnRate] = useState(null);
+
+  useEffect(() => {
+    fetchUsdToMxnRate()
+      .then((rate) => {
+        if (rate) setMxnRate(rate);
+      })
+      .catch(() => {});
+  }, []);
   const [horaManual, setHoraManual] = useState("10:00");
   const [temaCampana, setTemaCampana] = useState("");
   const [masDetalles, setMasDetalles] = useState("");
@@ -447,9 +457,11 @@ export default function GenerarContenidoIA() {
           setCalYear(y);
           setCalMonth(m - 1);
         }
+        const usdCost = typeof data?.usage?.totalCostUsd === "number" ? data.usage.totalCostUsd : null;
+        const effectiveRate = mxnRate || 20;
         const costLabel =
-          typeof data?.usage?.totalCostUsd === "number"
-            ? ` ($${data.usage.totalCostUsd.toFixed(5)} USD)`
+          usdCost !== null
+            ? ` ($${(usdCost * effectiveRate).toFixed(4)} MXN)`
             : "";
         toast.success(`Se generaron y guardaron ${mappedSaved.length} borradores${costLabel}.`);
       } else {
