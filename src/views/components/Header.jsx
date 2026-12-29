@@ -51,6 +51,7 @@ const SITIO_WEB_SUBMENU = [
   { to: "/crm/sitio-web/search-console", icon: "bi-search", label: "Google Search Console" },
   { to: "/crm/sitio-web/pagespeed", icon: "bi-speedometer", label: "PageSpeed / SEO Score" },
   { to: "/crm/sitio-web/geo-tracker", icon: "bi-stars", label: "GEO Tracker" },
+  { to: "/crm/sitio-web/blog", icon: "bi-journal-richtext", label: "Blog" },
 ];
 
 export default function Header({
