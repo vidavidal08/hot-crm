@@ -281,7 +281,7 @@ export default function SitioWebBlog() {
     }
     setGenerating(true);
     try {
-      const { data } = await api.post("/posicionamiento-web/blogs/generar", {
+      const { data } = await api.post("/blogs/generar", {
         id_cliente: resolvedClientId,
         url_sitio_web: configuredUrl || manualForm.url_sitio_web || undefined,
         buyer_persona_id: aiForm.buyerPersonaId
@@ -309,7 +309,7 @@ export default function SitioWebBlog() {
       const status = err?.response?.status;
       if (status === 404) {
         toast.error(
-          "El endpoint de generación IA (/posicionamiento-web/blogs/generar) aún no está activo en el backend. Puedes crear publicaciones en la pestaña 'Alta manual'."
+          "El endpoint de generación IA (/blogs/generar) aún no está disponible. Puedes crear publicaciones en la pestaña 'Alta manual'."
         );
       } else {
         toast.error(
