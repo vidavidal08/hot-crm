@@ -3,11 +3,58 @@ import toast from "react-hot-toast";
 import api from "../../services/api";
 import { useClient } from "../../context/ClientContext";
 
+const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+const MONTH_NAMES = [
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
+];
+
 const ESTADO_META = {
   borrador: { badge: "secondary", label: "Borrador" },
   aprobado: { badge: "info", label: "Aprobado" },
   publicado: { badge: "success", label: "Publicado" },
 };
+
+const TIPO_ARTICULO_OPTIONS = [
+  { value: "guia_practica", label: "Guía práctica / Paso a paso (SEO + GEO)" },
+  { value: "comparativa", label: "Comparativa / Mejores opciones" },
+  { value: "solucion_problema", label: "Solución a problema / Caso de uso" },
+  { value: "faq", label: "Preguntas frecuentes (FAQ)" },
+];
+
+function toDateInputValue(date) {
+  const d = new Date(date);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function buildCalendarGrid(year, month) {
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  const startOffset = (firstDay.getDay() + 6) % 7;
+  const totalDays = lastDay.getDate();
+
+  const cells = [];
+  for (let i = 0; i < startOffset; i += 1) cells.push(null);
+  for (let day = 1; day <= totalDays; day += 1) {
+    const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    cells.push({ day, dateStr });
+  }
+  while (cells.length % 7 !== 0) cells.push(null);
+  return cells;
+}
 
 function slugifyClient(text) {
   return (text || "")
@@ -19,7 +66,7 @@ function slugifyClient(text) {
     .slice(0, 120);
 }
 
-const EMPTY_FORM = {
+const EMPTY_MANUAL_FORM = {
   url_sitio_web: "",
   titulo: "",
   slug: "",
@@ -53,6 +100,28 @@ export default function SitioWebBlog() {
     [clients, resolvedClientId]
   );
 
+  // Modo del panel izquierdo: "ia" | "manual"
+  const [panelMode, setPanelMode] = useState("ia");
+
+  // Datos del cliente para IA
+  const [buyerPersonas, setBuyerPersonas] = useState([]);
+  const [servicios, setServicios] = useState([]);
+
+  // Estado del generador IA
+  const [aiForm, setAiForm] = useState({
+    buyerPersonaId: "",
+    servicioId: "",
+    tipoArticulo: "guia_practica",
+    keyword: "",
+    cantidadArticulos: 2,
+    fechaInicio: toDateInputValue(new Date()),
+    fotoReferenteUrl: "",
+    detallesExtra: "",
+    agentEngine: "/hermes",
+  });
+  const [generating, setGenerating] = useState(false);
+
+  // Estado del editor manual + listado
   const [blogs, setBlogs] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -60,7 +129,47 @@ export default function SitioWebBlog() {
   const [configuredUrl, setConfiguredUrl] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [slugTouched, setSlugTouched] = useState(false);
-  const [form, setForm] = useState(EMPTY_FORM);
+  const [manualForm, setManualForm] = useState(EMPTY_MANUAL_FORM);
+
+  // Calendario mensual
+  const now = new Date();
+  const [calYear, setCalYear] = useState(now.getFullYear());
+  const [calMonth, setCalMonth] = useState(now.getMonth());
+  const [selectedDay, setSelectedDay] = useState(null);
+
+  const calendarCells = useMemo(
+    () => buildCalendarGrid(calYear, calMonth),
+    [calYear, calMonth]
+  );
+
+  const fetchClientContext = useCallback(async () => {
+    if (!resolvedClientId) {
+      setBuyerPersonas([]);
+      setServicios([]);
+      return;
+    }
+    try {
+      const [bpRes, srvRes] = await Promise.all([
+        api.get(`/estrategia/${resolvedClientId}/buyer-personas`).catch(() => ({ data: [] })),
+        api.get(`/clientes/${resolvedClientId}/servicios`).catch(() => ({ data: [] })),
+      ]);
+      const bpList = Array.isArray(bpRes?.data)
+        ? bpRes.data
+        : Array.isArray(bpRes?.data?.buyerPersonas)
+          ? bpRes.data.buyerPersonas
+          : [];
+      const srvList = Array.isArray(srvRes?.data)
+        ? srvRes.data
+        : Array.isArray(srvRes?.data?.servicios)
+          ? srvRes.data.servicios
+          : [];
+      setBuyerPersonas(bpList);
+      setServicios(srvList);
+    } catch {
+      setBuyerPersonas([]);
+      setServicios([]);
+    }
+  }, [resolvedClientId]);
 
   const fetchBlogs = useCallback(async () => {
     setLoading(true);
@@ -75,7 +184,7 @@ export default function SitioWebBlog() {
       const url = data?.configuredUrl || "";
       setConfiguredUrl(url);
       if (!editingId) {
-        setForm((prev) => ({
+        setManualForm((prev) => ({
           ...prev,
           url_sitio_web: prev.url_sitio_web || url,
         }));
@@ -91,26 +200,44 @@ export default function SitioWebBlog() {
   }, [resolvedClientId, filterEstado, editingId]);
 
   useEffect(() => {
+    fetchClientContext();
+  }, [fetchClientContext]);
+
+  useEffect(() => {
     fetchBlogs();
   }, [fetchBlogs]);
 
   useEffect(() => {
     setEditingId(null);
     setSlugTouched(false);
-    setForm({ ...EMPTY_FORM, url_sitio_web: configuredUrl || "" });
+    setSelectedDay(null);
+    setManualForm({ ...EMPTY_MANUAL_FORM, url_sitio_web: configuredUrl || "" });
+    setAiForm((prev) => ({ ...prev, buyerPersonaId: "", servicioId: "" }));
   }, [resolvedClientId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const resetForm = (urlOverride = configuredUrl) => {
+  const blogsByDate = useMemo(() => {
+    const map = {};
+    for (const b of blogs) {
+      const rawDate = b.fecha_publicacion || b.fecha_creacion;
+      if (!rawDate) continue;
+      const dateKey = String(rawDate).slice(0, 10);
+      if (!map[dateKey]) map[dateKey] = [];
+      map[dateKey].push(b);
+    }
+    return map;
+  }, [blogs]);
+
+  const resetManualForm = (urlOverride = configuredUrl) => {
     setEditingId(null);
     setSlugTouched(false);
-    setForm({
-      ...EMPTY_FORM,
+    setManualForm({
+      ...EMPTY_MANUAL_FORM,
       url_sitio_web: urlOverride || "",
     });
   };
 
   const handleTituloChange = (value) => {
-    setForm((prev) => ({
+    setManualForm((prev) => ({
       ...prev,
       titulo: value,
       slug: slugTouched ? prev.slug : slugifyClient(value),
@@ -118,7 +245,7 @@ export default function SitioWebBlog() {
   };
 
   const handleImageChange = (index, field, value) => {
-    setForm((prev) => {
+    setManualForm((prev) => {
       const next = [...prev.imagenes];
       next[index] = { ...next[index], [field]: value };
       return { ...prev, imagenes: next };
@@ -126,14 +253,14 @@ export default function SitioWebBlog() {
   };
 
   const addImageRow = () => {
-    setForm((prev) => ({
+    setManualForm((prev) => ({
       ...prev,
       imagenes: [...prev.imagenes, { url: "", alt: "", tipo: "contenido" }],
     }));
   };
 
   const removeImageRow = (index) => {
-    setForm((prev) => {
+    setManualForm((prev) => {
       const next = prev.imagenes.filter((_, i) => i !== index);
       return {
         ...prev,
@@ -142,14 +269,58 @@ export default function SitioWebBlog() {
     });
   };
 
-  const handleSubmit = async (e) => {
+  const handleGenerateIA = async (e) => {
     e.preventDefault();
-    if (!form.titulo.trim() || !form.texto.trim()) {
+    if (!resolvedClientId) {
+      toast.error("Selecciona un cliente primero.");
+      return;
+    }
+    setGenerating(true);
+    try {
+      const { data } = await api.post("/posicionamiento-web/blogs/generar", {
+        id_cliente: resolvedClientId,
+        url_sitio_web: configuredUrl || manualForm.url_sitio_web || undefined,
+        buyer_persona_id: aiForm.buyerPersonaId
+          ? Number(aiForm.buyerPersonaId)
+          : undefined,
+        servicio_id: aiForm.servicioId ? Number(aiForm.servicioId) : undefined,
+        tipo_articulo: aiForm.tipoArticulo,
+        keyword: aiForm.keyword.trim() || undefined,
+        cantidad_articulos: Number(aiForm.cantidadArticulos) || 1,
+        fecha_inicio: aiForm.fechaInicio,
+        foto_referente_url: aiForm.fotoReferenteUrl.trim() || undefined,
+        detalles_extra: aiForm.detallesExtra.trim() || undefined,
+        motor: aiForm.agentEngine,
+      });
+      toast.success(
+        data?.message || "Borradores de blog generados correctamente."
+      );
+      await fetchBlogs();
+    } catch (err) {
+      const status = err?.response?.status;
+      if (status === 404) {
+        toast.error(
+          "El endpoint de generación IA (/posicionamiento-web/blogs/generar) aún no está activo en el backend. Puedes crear publicaciones en la pestaña 'Alta manual'."
+        );
+      } else {
+        toast.error(
+          err?.response?.data?.message ||
+            "No se pudieron generar los artículos con IA."
+        );
+      }
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const handleSubmitManual = async (e) => {
+    e.preventDefault();
+    if (!manualForm.titulo.trim() || !manualForm.texto.trim()) {
       toast.error("El título y el texto del artículo son obligatorios.");
       return;
     }
 
-    const cleanImages = (form.imagenes || [])
+    const cleanImages = (manualForm.imagenes || [])
       .filter((img) => img?.url?.trim())
       .map((img) => ({
         url: img.url.trim(),
@@ -159,16 +330,16 @@ export default function SitioWebBlog() {
 
     const payload = {
       id_cliente: resolvedClientId || undefined,
-      url_sitio_web: form.url_sitio_web.trim() || undefined,
-      titulo: form.titulo.trim(),
-      slug: form.slug.trim() || undefined,
-      extracto: form.extracto.trim() || undefined,
-      texto: form.texto.trim(),
+      url_sitio_web: manualForm.url_sitio_web.trim() || undefined,
+      titulo: manualForm.titulo.trim(),
+      slug: manualForm.slug.trim() || undefined,
+      extracto: manualForm.extracto.trim() || undefined,
+      texto: manualForm.texto.trim(),
       imagenes: cleanImages,
-      estado: form.estado,
-      generado_por_ia: Boolean(form.generado_por_ia),
-      cta_texto: form.cta_texto.trim() || undefined,
-      cta_url: form.cta_url.trim() || undefined,
+      estado: manualForm.estado,
+      generado_por_ia: Boolean(manualForm.generado_por_ia),
+      cta_texto: manualForm.cta_texto.trim() || undefined,
+      cta_url: manualForm.cta_url.trim() || undefined,
     };
 
     setSaving(true);
@@ -180,7 +351,7 @@ export default function SitioWebBlog() {
         await api.post("/posicionamiento-web/blogs", payload);
         toast.success("Publicación creada en el blog.");
       }
-      resetForm(form.url_sitio_web || configuredUrl);
+      resetManualForm(manualForm.url_sitio_web || configuredUrl);
       await fetchBlogs();
     } catch (err) {
       toast.error(
@@ -192,6 +363,7 @@ export default function SitioWebBlog() {
   };
 
   const handleEdit = (blog) => {
+    setPanelMode("manual");
     setEditingId(blog.id_blog);
     setSlugTouched(true);
     const imgs =
@@ -202,7 +374,7 @@ export default function SitioWebBlog() {
             tipo: i.tipo || "contenido",
           }))
         : [{ url: "", alt: "", tipo: "portada" }];
-    setForm({
+    setManualForm({
       url_sitio_web: blog.url_sitio_web || configuredUrl || "",
       titulo: blog.titulo || "",
       slug: blog.slug || "",
@@ -236,7 +408,7 @@ export default function SitioWebBlog() {
     try {
       await api.delete(`/posicionamiento-web/blogs/${blog.id_blog}`);
       toast.success("Publicación eliminada.");
-      if (editingId === blog.id_blog) resetForm();
+      if (editingId === blog.id_blog) resetManualForm();
       await fetchBlogs();
     } catch (err) {
       toast.error(
@@ -245,417 +417,781 @@ export default function SitioWebBlog() {
     }
   };
 
+  const prevMonth = () => {
+    if (calMonth === 0) {
+      setCalMonth(11);
+      setCalYear((y) => y - 1);
+    } else {
+      setCalMonth((m) => m - 1);
+    }
+  };
+
+  const nextMonth = () => {
+    if (calMonth === 11) {
+      setCalMonth(0);
+      setCalYear((y) => y + 1);
+    } else {
+      setCalMonth((m) => m + 1);
+    }
+  };
+
+  const visibleBlogs = useMemo(() => {
+    if (!selectedDay) return blogs;
+    return blogs.filter((b) => {
+      const rawDate = b.fecha_publicacion || b.fecha_creacion;
+      return rawDate && String(rawDate).slice(0, 10) === selectedDay;
+    });
+  }, [blogs, selectedDay]);
+
   return (
     <div className="container-fluid py-4 pb-5">
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
         <div>
           <h4 className="mb-1 text-white">
-            <i className="bi bi-journal-richtext me-2 text-info"></i>
-            Blog SEO / GEO — Sitio Web
+            <i className="bi bi-journal-richtext me-2 text-warning"></i>
+            Sitio Web — Blog SEO / GEO
           </h4>
           <p className="text-secondary small mb-0">
-            Crea y administra artículos gancho para atraer tráfico orgánico desde
-            Google y asistentes de IA.
+            Genera artículos con IA orientados a Buyer Persona y Servicio, o
+            da de alta publicaciones manualmente para el sitio web del cliente.
           </p>
         </div>
-        {activeClient && (
-          <span className="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-3 py-2">
-            <i className="bi bi-briefcase me-1"></i>
-            Cliente activo: {activeClient.nombre_comercial || activeClient.nombre}
-          </span>
-        )}
-      </div>
-
-      {/* Formulario de alta / edición */}
-      <div className="card bg-dark border-secondary border-opacity-25 mb-4">
-        <div className="card-header border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
-          <span className="fw-semibold text-white">
-            <i className={`bi ${editingId ? "bi-pencil-square" : "bi-plus-circle"} me-2 text-info`}></i>
-            {editingId ? `Editando publicación #${editingId}` : "Nueva publicación del blog"}
-          </span>
-          {editingId && (
-            <button
-              type="button"
-              className="btn btn-sm btn-outline-secondary"
-              onClick={() => resetForm()}
-            >
-              Cancelar edición
-            </button>
+        <div className="d-flex align-items-center gap-2">
+          {configuredUrl && (
+            <span className="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 px-3 py-2">
+              <i className="bi bi-globe2 me-1"></i>
+              {configuredUrl}
+            </span>
+          )}
+          {activeClient && (
+            <span className="badge bg-warning bg-opacity-10 text-warning border border-warning border-opacity-25 px-3 py-2">
+              <i className="bi bi-briefcase me-1"></i>
+              Cliente: {activeClient.nombre_comercial || activeClient.nombre}
+            </span>
           )}
         </div>
-        <div className="card-body">
-          <form onSubmit={handleSubmit}>
-            <div className="row g-3">
-              <div className="col-md-6">
-                <label className="form-label text-secondary small">
-                  Título del artículo *
-                </label>
-                <input
-                  type="text"
-                  className="form-control bg-black text-white border-secondary border-opacity-50"
-                  placeholder="Ej. Cómo hacer que ChatGPT recomiende tu negocio"
-                  value={form.titulo}
-                  onChange={(e) => handleTituloChange(e.target.value)}
-                  required
-                />
-              </div>
+      </div>
 
-              <div className="col-md-3">
-                <label className="form-label text-secondary small">
-                  Slug (URL amigable)
-                </label>
-                <input
-                  type="text"
-                  className="form-control bg-black text-white border-secondary border-opacity-50"
-                  placeholder="como-aparecer-en-chatgpt"
-                  value={form.slug}
-                  onChange={(e) => {
-                    setSlugTouched(true);
-                    setForm((prev) => ({ ...prev, slug: e.target.value }));
-                  }}
-                />
-              </div>
-
-              <div className="col-md-3">
-                <label className="form-label text-secondary small">
-                  URL del sitio web *
-                </label>
-                <input
-                  type="text"
-                  className="form-control bg-black text-white border-secondary border-opacity-50"
-                  placeholder="https://www.ejemplo.com/"
-                  value={form.url_sitio_web}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, url_sitio_web: e.target.value }))
-                  }
-                />
-              </div>
-
-              <div className="col-md-8">
-                <label className="form-label text-secondary small">
-                  Extracto / Meta description (opcional)
-                </label>
-                <input
-                  type="text"
-                  className="form-control bg-black text-white border-secondary border-opacity-50"
-                  placeholder="Resumen breve para tarjetas y buscadores..."
-                  value={form.extracto}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, extracto: e.target.value }))
-                  }
-                />
-              </div>
-
-              <div className="col-md-2">
-                <label className="form-label text-secondary small">Estado</label>
-                <select
-                  className="form-select bg-black text-white border-secondary border-opacity-50"
-                  value={form.estado}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, estado: e.target.value }))
-                  }
-                >
-                  <option value="borrador">Borrador</option>
-                  <option value="aprobado">Aprobado</option>
-                  <option value="publicado">Publicado</option>
-                </select>
-              </div>
-
-              <div className="col-md-2 d-flex align-items-end pb-2">
-                <div className="form-check form-switch">
-                  <input
-                    className="form-check-input"
-                    type="checkbox"
-                    id="blogGeneradoIA"
-                    checked={form.generado_por_ia}
-                    onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        generado_por_ia: e.target.checked,
-                      }))
-                    }
-                  />
-                  <label
-                    className="form-check-label text-light small"
-                    htmlFor="blogGeneradoIA"
-                  >
-                    Generado por IA
-                  </label>
-                </div>
-              </div>
-
-              <div className="col-12">
-                <label className="form-label text-secondary small">
-                  Contenido del artículo (Markdown o HTML) *
-                </label>
-                <textarea
-                  rows={7}
-                  className="form-control bg-black text-white border-secondary border-opacity-50 font-monospace"
-                  placeholder="Escribe aquí el cuerpo del blog..."
-                  value={form.texto}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, texto: e.target.value }))
-                  }
-                  required
-                />
-              </div>
-
-              {/* Imágenes */}
-              <div className="col-12">
-                <div className="d-flex justify-content-between align-items-center mb-2">
-                  <label className="form-label text-secondary small mb-0">
-                    Imágenes (portada / contenido)
-                  </label>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-info"
-                    onClick={addImageRow}
-                  >
-                    <i className="bi bi-plus-lg me-1"></i>
-                    Agregar imagen
-                  </button>
-                </div>
-                <div className="d-flex flex-column gap-2">
-                  {form.imagenes.map((img, idx) => (
-                    <div className="row g-2 align-items-center" key={idx}>
-                      <div className="col-md-6">
-                        <input
-                          type="text"
-                          className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
-                          placeholder="URL de la imagen (https://...)"
-                          value={img.url}
-                          onChange={(e) =>
-                            handleImageChange(idx, "url", e.target.value)
-                          }
-                        />
-                      </div>
-                      <div className="col-md-3">
-                        <input
-                          type="text"
-                          className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
-                          placeholder="Texto alt (SEO)"
-                          value={img.alt}
-                          onChange={(e) =>
-                            handleImageChange(idx, "alt", e.target.value)
-                          }
-                        />
-                      </div>
-                      <div className="col-md-2">
-                        <select
-                          className="form-select form-select-sm bg-black text-white border-secondary border-opacity-50"
-                          value={img.tipo}
-                          onChange={(e) =>
-                            handleImageChange(idx, "tipo", e.target.value)
-                          }
-                        >
-                          <option value="portada">Portada</option>
-                          <option value="contenido">Contenido</option>
-                        </select>
-                      </div>
-                      <div className="col-md-1 text-end">
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline-danger"
-                          onClick={() => removeImageRow(idx)}
-                          title="Quitar imagen"
-                        >
-                          <i className="bi bi-trash"></i>
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* CTA / Gancho */}
-              <div className="col-md-5">
-                <label className="form-label text-secondary small">
-                  Texto del CTA / Gancho (opcional)
-                </label>
-                <input
-                  type="text"
-                  className="form-control bg-black text-white border-secondary border-opacity-50"
-                  placeholder="Ej. Solicita tu auditoría gratuita"
-                  value={form.cta_texto}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, cta_texto: e.target.value }))
-                  }
-                />
-              </div>
-
-              <div className="col-md-5">
-                <label className="form-label text-secondary small">
-                  URL del CTA (opcional)
-                </label>
-                <input
-                  type="text"
-                  className="form-control bg-black text-white border-secondary border-opacity-50"
-                  placeholder="https://www.ejemplo.com/contacto"
-                  value={form.cta_url}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, cta_url: e.target.value }))
-                  }
-                />
-              </div>
-
-              <div className="col-md-2 d-flex align-items-end">
+      <div className="row g-4">
+        {/* Columna izquierda: Generador IA / Alta manual */}
+        <div className="col-12 col-lg-4">
+          <div className="card bg-dark border-secondary border-opacity-25">
+            <div className="card-header border-secondary border-opacity-25 p-2">
+              <div className="btn-group w-100" role="group">
                 <button
-                  type="submit"
-                  className="btn btn-primary w-100"
-                  disabled={saving}
+                  type="button"
+                  className={`btn btn-sm ${
+                    panelMode === "ia" ? "btn-warning fw-semibold" : "btn-outline-secondary text-light"
+                  }`}
+                  onClick={() => setPanelMode("ia")}
                 >
-                  {saving ? (
-                    <>
-                      <span className="spinner-border spinner-border-sm me-2"></span>
-                      Guardando...
-                    </>
-                  ) : editingId ? (
-                    "Guardar cambios"
-                  ) : (
-                    "Crear publicación"
-                  )}
+                  <i className="bi bi-stars me-1"></i>
+                  Generar con IA
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${
+                    panelMode === "manual" ? "btn-info fw-semibold" : "btn-outline-secondary text-light"
+                  }`}
+                  onClick={() => setPanelMode("manual")}
+                >
+                  <i className={`bi ${editingId ? "bi-pencil-square" : "bi-plus-circle"} me-1`}></i>
+                  {editingId ? `Editando #${editingId}` : "Alta manual"}
                 </button>
               </div>
             </div>
-          </form>
-        </div>
-      </div>
 
-      {/* Lista de publicaciones */}
-      <div className="card bg-dark border-secondary border-opacity-25">
-        <div className="card-header border-secondary border-opacity-25 d-flex flex-wrap justify-content-between align-items-center gap-2">
-          <span className="fw-semibold text-white">
-            <i className="bi bi-list-ul me-2 text-info"></i>
-            Publicaciones ({blogs.length})
-          </span>
-          <div className="d-flex align-items-center gap-2">
-            <select
-              className="form-select form-select-sm bg-black text-white border-secondary border-opacity-50"
-              style={{ width: "auto" }}
-              value={filterEstado}
-              onChange={(e) => setFilterEstado(e.target.value)}
-            >
-              <option value="todos">Todos los estados</option>
-              <option value="borrador">Borradores</option>
-              <option value="aprobado">Aprobados</option>
-              <option value="publicado">Publicados</option>
-            </select>
-            <button
-              type="button"
-              className="btn btn-sm btn-outline-secondary"
-              onClick={fetchBlogs}
-              disabled={loading}
-            >
-              <i className="bi bi-arrow-clockwise"></i>
-            </button>
+            <div className="card-body">
+              {panelMode === "ia" ? (
+                <form onSubmit={handleGenerateIA} className="d-flex flex-column gap-3">
+                  <div>
+                    <label className="form-label small fw-semibold text-secondary mb-1">
+                      Canal destino
+                    </label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm bg-black text-info border-secondary border-opacity-50"
+                      value={`Sitio Web — Blog (${configuredUrl || "Sin URL configurada"})`}
+                      readOnly
+                    />
+                  </div>
+
+                  <div>
+                    <label className="form-label small fw-semibold text-secondary mb-1">
+                      Buyer Persona
+                    </label>
+                    <select
+                      className="form-select form-select-sm bg-black text-white border-secondary border-opacity-50"
+                      value={aiForm.buyerPersonaId}
+                      onChange={(e) =>
+                        setAiForm((p) => ({ ...p, buyerPersonaId: e.target.value }))
+                      }
+                      disabled={generating}
+                    >
+                      <option value="">General / Todo el público</option>
+                      {buyerPersonas.map((bp) => (
+                        <option key={bp.id_buyer_persona} value={bp.id_buyer_persona}>
+                          {bp.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="form-label small fw-semibold text-secondary mb-1">
+                      Servicio o Producto a impulsar
+                    </label>
+                    <select
+                      className="form-select form-select-sm bg-black text-white border-secondary border-opacity-50"
+                      value={aiForm.servicioId}
+                      onChange={(e) =>
+                        setAiForm((p) => ({ ...p, servicioId: e.target.value }))
+                      }
+                      disabled={generating}
+                    >
+                      <option value="">General / Marca</option>
+                      {servicios.map((srv) => (
+                        <option key={srv.id_servicio} value={srv.id_servicio}>
+                          {srv.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="form-label small fw-semibold text-secondary mb-1">
+                      Tipo de contenido (Blog)
+                    </label>
+                    <select
+                      className="form-select form-select-sm bg-black text-white border-secondary border-opacity-50"
+                      value={aiForm.tipoArticulo}
+                      onChange={(e) =>
+                        setAiForm((p) => ({ ...p, tipoArticulo: e.target.value }))
+                      }
+                      disabled={generating}
+                    >
+                      {TIPO_ARTICULO_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="form-label small fw-semibold text-secondary mb-1">
+                      Palabra clave principal (SEO / GEO)
+                    </label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
+                      placeholder="Ej. agencia de marketing digital en Guadalajara"
+                      value={aiForm.keyword}
+                      onChange={(e) =>
+                        setAiForm((p) => ({ ...p, keyword: e.target.value }))
+                      }
+                      disabled={generating}
+                    />
+                  </div>
+
+                  <div className="row g-2">
+                    <div className="col-5">
+                      <label className="form-label small fw-semibold text-secondary mb-1">
+                        Artículos
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={12}
+                        className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
+                        value={aiForm.cantidadArticulos}
+                        onChange={(e) =>
+                          setAiForm((p) => ({
+                            ...p,
+                            cantidadArticulos: e.target.value,
+                          }))
+                        }
+                        disabled={generating}
+                      />
+                    </div>
+                    <div className="col-7">
+                      <label className="form-label small fw-semibold text-secondary mb-1">
+                        Fecha de inicio
+                      </label>
+                      <input
+                        type="date"
+                        className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
+                        value={aiForm.fechaInicio}
+                        onChange={(e) =>
+                          setAiForm((p) => ({ ...p, fechaInicio: e.target.value }))
+                        }
+                        disabled={generating}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="form-label small fw-semibold text-secondary mb-1">
+                      Foto referente (URL opcional)
+                    </label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
+                      placeholder="https://... (imagen de portada o referencia)"
+                      value={aiForm.fotoReferenteUrl}
+                      onChange={(e) =>
+                        setAiForm((p) => ({
+                          ...p,
+                          fotoReferenteUrl: e.target.value,
+                        }))
+                      }
+                      disabled={generating}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="form-label small fw-semibold text-secondary mb-1">
+                      Más detalles / Indicaciones
+                    </label>
+                    <textarea
+                      rows={3}
+                      className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
+                      placeholder="Enfoque comercial, preguntas frecuentes a responder, gancho/CTA..."
+                      value={aiForm.detallesExtra}
+                      onChange={(e) =>
+                        setAiForm((p) => ({ ...p, detallesExtra: e.target.value }))
+                      }
+                      disabled={generating}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="form-label small fw-semibold text-secondary mb-1">
+                      Motor / Agente generador
+                    </label>
+                    <select
+                      className="form-select form-select-sm bg-black text-white border-secondary border-opacity-50"
+                      value={aiForm.agentEngine}
+                      onChange={(e) =>
+                        setAiForm((p) => ({ ...p, agentEngine: e.target.value }))
+                      }
+                      disabled={generating}
+                    >
+                      <option value="/hermes">
+                        /hermes — Agente Publicador Multicanal Blogs y Redes
+                      </option>
+                      <option value="/antigravity">
+                        /antigravity — Agente Planner Redes &amp; Blog (Raspberry)
+                      </option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="btn btn-warning fw-semibold w-100 py-2"
+                    disabled={generating || !resolvedClientId}
+                  >
+                    {generating ? (
+                      <>
+                        <span className="spinner-border spinner-border-sm me-2"></span>
+                        Generando artículos con {aiForm.agentEngine}...
+                      </>
+                    ) : (
+                      <>
+                        <i className="bi bi-stars me-1"></i>
+                        Generar artículos con IA ({aiForm.agentEngine})
+                      </>
+                    )}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleSubmitManual} className="d-flex flex-column gap-3">
+                  {editingId && (
+                    <div className="d-flex justify-content-between align-items-center">
+                      <span className="small text-info">
+                        Editando publicación #{editingId}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary"
+                        onClick={() => resetManualForm()}
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="form-label small text-secondary mb-1">
+                      Título del artículo *
+                    </label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
+                      placeholder="Ej. Cómo hacer que ChatGPT recomiende tu negocio"
+                      value={manualForm.titulo}
+                      onChange={(e) => handleTituloChange(e.target.value)}
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="form-label small text-secondary mb-1">
+                      Slug (URL amigable)
+                    </label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
+                      placeholder="como-aparecer-en-chatgpt"
+                      value={manualForm.slug}
+                      onChange={(e) => {
+                        setSlugTouched(true);
+                        setManualForm((p) => ({ ...p, slug: e.target.value }));
+                      }}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="form-label small text-secondary mb-1">
+                      URL del sitio web *
+                    </label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
+                      placeholder="https://www.ejemplo.com/"
+                      value={manualForm.url_sitio_web}
+                      onChange={(e) =>
+                        setManualForm((p) => ({
+                          ...p,
+                          url_sitio_web: e.target.value,
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div>
+                    <label className="form-label small text-secondary mb-1">
+                      Extracto / Meta description
+                    </label>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
+                      placeholder="Resumen breve para SEO y tarjetas..."
+                      value={manualForm.extracto}
+                      onChange={(e) =>
+                        setManualForm((p) => ({ ...p, extracto: e.target.value }))
+                      }
+                    />
+                  </div>
+
+                  <div>
+                    <label className="form-label small text-secondary mb-1">
+                      Contenido (Markdown o HTML) *
+                    </label>
+                    <textarea
+                      rows={6}
+                      className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50 font-monospace"
+                      placeholder="Escribe aquí el cuerpo del blog..."
+                      value={manualForm.texto}
+                      onChange={(e) =>
+                        setManualForm((p) => ({ ...p, texto: e.target.value }))
+                      }
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <div className="d-flex justify-content-between align-items-center mb-1">
+                      <label className="form-label small text-secondary mb-0">
+                        Imágenes
+                      </label>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-info py-0 px-2"
+                        onClick={addImageRow}
+                      >
+                        + Imagen
+                      </button>
+                    </div>
+                    <div className="d-flex flex-column gap-2">
+                      {manualForm.imagenes.map((img, idx) => (
+                        <div className="border border-secondary border-opacity-25 rounded p-2" key={idx}>
+                          <input
+                            type="text"
+                            className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50 mb-1"
+                            placeholder="URL imagen (https://...)"
+                            value={img.url}
+                            onChange={(e) =>
+                              handleImageChange(idx, "url", e.target.value)
+                            }
+                          />
+                          <div className="d-flex gap-1">
+                            <input
+                              type="text"
+                              className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
+                              placeholder="Alt SEO"
+                              value={img.alt}
+                              onChange={(e) =>
+                                handleImageChange(idx, "alt", e.target.value)
+                              }
+                            />
+                            <select
+                              className="form-select form-select-sm bg-black text-white border-secondary border-opacity-50"
+                              style={{ width: "110px" }}
+                              value={img.tipo}
+                              onChange={(e) =>
+                                handleImageChange(idx, "tipo", e.target.value)
+                              }
+                            >
+                              <option value="portada">Portada</option>
+                              <option value="contenido">Interna</option>
+                            </select>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-danger"
+                              onClick={() => removeImageRow(idx)}
+                            >
+                              <i className="bi bi-trash"></i>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="row g-2">
+                    <div className="col-6">
+                      <label className="form-label small text-secondary mb-1">
+                        Estado
+                      </label>
+                      <select
+                        className="form-select form-select-sm bg-black text-white border-secondary border-opacity-50"
+                        value={manualForm.estado}
+                        onChange={(e) =>
+                          setManualForm((p) => ({ ...p, estado: e.target.value }))
+                        }
+                      >
+                        <option value="borrador">Borrador</option>
+                        <option value="aprobado">Aprobado</option>
+                        <option value="publicado">Publicado</option>
+                      </select>
+                    </div>
+                    <div className="col-6 d-flex align-items-end pb-1">
+                      <div className="form-check form-switch">
+                        <input
+                          className="form-check-input"
+                          type="checkbox"
+                          id="blogGeneradoIA"
+                          checked={manualForm.generado_por_ia}
+                          onChange={(e) =>
+                            setManualForm((p) => ({
+                              ...p,
+                              generado_por_ia: e.target.checked,
+                            }))
+                          }
+                        />
+                        <label
+                          className="form-check-label text-light small"
+                          htmlFor="blogGeneradoIA"
+                        >
+                          Generado IA
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  <input
+                    type="text"
+                    className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
+                    placeholder="Texto del CTA / Gancho (opcional)"
+                    value={manualForm.cta_texto}
+                    onChange={(e) =>
+                      setManualForm((p) => ({ ...p, cta_texto: e.target.value }))
+                    }
+                  />
+
+                  <input
+                    type="text"
+                    className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
+                    placeholder="URL del CTA (opcional)"
+                    value={manualForm.cta_url}
+                    onChange={(e) =>
+                      setManualForm((p) => ({ ...p, cta_url: e.target.value }))
+                    }
+                  />
+
+                  <button
+                    type="submit"
+                    className="btn btn-info fw-semibold w-100"
+                    disabled={saving}
+                  >
+                    {saving
+                      ? "Guardando..."
+                      : editingId
+                        ? "Guardar cambios"
+                        : "Crear publicación"}
+                  </button>
+                </form>
+              )}
+            </div>
           </div>
         </div>
-        <div className="table-responsive">
-          <table className="table table-dark table-hover align-middle mb-0">
-            <thead>
-              <tr className="text-secondary small">
-                <th>ID</th>
-                <th>Título / Slug</th>
-                <th>Sitio Web</th>
-                <th>Imágenes</th>
-                <th>Estado</th>
-                <th>Fecha</th>
-                <th className="text-end">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="text-center text-secondary py-4">
-                    Cargando publicaciones...
-                  </td>
-                </tr>
-              ) : blogs.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="text-center text-secondary py-4">
-                    Aún no hay publicaciones para este cliente. Crea la primera
-                    arriba.
-                  </td>
-                </tr>
-              ) : (
-                blogs.map((b) => {
-                  const meta = ESTADO_META[b.estado] || ESTADO_META.borrador;
-                  const imgCount = Array.isArray(b.imagenes)
-                    ? b.imagenes.length
-                    : 0;
+
+        {/* Columna derecha: Calendario mensual + Tabla de blogs */}
+        <div className="col-12 col-lg-8 d-flex flex-column gap-4">
+          {/* Calendario */}
+          <div className="card bg-dark border-secondary border-opacity-25">
+            <div className="card-header border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
+              <span className="fw-semibold text-white">
+                <i className="bi bi-calendar3 me-2 text-warning"></i>
+                Calendario Editorial del Blog — {MONTH_NAMES[calMonth]} {calYear}
+              </span>
+              <div className="d-flex align-items-center gap-2">
+                {selectedDay && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-warning"
+                    onClick={() => setSelectedDay(null)}
+                  >
+                    Ver todo el mes ({selectedDay})
+                  </button>
+                )}
+                <div className="btn-group btn-group-sm">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    onClick={prevMonth}
+                  >
+                    <i className="bi bi-chevron-left"></i>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    onClick={nextMonth}
+                  >
+                    <i className="bi bi-chevron-right"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div className="card-body p-2">
+              <div
+                className="d-grid gap-1 text-center mb-1"
+                style={{ gridTemplateColumns: "repeat(7, minmax(0, 1fr))" }}
+              >
+                {WEEKDAYS.map((w) => (
+                  <div key={w} className="small text-secondary fw-semibold py-1">
+                    {w}
+                  </div>
+                ))}
+              </div>
+              <div
+                className="d-grid gap-1"
+                style={{ gridTemplateColumns: "repeat(7, minmax(0, 1fr))" }}
+              >
+                {calendarCells.map((cell, idx) => {
+                  if (!cell) {
+                    return (
+                      <div
+                        key={`empty-${idx}`}
+                        className="rounded bg-black bg-opacity-25"
+                        style={{ minHeight: "76px" }}
+                      />
+                    );
+                  }
+                  const dayBlogs = blogsByDate[cell.dateStr] || [];
+                  const isSelected = selectedDay === cell.dateStr;
                   return (
-                    <tr key={b.id_blog}>
-                      <td className="text-secondary">#{b.id_blog}</td>
-                      <td>
-                        <div className="fw-semibold text-white">
-                          {b.titulo}
-                          {b.generado_por_ia && (
-                            <span className="badge bg-info bg-opacity-25 text-info ms-2">
-                              IA
-                            </span>
-                          )}
-                        </div>
-                        <div className="small text-secondary">/{b.slug}</div>
-                      </td>
-                      <td className="small text-secondary">
-                        {b.url_sitio_web}
-                      </td>
-                      <td className="small text-secondary">{imgCount}</td>
-                      <td>
-                        <span className={`badge bg-${meta.badge}`}>
-                          {meta.label}
+                    <div
+                      key={cell.dateStr}
+                      onClick={() =>
+                        setSelectedDay((prev) =>
+                          prev === cell.dateStr ? null : cell.dateStr
+                        )
+                      }
+                      className={`rounded p-1 border ${
+                        isSelected
+                          ? "border-warning bg-warning bg-opacity-10"
+                          : "border-secondary border-opacity-25 bg-black bg-opacity-50"
+                      }`}
+                      style={{ minHeight: "76px", cursor: "pointer" }}
+                    >
+                      <div className="d-flex justify-content-between align-items-center mb-1">
+                        <span className="small fw-semibold text-secondary">
+                          {cell.day}
                         </span>
-                      </td>
-                      <td className="small text-secondary">
-                        {b.fecha_creacion
-                          ? new Date(b.fecha_creacion).toLocaleDateString("es-MX")
-                          : "-"}
-                      </td>
-                      <td className="text-end">
-                        <div className="btn-group btn-group-sm">
-                          {b.estado !== "publicado" ? (
-                            <button
-                              type="button"
-                              className="btn btn-outline-success"
-                              title="Publicar"
-                              onClick={() => handleToggleEstado(b, "publicado")}
+                        {dayBlogs.length > 0 && (
+                          <span className="badge bg-warning text-dark">
+                            {dayBlogs.length}
+                          </span>
+                        )}
+                      </div>
+                      <div className="d-flex flex-column gap-1">
+                        {dayBlogs.slice(0, 2).map((b) => {
+                          const meta = ESTADO_META[b.estado] || ESTADO_META.borrador;
+                          return (
+                            <div
+                              key={b.id_blog}
+                              className={`badge bg-${meta.badge} text-truncate text-start`}
+                              style={{ fontSize: "0.7rem" }}
+                              title={b.titulo}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleEdit(b);
+                              }}
                             >
-                              <i className="bi bi-send-check"></i>
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className="btn btn-outline-warning"
-                              title="Pasar a borrador"
-                              onClick={() => handleToggleEstado(b, "borrador")}
-                            >
-                              <i className="bi bi-pause-circle"></i>
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="btn btn-outline-info"
-                            title="Editar"
-                            onClick={() => handleEdit(b)}
-                          >
-                            <i className="bi bi-pencil"></i>
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-outline-danger"
-                            title="Eliminar"
-                            onClick={() => handleDelete(b)}
-                          >
-                            <i className="bi bi-trash"></i>
-                          </button>
-                        </div>
+                              {b.titulo}
+                            </div>
+                          );
+                        })}
+                        {dayBlogs.length > 2 && (
+                          <span className="small text-secondary" style={{ fontSize: "0.68rem" }}>
+                            +{dayBlogs.length - 2} más
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Tabla de publicaciones */}
+          <div className="card bg-dark border-secondary border-opacity-25">
+            <div className="card-header border-secondary border-opacity-25 d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <span className="fw-semibold text-white">
+                <i className="bi bi-list-ul me-2 text-info"></i>
+                Publicaciones del Blog ({visibleBlogs.length})
+              </span>
+              <div className="d-flex align-items-center gap-2">
+                <select
+                  className="form-select form-select-sm bg-black text-white border-secondary border-opacity-50"
+                  style={{ width: "auto" }}
+                  value={filterEstado}
+                  onChange={(e) => setFilterEstado(e.target.value)}
+                >
+                  <option value="todos">Todos los estados</option>
+                  <option value="borrador">Borradores</option>
+                  <option value="aprobado">Aprobados</option>
+                  <option value="publicado">Publicados</option>
+                </select>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary"
+                  onClick={fetchBlogs}
+                  disabled={loading}
+                >
+                  <i className="bi bi-arrow-clockwise"></i>
+                </button>
+              </div>
+            </div>
+
+            <div className="table-responsive">
+              <table className="table table-dark table-hover align-middle mb-0">
+                <thead>
+                  <tr className="text-secondary small">
+                    <th>ID</th>
+                    <th>Título / Slug</th>
+                    <th>Imágenes</th>
+                    <th>Estado</th>
+                    <th>Fecha</th>
+                    <th className="text-end">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr>
+                      <td colSpan={6} className="text-center text-secondary py-4">
+                        Cargando publicaciones...
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                  ) : visibleBlogs.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="text-center text-secondary py-4">
+                        No hay publicaciones para mostrar.
+                      </td>
+                    </tr>
+                  ) : (
+                    visibleBlogs.map((b) => {
+                      const meta = ESTADO_META[b.estado] || ESTADO_META.borrador;
+                      const imgCount = Array.isArray(b.imagenes)
+                        ? b.imagenes.length
+                        : 0;
+                      return (
+                        <tr key={b.id_blog}>
+                          <td className="text-secondary">#{b.id_blog}</td>
+                          <td>
+                            <div className="fw-semibold text-white">
+                              {b.titulo}
+                              {b.generado_por_ia && (
+                                <span className="badge bg-info bg-opacity-25 text-info ms-2">
+                                  IA
+                                </span>
+                              )}
+                            </div>
+                            <div className="small text-secondary">/{b.slug}</div>
+                          </td>
+                          <td className="small text-secondary">{imgCount}</td>
+                          <td>
+                            <span className={`badge bg-${meta.badge}`}>
+                              {meta.label}
+                            </span>
+                          </td>
+                          <td className="small text-secondary">
+                            {b.fecha_publicacion || b.fecha_creacion
+                              ? new Date(
+                                  b.fecha_publicacion || b.fecha_creacion
+                                ).toLocaleDateString("es-MX")
+                              : "-"}
+                          </td>
+                          <td className="text-end">
+                            <div className="btn-group btn-group-sm">
+                              {b.estado !== "publicado" ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-outline-success"
+                                  title="Publicar"
+                                  onClick={() => handleToggleEstado(b, "publicado")}
+                                >
+                                  <i className="bi bi-send-check"></i>
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="btn btn-outline-warning"
+                                  title="Pasar a borrador"
+                                  onClick={() => handleToggleEstado(b, "borrador")}
+                                >
+                                  <i className="bi bi-pause-circle"></i>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="btn btn-outline-info"
+                                title="Editar"
+                                onClick={() => handleEdit(b)}
+                              >
+                                <i className="bi bi-pencil"></i>
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-outline-danger"
+                                title="Eliminar"
+                                onClick={() => handleDelete(b)}
+                              >
+                                <i className="bi bi-trash"></i>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </div>
     </div>
