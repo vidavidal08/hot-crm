@@ -115,6 +115,8 @@ export default function SitioWebBlog() {
     keyword: "",
     cantidadArticulos: 2,
     fechaInicio: toDateInputValue(new Date()),
+    cantidadImagenes: 1,
+    origenMedia: "unsplash",
     fotoReferenteUrl: "",
     detallesExtra: "",
     agentEngine: "/hermes",
@@ -288,7 +290,12 @@ export default function SitioWebBlog() {
         keyword: aiForm.keyword.trim() || undefined,
         cantidad_articulos: Number(aiForm.cantidadArticulos) || 1,
         fecha_inicio: aiForm.fechaInicio,
-        foto_referente_url: aiForm.fotoReferenteUrl.trim() || undefined,
+        cantidad_imagenes: Math.max(1, Number(aiForm.cantidadImagenes) || 1),
+        origen_media: aiForm.origenMedia,
+        foto_referente_url:
+          aiForm.origenMedia === "url"
+            ? aiForm.fotoReferenteUrl.trim() || undefined
+            : undefined,
         detalles_extra: aiForm.detallesExtra.trim() || undefined,
         motor: aiForm.agentEngine,
       });
@@ -630,23 +637,97 @@ export default function SitioWebBlog() {
                     </div>
                   </div>
 
-                  <div>
-                    <label className="form-label small fw-semibold text-secondary mb-1">
-                      Foto referente (URL opcional)
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
-                      placeholder="https://... (imagen de portada o referencia)"
-                      value={aiForm.fotoReferenteUrl}
-                      onChange={(e) =>
-                        setAiForm((p) => ({
-                          ...p,
-                          fotoReferenteUrl: e.target.value,
-                        }))
-                      }
-                      disabled={generating}
-                    />
+                  <div className="p-2 rounded border border-secondary border-opacity-25 bg-black bg-opacity-50 d-flex flex-column gap-2">
+                    <div className="d-flex align-items-center justify-content-between gap-2">
+                      <label className="form-label small fw-semibold text-secondary mb-0">
+                        ¿Cuántas imágenes por artículo?
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={5}
+                        className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
+                        style={{ width: 80 }}
+                        value={aiForm.cantidadImagenes}
+                        onChange={(e) =>
+                          setAiForm((p) => ({
+                            ...p,
+                            cantidadImagenes: Math.max(
+                              1,
+                              Math.min(5, Number(e.target.value) || 1)
+                            ),
+                          }))
+                        }
+                        disabled={generating}
+                      />
+                    </div>
+                    <div className="small text-secondary">
+                      {aiForm.cantidadImagenes > 1
+                        ? `Portada + ${aiForm.cantidadImagenes - 1} imagen(es) de apoyo dentro del artículo.`
+                        : "1 imagen de portada para el artículo."}
+                    </div>
+                    <div className="btn-group w-100" role="group">
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${
+                          aiForm.origenMedia === "unsplash"
+                            ? "btn-warning fw-semibold"
+                            : "btn-outline-secondary text-light"
+                        }`}
+                        onClick={() =>
+                          setAiForm((p) => ({ ...p, origenMedia: "unsplash" }))
+                        }
+                        disabled={generating}
+                      >
+                        <i className="bi bi-stars me-1"></i>
+                        Buscar en Unsplash
+                      </button>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${
+                          aiForm.origenMedia === "upload"
+                            ? "btn-warning fw-semibold"
+                            : "btn-outline-secondary text-light"
+                        }`}
+                        onClick={() =>
+                          setAiForm((p) => ({ ...p, origenMedia: "upload" }))
+                        }
+                        disabled={generating}
+                      >
+                        <i className="bi bi-upload me-1"></i>
+                        Subir desde PC
+                      </button>
+                      <button
+                        type="button"
+                        className={`btn btn-sm ${
+                          aiForm.origenMedia === "url"
+                            ? "btn-warning fw-semibold"
+                            : "btn-outline-secondary text-light"
+                        }`}
+                        onClick={() =>
+                          setAiForm((p) => ({ ...p, origenMedia: "url" }))
+                        }
+                        disabled={generating}
+                      >
+                        <i className="bi bi-link-45deg me-1"></i>
+                        URL
+                      </button>
+                    </div>
+                    {aiForm.origenMedia === "url" && (
+                      <input
+                        type="text"
+                        className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
+                        placeholder="https://... (imagen de portada o referencia)"
+                        value={aiForm.fotoReferenteUrl}
+                        onChange={(e) =>
+                          setAiForm((p) => ({
+                            ...p,
+                            fotoReferenteUrl: e.target.value,
+                          }))
+                        }
+                        disabled={generating}
+                      />
+                    )}
                   </div>
 
                   <div>
