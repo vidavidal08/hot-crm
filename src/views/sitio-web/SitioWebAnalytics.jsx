@@ -52,6 +52,9 @@ export default function SitioWebAnalytics() {
     email: null,
   });
   const [connectingGoogle, setConnectingGoogle] = useState(false);
+  const [ga4Properties, setGa4Properties] = useState([]);
+  const [loadingProperties, setLoadingProperties] = useState(false);
+  const [manualMode, setManualMode] = useState(false);
   const [propertyIdInput, setPropertyIdInput] = useState("");
   const [days, setDays] = useState(28);
   const [savingConfig, setSavingConfig] = useState(false);
@@ -90,6 +93,22 @@ export default function SitioWebAnalytics() {
     [resolvedClientId, days, propertyIdInput]
   );
 
+  const fetchGa4Properties = useCallback(async () => {
+    setLoadingProperties(true);
+    try {
+      const { data } = await api.get("/posicionamiento-web/analytics/properties");
+      const list = Array.isArray(data?.properties) ? data.properties : [];
+      setGa4Properties(list);
+      if (list.length > 0) {
+        setManualMode(false);
+      }
+    } catch {
+      setGa4Properties([]);
+    } finally {
+      setLoadingProperties(false);
+    }
+  }, []);
+
   const fetchConfig = useCallback(async () => {
     try {
       const params = {};
@@ -100,6 +119,9 @@ export default function SitioWebAnalytics() {
       setServiceAccountEmail(data?.serviceAccountEmail || "");
       if (data?.oauth) {
         setOauthStatus(data.oauth);
+        if (data.oauth.connected) {
+          fetchGa4Properties();
+        }
       }
       const savedProp = data?.ga4_property_id || "";
       setPropertyIdInput(savedProp);
@@ -281,16 +303,55 @@ export default function SitioWebAnalytics() {
 
         <form onSubmit={handleSaveAndLoad} className="row g-2 align-items-end">
           <div className="col-12 col-md-5">
-            <label className="form-label small text-secondary mb-1">
-              GA4 Property ID (solo números, ej. 412345678)
-            </label>
-            <input
-              type="text"
-              className="form-control"
-              placeholder="Ej. 412345678"
-              value={propertyIdInput}
-              onChange={(e) => setPropertyIdInput(e.target.value)}
-            />
+            <div className="d-flex justify-content-between align-items-center mb-1">
+              <label className="form-label small text-secondary mb-0">
+                Propiedad de Google Analytics 4
+              </label>
+              {ga4Properties.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-link btn-sm p-0 text-decoration-none text-info"
+                  onClick={() => setManualMode((v) => !v)}
+                >
+                  {manualMode ? "Usar lista" : "Ingresar ID manual"}
+                </button>
+              )}
+            </div>
+            {!manualMode && ga4Properties.length > 0 ? (
+              <select
+                className="form-select"
+                value={propertyIdInput}
+                onChange={(e) => setPropertyIdInput(e.target.value)}
+              >
+                <option value="">
+                  {loadingProperties
+                    ? "Cargando propiedades..."
+                    : "-- Selecciona una propiedad GA4 --"}
+                </option>
+                {ga4Properties.map((p) => (
+                  <option key={p.propertyId} value={p.propertyId}>
+                    {p.displayName} ({p.accountName})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                className="form-control"
+                placeholder={
+                  loadingProperties
+                    ? "Cargando propiedades de Google..."
+                    : "Ej. 412345678"
+                }
+                value={propertyIdInput}
+                onChange={(e) => setPropertyIdInput(e.target.value)}
+              />
+            )}
+            {propertyIdInput && (
+              <div className="form-text text-secondary small mt-1">
+                ID de propiedad: <code className="text-info">{propertyIdInput}</code>
+              </div>
+            )}
           </div>
           <div className="col-6 col-md-3">
             <label className="form-label small text-secondary mb-1">
