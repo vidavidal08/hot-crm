@@ -46,6 +46,12 @@ export default function SitioWebAnalytics() {
   );
 
   const [serviceAccountEmail, setServiceAccountEmail] = useState("");
+  const [oauthStatus, setOauthStatus] = useState({
+    configured: false,
+    connected: false,
+    email: null,
+  });
+  const [connectingGoogle, setConnectingGoogle] = useState(false);
   const [propertyIdInput, setPropertyIdInput] = useState("");
   const [days, setDays] = useState(28);
   const [savingConfig, setSavingConfig] = useState(false);
@@ -92,6 +98,9 @@ export default function SitioWebAnalytics() {
         params,
       });
       setServiceAccountEmail(data?.serviceAccountEmail || "");
+      if (data?.oauth) {
+        setOauthStatus(data.oauth);
+      }
       const savedProp = data?.ga4_property_id || "";
       setPropertyIdInput(savedProp);
       if (savedProp) {
@@ -106,8 +115,54 @@ export default function SitioWebAnalytics() {
   }, [resolvedClientId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const oauthResult = params.get("google_oauth");
+    if (oauthResult) {
+      if (oauthResult === "ok") {
+        toast.success("Cuenta de Google conectada correctamente");
+      } else {
+        const msg = params.get("msg") || "No se pudo conectar con Google";
+        toast.error(msg);
+      }
+      params.delete("google_oauth");
+      params.delete("msg");
+      const cleanQuery = params.toString();
+      const nextUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`;
+      window.history.replaceState({}, "", nextUrl);
+    }
     fetchConfig();
   }, [fetchConfig]);
+
+  const handleConnectGoogle = async () => {
+    setConnectingGoogle(true);
+    try {
+      const returnTo = `${window.location.origin}${window.location.pathname}`;
+      const { data } = await api.get("/posicionamiento-web/google/oauth/url", {
+        params: { returnTo },
+      });
+      if (data?.url) {
+        window.location.href = data.url;
+      } else {
+        toast.error("No se recibió URL de autorización de Google.");
+        setConnectingGoogle(false);
+      }
+    } catch (err) {
+      const msg =
+        err?.response?.data?.message || "No se pudo iniciar conexión con Google.";
+      toast.error(Array.isArray(msg) ? msg.join(", ") : msg);
+      setConnectingGoogle(false);
+    }
+  };
+
+  const handleDisconnectGoogle = async () => {
+    try {
+      await api.post("/posicionamiento-web/google/oauth/disconnect");
+      toast.success("Cuenta de Google desconectada");
+      setOauthStatus((prev) => ({ ...prev, connected: false, email: null }));
+    } catch {
+      toast.error("No se pudo desconectar la cuenta de Google.");
+    }
+  };
 
   const handleSaveAndLoad = async (e) => {
     e.preventDefault();
@@ -171,20 +226,57 @@ export default function SitioWebAnalytics() {
               .
             </p>
           </div>
-          {serviceAccountEmail && (
-            <div className="d-flex align-items-center gap-2 bg-dark bg-opacity-50 border border-secondary border-opacity-25 rounded px-2 py-1">
-              <span className="small text-secondary">Lector GA4:</span>
-              <code className="small text-info">{serviceAccountEmail}</code>
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            {oauthStatus.connected ? (
+              <div className="d-flex align-items-center gap-2 bg-success bg-opacity-10 border border-success border-opacity-50 rounded px-2 py-1">
+                <i className="bi bi-google text-success"></i>
+                <span className="small text-success fw-semibold">
+                  {oauthStatus.email || "Google conectado"}
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-light py-0 px-2"
+                  onClick={handleConnectGoogle}
+                  disabled={connectingGoogle}
+                  title="Reconectar o cambiar cuenta de Google"
+                >
+                  Cambiar
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-danger py-0 px-2"
+                  onClick={handleDisconnectGoogle}
+                  title="Desconectar cuenta de Google"
+                >
+                  <i className="bi bi-x-lg"></i>
+                </button>
+              </div>
+            ) : (
               <button
                 type="button"
-                className="btn btn-sm btn-outline-secondary py-0 px-2"
-                onClick={handleCopyEmail}
-                title="Copiar correo para agregar como Lector en GA4"
+                className="btn btn-sm btn-primary fw-semibold d-flex align-items-center gap-2"
+                onClick={handleConnectGoogle}
+                disabled={connectingGoogle}
               >
-                <i className="bi bi-clipboard"></i>
+                <i className="bi bi-google"></i>
+                {connectingGoogle ? "Redirigiendo..." : "Conectar con Google"}
               </button>
-            </div>
-          )}
+            )}
+            {!oauthStatus.connected && serviceAccountEmail && (
+              <div className="d-flex align-items-center gap-2 bg-dark bg-opacity-50 border border-secondary border-opacity-25 rounded px-2 py-1">
+                <span className="small text-secondary">Lector GA4:</span>
+                <code className="small text-info">{serviceAccountEmail}</code>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary py-0 px-2"
+                  onClick={handleCopyEmail}
+                  title="Copiar correo para agregar como Lector en GA4"
+                >
+                  <i className="bi bi-clipboard"></i>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         <form onSubmit={handleSaveAndLoad} className="row g-2 align-items-end">
