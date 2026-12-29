@@ -68,6 +68,8 @@ function slugifyClient(text) {
 
 const EMPTY_MANUAL_FORM = {
   url_sitio_web: "",
+  categoria: "",
+  autor: "Equipo Hot Marketing Digital",
   titulo: "",
   slug: "",
   extracto: "",
@@ -180,7 +182,7 @@ export default function SitioWebBlog() {
       if (resolvedClientId) params.idCliente = resolvedClientId;
       if (filterEstado !== "todos") params.estado = filterEstado;
 
-      const { data } = await api.get("/posicionamiento-web/blogs", { params });
+      const { data } = await api.get("/blogs", { params });
       const list = Array.isArray(data?.blogs) ? data.blogs : [];
       setBlogs(list);
       const url = data?.configuredUrl || "";
@@ -338,6 +340,8 @@ export default function SitioWebBlog() {
     const payload = {
       id_cliente: resolvedClientId || undefined,
       url_sitio_web: manualForm.url_sitio_web.trim() || undefined,
+      categoria: manualForm.categoria.trim() || undefined,
+      autor: manualForm.autor.trim() || undefined,
       titulo: manualForm.titulo.trim(),
       slug: manualForm.slug.trim() || undefined,
       extracto: manualForm.extracto.trim() || undefined,
@@ -352,10 +356,10 @@ export default function SitioWebBlog() {
     setSaving(true);
     try {
       if (editingId) {
-        await api.put(`/posicionamiento-web/blogs/${editingId}`, payload);
+        await api.put(`/blogs/${editingId}`, payload);
         toast.success("Publicación actualizada.");
       } else {
-        await api.post("/posicionamiento-web/blogs", payload);
+        await api.post("/blogs", payload);
         toast.success("Publicación creada en el blog.");
       }
       resetManualForm(manualForm.url_sitio_web || configuredUrl);
@@ -383,6 +387,8 @@ export default function SitioWebBlog() {
         : [{ url: "", alt: "", tipo: "portada" }];
     setManualForm({
       url_sitio_web: blog.url_sitio_web || configuredUrl || "",
+      categoria: blog.categoria || "",
+      autor: blog.autor || "Equipo Hot Marketing Digital",
       titulo: blog.titulo || "",
       slug: blog.slug || "",
       extracto: blog.extracto || "",
@@ -398,7 +404,7 @@ export default function SitioWebBlog() {
 
   const handleToggleEstado = async (blog, nextEstado) => {
     try {
-      await api.put(`/posicionamiento-web/blogs/${blog.id_blog}`, {
+      await api.put(`/blogs/${blog.id_blog}`, {
         estado: nextEstado,
       });
       toast.success(`Estado actualizado a ${nextEstado}.`);
@@ -413,7 +419,7 @@ export default function SitioWebBlog() {
   const handleDelete = async (blog) => {
     if (!window.confirm(`¿Eliminar "${blog.titulo}"?`)) return;
     try {
-      await api.delete(`/posicionamiento-web/blogs/${blog.id_blog}`);
+      await api.delete(`/blogs/${blog.id_blog}`);
       toast.success("Publicación eliminada.");
       if (editingId === blog.id_blog) resetManualForm();
       await fetchBlogs();
@@ -937,6 +943,37 @@ export default function SitioWebBlog() {
                           </div>
                         </div>
                       ))}
+                    </div>
+                  </div>
+
+                  <div className="row g-2 mb-2">
+                    <div className="col-6">
+                      <label className="form-label small text-secondary mb-1">
+                        Categoría
+                      </label>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
+                        placeholder="Ej. SEO & GEO"
+                        value={manualForm.categoria}
+                        onChange={(e) =>
+                          setManualForm((p) => ({ ...p, categoria: e.target.value }))
+                        }
+                      />
+                    </div>
+                    <div className="col-6">
+                      <label className="form-label small text-secondary mb-1">
+                        Autor
+                      </label>
+                      <input
+                        type="text"
+                        className="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
+                        placeholder="Equipo Hot Marketing Digital"
+                        value={manualForm.autor}
+                        onChange={(e) =>
+                          setManualForm((p) => ({ ...p, autor: e.target.value }))
+                        }
+                      />
                     </div>
                   </div>
 
