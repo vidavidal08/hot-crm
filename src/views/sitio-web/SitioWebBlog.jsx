@@ -119,7 +119,7 @@ export default function SitioWebBlog() {
     origenMedia: "unsplash",
     fotoReferenteUrl: "",
     detallesExtra: "",
-    agentEngine: "/hermes",
+    agentEngine: "/antigravity",
   });
   const [generating, setGenerating] = useState(false);
 
