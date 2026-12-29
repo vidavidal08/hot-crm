@@ -3,12 +3,15 @@ import toast from "react-hot-toast";
 import api from "../../services/api";
 import { useClient } from "../../context/ClientContext";
 
-function KpiCard({ label, value, icon, color = "info" }) {
+function KpiCard({ label, value, icon, color = "info", tooltip }) {
   return (
     <div className="col-6 col-md-3">
-      <div className="hot-card p-3 h-100">
+      <div className="hot-card p-3 h-100" title={tooltip} style={tooltip ? { cursor: "help" } : undefined}>
         <div className="d-flex align-items-center justify-content-between mb-1">
-          <span className="small text-secondary">{label}</span>
+          <span className="small text-secondary d-flex align-items-center gap-1">
+            {label}
+            {tooltip && <i className="bi bi-info-circle opacity-75"></i>}
+          </span>
           <i className={`bi ${icon} text-${color}`}></i>
         </div>
         <div className="fw-bold fs-4">{value}</div>
@@ -16,6 +19,16 @@ function KpiCard({ label, value, icon, color = "info" }) {
     </div>
   );
 }
+
+const METRIC_TOOLTIPS = {
+  clicks:
+    "Clics: cuántas veces la gente hizo clic en tu resultado en Google y entró a tu sitio.",
+  impressions:
+    "Impresiones: cuántas veces apareció tu sitio en los resultados de Google (aunque no dieran clic).",
+  ctr: "CTR (Click-Through Rate): porcentaje de impresiones que terminaron en clic (Clics ÷ Impresiones × 100).",
+  position:
+    "Posición promedio: lugar en el que apareces en Google (1–10 es primera página, 11–20 segunda página).",
+};
 
 export default function SitioWebSearchConsole() {
   const { clients, selectedClientId } = useClient();
@@ -343,24 +356,28 @@ export default function SitioWebSearchConsole() {
               value={summary.clicks?.toLocaleString("es-MX") ?? "0"}
               icon="bi-hand-index-thumb"
               color="info"
+              tooltip={METRIC_TOOLTIPS.clicks}
             />
             <KpiCard
               label="Impresiones"
               value={summary.impressions?.toLocaleString("es-MX") ?? "0"}
               icon="bi-eye"
               color="primary"
+              tooltip={METRIC_TOOLTIPS.impressions}
             />
             <KpiCard
               label="CTR promedio"
               value={`${summary.ctr ?? 0}%`}
               icon="bi-percent"
               color="success"
+              tooltip={METRIC_TOOLTIPS.ctr}
             />
             <KpiCard
               label="Posición promedio"
               value={summary.position ?? "0"}
               icon="bi-trophy"
               color="warning"
+              tooltip={METRIC_TOOLTIPS.position}
             />
           </div>
 
@@ -376,10 +393,18 @@ export default function SitioWebSearchConsole() {
                     <thead>
                       <tr className="text-secondary small">
                         <th>Búsqueda</th>
-                        <th className="text-end">Clics</th>
-                        <th className="text-end">Impresiones</th>
-                        <th className="text-end">CTR</th>
-                        <th className="text-end">Pos.</th>
+                        <th className="text-end" title={METRIC_TOOLTIPS.clicks} style={{ cursor: "help" }}>
+                          Clics <i className="bi bi-info-circle ms-1 opacity-75"></i>
+                        </th>
+                        <th className="text-end" title={METRIC_TOOLTIPS.impressions} style={{ cursor: "help" }}>
+                          Impresiones <i className="bi bi-info-circle ms-1 opacity-75"></i>
+                        </th>
+                        <th className="text-end" title={METRIC_TOOLTIPS.ctr} style={{ cursor: "help" }}>
+                          CTR <i className="bi bi-info-circle ms-1 opacity-75"></i>
+                        </th>
+                        <th className="text-end" title={METRIC_TOOLTIPS.position} style={{ cursor: "help" }}>
+                          Pos. <i className="bi bi-info-circle ms-1 opacity-75"></i>
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -417,9 +442,9 @@ export default function SitioWebSearchConsole() {
                     <thead>
                       <tr className="text-secondary small">
                         <th>URL</th>
-                        <th className="text-end">Clics</th>
-                        <th className="text-end">Imp.</th>
-                        <th className="text-end">Pos.</th>
+                        <th className="text-end" title={METRIC_TOOLTIPS.clicks} style={{ cursor: "help" }}>Clics</th>
+                        <th className="text-end" title={METRIC_TOOLTIPS.impressions} style={{ cursor: "help" }}>Imp.</th>
+                        <th className="text-end" title={METRIC_TOOLTIPS.position} style={{ cursor: "help" }}>Pos.</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -460,9 +485,9 @@ export default function SitioWebSearchConsole() {
                     <thead>
                       <tr className="text-secondary small">
                         <th>Dispositivo</th>
-                        <th className="text-end">Clics</th>
-                        <th className="text-end">Impresiones</th>
-                        <th className="text-end">CTR</th>
+                        <th className="text-end" title={METRIC_TOOLTIPS.clicks} style={{ cursor: "help" }}>Clics</th>
+                        <th className="text-end" title={METRIC_TOOLTIPS.impressions} style={{ cursor: "help" }}>Impresiones</th>
+                        <th className="text-end" title={METRIC_TOOLTIPS.ctr} style={{ cursor: "help" }}>CTR</th>
                       </tr>
                     </thead>
                     <tbody>
