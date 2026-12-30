@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../services/api";
 import { useClient } from "../../context/ClientContext";
@@ -83,6 +83,7 @@ const EMPTY_MANUAL_FORM = {
 };
 
 export default function SitioWebBlog() {
+  const navigate = useNavigate();
   const { clients, selectedClientId, selectClient } = useClient();
 
   const blogEnabledClients = useMemo(
@@ -138,7 +139,6 @@ export default function SitioWebBlog() {
   const [blogs, setBlogs] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [filterEstado, setFilterEstado] = useState("todos");
   const [configuredUrl, setConfiguredUrl] = useState("");
   const [tieneBlogServer, setTieneBlogServer] = useState(null);
   const [editingId, setEditingId] = useState(null);
@@ -149,7 +149,6 @@ export default function SitioWebBlog() {
   const now = new Date();
   const [calYear, setCalYear] = useState(now.getFullYear());
   const [calMonth, setCalMonth] = useState(now.getMonth());
-  const [selectedDay, setSelectedDay] = useState(null);
 
   const calendarCells = useMemo(
     () => buildCalendarGrid(calYear, calMonth),
@@ -190,7 +189,6 @@ export default function SitioWebBlog() {
     try {
       const params = { limit: 100 };
       if (resolvedClientId) params.idCliente = resolvedClientId;
-      if (filterEstado !== "todos") params.estado = filterEstado;
 
       const { data } = await api.get("/blogs", { params });
       const list = Array.isArray(data?.blogs) ? data.blogs : [];
@@ -214,7 +212,7 @@ export default function SitioWebBlog() {
     } finally {
       setLoading(false);
     }
-  }, [resolvedClientId, filterEstado, editingId]);
+  }, [resolvedClientId, editingId]);
 
   useEffect(() => {
     fetchClientContext();
@@ -227,7 +225,6 @@ export default function SitioWebBlog() {
   useEffect(() => {
     setEditingId(null);
     setSlugTouched(false);
-    setSelectedDay(null);
     setTieneBlogServer(null);
     setManualForm({ ...EMPTY_MANUAL_FORM, url_sitio_web: configuredUrl || "" });
     setAiForm((prev) => ({ ...prev, buyerPersonaId: "", servicioId: "" }));
@@ -392,63 +389,6 @@ export default function SitioWebBlog() {
     }
   };
 
-  const handleEdit = (blog) => {
-    setPanelMode("manual");
-    setEditingId(blog.id_blog);
-    setSlugTouched(true);
-    const imgs =
-      Array.isArray(blog.imagenes) && blog.imagenes.length
-        ? blog.imagenes.map((i) => ({
-            url: i.url || "",
-            alt: i.alt || "",
-            tipo: i.tipo || "contenido",
-          }))
-        : [{ url: "", alt: "", tipo: "portada" }];
-    setManualForm({
-      url_sitio_web: blog.url_sitio_web || configuredUrl || "",
-      categoria: blog.categoria || "",
-      autor: blog.autor || "Equipo Hot Marketing Digital",
-      titulo: blog.titulo || "",
-      slug: blog.slug || "",
-      extracto: blog.extracto || "",
-      texto: blog.texto || "",
-      estado: blog.estado || "borrador",
-      generado_por_ia: Boolean(blog.generado_por_ia),
-      cta_texto: blog.cta_texto || "",
-      cta_url: blog.cta_url || "",
-      imagenes: imgs,
-    });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const handleToggleEstado = async (blog, nextEstado) => {
-    try {
-      await api.put(`/blogs/${blog.id_blog}`, {
-        estado: nextEstado,
-      });
-      toast.success(`Estado actualizado a ${nextEstado}.`);
-      await fetchBlogs();
-    } catch (err) {
-      toast.error(
-        err?.response?.data?.message || "No se pudo actualizar el estado."
-      );
-    }
-  };
-
-  const handleDelete = async (blog) => {
-    if (!window.confirm(`¿Eliminar "${blog.titulo}"?`)) return;
-    try {
-      await api.delete(`/blogs/${blog.id_blog}`);
-      toast.success("Publicación eliminada.");
-      if (editingId === blog.id_blog) resetManualForm();
-      await fetchBlogs();
-    } catch (err) {
-      toast.error(
-        err?.response?.data?.message || "No se pudo eliminar la publicación."
-      );
-    }
-  };
-
   const prevMonth = () => {
     if (calMonth === 0) {
       setCalMonth(11);
@@ -466,14 +406,6 @@ export default function SitioWebBlog() {
       setCalMonth((m) => m + 1);
     }
   };
-
-  const visibleBlogs = useMemo(() => {
-    if (!selectedDay) return blogs;
-    return blogs.filter((b) => {
-      const rawDate = b.fecha_publicacion || b.fecha_creacion;
-      return rawDate && String(rawDate).slice(0, 10) === selectedDay;
-    });
-  }, [blogs, selectedDay]);
 
   return (
     <div className="container-fluid py-4 pb-5">
@@ -1141,25 +1073,34 @@ export default function SitioWebBlog() {
           </div>
         </div>
 
-        {/* Columna derecha: Calendario mensual + Tabla de blogs */}
-        <div className="col-12 col-lg-8 d-flex flex-column gap-4">
-          {/* Calendario */}
-          <div className="card bg-dark border-secondary border-opacity-25">
-            <div className="card-header border-secondary border-opacity-25 d-flex justify-content-between align-items-center">
-              <span className="fw-semibold text-white">
-                <i className="bi bi-calendar3 me-2 text-warning"></i>
-                Calendario Editorial del Blog — {MONTH_NAMES[calMonth]} {calYear}
-              </span>
+        {/* Columna derecha: Calendario mensual completo */}
+        <div className="col-12 col-lg-8">
+          <div className="card bg-dark border-secondary border-opacity-25 h-100">
+            <div className="card-header border-secondary border-opacity-25 d-flex flex-wrap justify-content-between align-items-center gap-2">
               <div className="d-flex align-items-center gap-2">
-                {selectedDay && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-warning"
-                    onClick={() => setSelectedDay(null)}
-                  >
-                    Ver todo el mes ({selectedDay})
-                  </button>
+                <span className="fw-semibold text-white">
+                  <i className="bi bi-calendar3 me-2 text-warning"></i>
+                  Calendario Editorial del Blog — {MONTH_NAMES[calMonth]} {calYear}
+                </span>
+                {blogs.length > 0 && (
+                  <span className="badge bg-black text-white border border-secondary">
+                    {blogs.length} {blogs.length === 1 ? "artículo" : "artículos"}
+                  </span>
                 )}
+              </div>
+              <div className="d-flex align-items-center gap-2">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-warning"
+                  onClick={() => {
+                    const qs = new URLSearchParams();
+                    if (resolvedClientId) qs.set("clienteId", resolvedClientId);
+                    navigate(`/crm/sitio-web/blog/publicaciones?${qs.toString()}`);
+                  }}
+                >
+                  <i className="bi bi-list-ul me-1"></i>
+                  Ver lista
+                </button>
                 <div className="btn-group btn-group-sm">
                   <button
                     type="button"
@@ -1178,7 +1119,7 @@ export default function SitioWebBlog() {
                 </div>
               </div>
             </div>
-            <div className="card-body p-2">
+            <div className="card-body p-2 p-md-3">
               <div
                 className="d-grid gap-1 text-center mb-1"
                 style={{ gridTemplateColumns: "repeat(7, minmax(0, 1fr))" }}
@@ -1199,35 +1140,51 @@ export default function SitioWebBlog() {
                       <div
                         key={`empty-${idx}`}
                         className="rounded bg-black bg-opacity-25"
-                        style={{ minHeight: "76px" }}
+                        style={{ minHeight: "96px" }}
                       />
                     );
                   }
                   const dayBlogs = blogsByDate[cell.dateStr] || [];
-                  const isSelected = selectedDay === cell.dateStr;
+                  const hasBlogs = dayBlogs.length > 0;
                   return (
                     <div
                       key={cell.dateStr}
-                      onClick={() =>
-                        setSelectedDay((prev) =>
-                          prev === cell.dateStr ? null : cell.dateStr
-                        )
-                      }
-                      className={`rounded p-1 border ${
-                        isSelected
-                          ? "border-warning bg-warning bg-opacity-10"
-                          : "border-secondary border-opacity-25 bg-black bg-opacity-50"
+                      role={hasBlogs ? "button" : undefined}
+                      onClick={() => {
+                        if (!hasBlogs) return;
+                        const qs = new URLSearchParams({ fecha: cell.dateStr });
+                        if (resolvedClientId) qs.set("clienteId", resolvedClientId);
+                        navigate(`/crm/sitio-web/blog/publicaciones?${qs.toString()}`);
+                      }}
+                      className={`rounded p-1 border d-flex flex-column justify-content-between ${
+                        hasBlogs
+                          ? "border-secondary border-opacity-50 bg-black bg-opacity-50"
+                          : "border-secondary border-opacity-25 bg-black bg-opacity-25"
                       }`}
-                      style={{ minHeight: "76px", cursor: "pointer" }}
+                      style={{
+                        minHeight: "96px",
+                        cursor: hasBlogs ? "pointer" : "default",
+                      }}
+                      title={
+                        hasBlogs
+                          ? "Clic para abrir la lista de artículos de este día"
+                          : undefined
+                      }
                     >
-                      <div className="d-flex justify-content-between align-items-center mb-1">
+                      <div className="d-flex justify-content-between align-items-center mb-1 px-1">
                         <span className="small fw-semibold text-secondary">
                           {cell.day}
                         </span>
-                        {dayBlogs.length > 0 && (
-                          <span className="badge bg-warning text-dark">
-                            {dayBlogs.length}
-                          </span>
+                        {hasBlogs && (
+                          <div className="d-flex align-items-center gap-1">
+                            <i
+                              className="bi bi-zoom-in text-warning"
+                              style={{ fontSize: "0.7rem" }}
+                            ></i>
+                            <span className="badge bg-warning text-dark">
+                              {dayBlogs.length}
+                            </span>
+                          </div>
                         )}
                       </div>
                       <div className="d-flex flex-column gap-1">
@@ -1241,7 +1198,18 @@ export default function SitioWebBlog() {
                               title={b.titulo}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleEdit(b);
+                                const qs = new URLSearchParams({ fecha: cell.dateStr });
+                                if (resolvedClientId) qs.set("clienteId", resolvedClientId);
+                                navigate(
+                                  `/crm/sitio-web/blog/publicaciones/${b.id_blog}?${qs.toString()}`,
+                                  {
+                                    state: {
+                                      blog: b,
+                                      clienteId: resolvedClientId,
+                                      fecha: cell.dateStr,
+                                    },
+                                  }
+                                );
                               }}
                             >
                               {b.titulo}
@@ -1258,142 +1226,6 @@ export default function SitioWebBlog() {
                   );
                 })}
               </div>
-            </div>
-          </div>
-
-          {/* Tabla de publicaciones */}
-          <div className="card bg-dark border-secondary border-opacity-25">
-            <div className="card-header border-secondary border-opacity-25 d-flex flex-wrap justify-content-between align-items-center gap-2">
-              <span className="fw-semibold text-white">
-                <i className="bi bi-list-ul me-2 text-info"></i>
-                Publicaciones del Blog ({visibleBlogs.length})
-              </span>
-              <div className="d-flex align-items-center gap-2">
-                <select
-                  className="form-select form-select-sm bg-black text-white border-secondary border-opacity-50"
-                  style={{ width: "auto" }}
-                  value={filterEstado}
-                  onChange={(e) => setFilterEstado(e.target.value)}
-                >
-                  <option value="todos">Todos los estados</option>
-                  <option value="borrador">Borradores</option>
-                  <option value="aprobado">Aprobados</option>
-                  <option value="publicado">Publicados</option>
-                </select>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-secondary"
-                  onClick={fetchBlogs}
-                  disabled={loading}
-                >
-                  <i className="bi bi-arrow-clockwise"></i>
-                </button>
-              </div>
-            </div>
-
-            <div className="table-responsive">
-              <table className="table table-dark table-hover align-middle mb-0">
-                <thead>
-                  <tr className="text-secondary small">
-                    <th>ID</th>
-                    <th>Título / Slug</th>
-                    <th>Imágenes</th>
-                    <th>Estado</th>
-                    <th>Fecha</th>
-                    <th className="text-end">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading ? (
-                    <tr>
-                      <td colSpan={6} className="text-center text-secondary py-4">
-                        Cargando publicaciones...
-                      </td>
-                    </tr>
-                  ) : visibleBlogs.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="text-center text-secondary py-4">
-                        No hay publicaciones para mostrar.
-                      </td>
-                    </tr>
-                  ) : (
-                    visibleBlogs.map((b) => {
-                      const meta = ESTADO_META[b.estado] || ESTADO_META.borrador;
-                      const imgCount = Array.isArray(b.imagenes)
-                        ? b.imagenes.length
-                        : 0;
-                      return (
-                        <tr key={b.id_blog}>
-                          <td className="text-secondary">#{b.id_blog}</td>
-                          <td>
-                            <div className="fw-semibold text-white">
-                              {b.titulo}
-                              {b.generado_por_ia && (
-                                <span className="badge bg-info bg-opacity-25 text-info ms-2">
-                                  IA
-                                </span>
-                              )}
-                            </div>
-                            <div className="small text-secondary">/{b.slug}</div>
-                          </td>
-                          <td className="small text-secondary">{imgCount}</td>
-                          <td>
-                            <span className={`badge bg-${meta.badge}`}>
-                              {meta.label}
-                            </span>
-                          </td>
-                          <td className="small text-secondary">
-                            {b.fecha_publicacion || b.fecha_creacion
-                              ? new Date(
-                                  b.fecha_publicacion || b.fecha_creacion
-                                ).toLocaleDateString("es-MX")
-                              : "-"}
-                          </td>
-                          <td className="text-end">
-                            <div className="btn-group btn-group-sm">
-                              {b.estado !== "publicado" ? (
-                                <button
-                                  type="button"
-                                  className="btn btn-outline-success"
-                                  title="Publicar"
-                                  onClick={() => handleToggleEstado(b, "publicado")}
-                                >
-                                  <i className="bi bi-send-check"></i>
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="btn btn-outline-warning"
-                                  title="Pasar a borrador"
-                                  onClick={() => handleToggleEstado(b, "borrador")}
-                                >
-                                  <i className="bi bi-pause-circle"></i>
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                className="btn btn-outline-info"
-                                title="Editar"
-                                onClick={() => handleEdit(b)}
-                              >
-                                <i className="bi bi-pencil"></i>
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-outline-danger"
-                                title="Eliminar"
-                                onClick={() => handleDelete(b)}
-                              >
-                                <i className="bi bi-trash"></i>
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
             </div>
           </div>
         </div>

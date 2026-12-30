@@ -52,6 +52,8 @@ import SitioWebSearchConsole from "./views/sitio-web/SitioWebSearchConsole";
 import SitioWebPageSpeed from "./views/sitio-web/SitioWebPageSpeed";
 import SitioWebGeoTracker from "./views/sitio-web/SitioWebGeoTracker";
 import SitioWebBlog from "./views/sitio-web/SitioWebBlog";
+import SitioWebBlogLista from "./views/sitio-web/SitioWebBlogLista";
+import SitioWebBlogDetalle from "./views/sitio-web/SitioWebBlogDetalle";
 import Integraciones from "./views/integraciones/Integraciones";
 import Leads from "./views/leads/Leads";
 import Campaigns from "./views/campanas/Campaigns";
@@ -127,6 +129,8 @@ export default function App() {
                 <Route path="/crm/sitio-web/pagespeed" element={<SitioWebPageSpeed />} />
                 <Route path="/crm/sitio-web/geo-tracker" element={<SitioWebGeoTracker />} />
                 <Route path="/crm/sitio-web/blog" element={<SitioWebBlog />} />
+                <Route path="/crm/sitio-web/blog/publicaciones" element={<SitioWebBlogLista />} />
+                <Route path="/crm/sitio-web/blog/publicaciones/:blogId" element={<SitioWebBlogDetalle />} />
                 <Route path="/crm/integraciones" element={<Integraciones />} />
                 <Route path="/crm/social-media/generar-contenido" element={<GenerarContenidoIA />} />
                 <Route path="/crm/social-media/generar-contenido/publicaciones" element={<SocialPublicacionesLista />} />
