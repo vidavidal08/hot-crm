@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 import api from "../../services/api";
 import { useClient } from "../../context/ClientContext";
@@ -82,7 +83,12 @@ const EMPTY_MANUAL_FORM = {
 };
 
 export default function SitioWebBlog() {
-  const { clients, selectedClientId } = useClient();
+  const { clients, selectedClientId, selectClient } = useClient();
+
+  const blogEnabledClients = useMemo(
+    () => clients.filter((c) => Boolean(c.tiene_blog || c.blog_url)),
+    [clients]
+  );
 
   const resolvedClientId = useMemo(() => {
     if (
@@ -92,8 +98,11 @@ export default function SitioWebBlog() {
     ) {
       return Number(selectedClientId);
     }
+    if (blogEnabledClients[0]?.id_cliente) {
+      return Number(blogEnabledClients[0].id_cliente);
+    }
     return clients[0]?.id_cliente ? Number(clients[0].id_cliente) : null;
-  }, [selectedClientId, clients]);
+  }, [selectedClientId, clients, blogEnabledClients]);
 
   const activeClient = useMemo(
     () =>
@@ -131,6 +140,7 @@ export default function SitioWebBlog() {
   const [saving, setSaving] = useState(false);
   const [filterEstado, setFilterEstado] = useState("todos");
   const [configuredUrl, setConfiguredUrl] = useState("");
+  const [tieneBlogServer, setTieneBlogServer] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [slugTouched, setSlugTouched] = useState(false);
   const [manualForm, setManualForm] = useState(EMPTY_MANUAL_FORM);
@@ -187,6 +197,9 @@ export default function SitioWebBlog() {
       setBlogs(list);
       const url = data?.configuredUrl || "";
       setConfiguredUrl(url);
+      if (typeof data?.tieneBlog === "boolean") {
+        setTieneBlogServer(data.tieneBlog);
+      }
       if (!editingId) {
         setManualForm((prev) => ({
           ...prev,
@@ -215,9 +228,15 @@ export default function SitioWebBlog() {
     setEditingId(null);
     setSlugTouched(false);
     setSelectedDay(null);
+    setTieneBlogServer(null);
     setManualForm({ ...EMPTY_MANUAL_FORM, url_sitio_web: configuredUrl || "" });
     setAiForm((prev) => ({ ...prev, buyerPersonaId: "", servicioId: "" }));
   }, [resolvedClientId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const clientHasBlog = useMemo(() => {
+    if (tieneBlogServer !== null) return tieneBlogServer;
+    return Boolean(activeClient?.tiene_blog || activeClient?.blog_url);
+  }, [tieneBlogServer, activeClient]);
 
   const blogsByDate = useMemo(() => {
     const map = {};
@@ -469,7 +488,33 @@ export default function SitioWebBlog() {
             da de alta publicaciones manualmente para el sitio web del cliente.
           </p>
         </div>
-        <div className="d-flex align-items-center gap-2">
+        <div className="d-flex flex-wrap align-items-center gap-2">
+          {blogEnabledClients.length > 0 && (
+            <select
+              className="form-select form-select-sm bg-black text-white border-secondary border-opacity-50"
+              style={{ width: "auto" }}
+              value={
+                blogEnabledClients.some(
+                  (c) => Number(c.id_cliente) === Number(resolvedClientId)
+                )
+                  ? String(resolvedClientId)
+                  : ""
+              }
+              onChange={(e) => {
+                if (e.target.value) selectClient(e.target.value);
+              }}
+              title="Sitios con blog activado"
+            >
+              <option value="" disabled>
+                Sitios con blog ({blogEnabledClients.length})
+              </option>
+              {blogEnabledClients.map((c) => (
+                <option key={c.id_cliente} value={c.id_cliente}>
+                  {c.nombre_comercial || c.nombre_contacto} — {c.blog_url || c.sitio_web_url || "Blog activo"}
+                </option>
+              ))}
+            </select>
+          )}
           {configuredUrl && (
             <span className="badge bg-info bg-opacity-10 text-info border border-info border-opacity-25 px-3 py-2">
               <i className="bi bi-globe2 me-1"></i>
@@ -485,6 +530,47 @@ export default function SitioWebBlog() {
         </div>
       </div>
 
+      {resolvedClientId && !loading && !clientHasBlog ? (
+        <div className="card bg-dark border-warning border-opacity-50">
+          <div className="card-body py-5 text-center">
+            <i className="bi bi-journal-x text-warning fs-1 d-block mb-3"></i>
+            <h5 className="text-white mb-2">
+              Esta página del cliente no tiene blog activado
+            </h5>
+            <p className="text-secondary small mx-auto mb-4" style={{ maxWidth: 540 }}>
+              El sitio web de{" "}
+              <strong className="text-light">
+                {activeClient?.nombre_comercial ||
+                  activeClient?.nombre_contacto ||
+                  `Cliente #${resolvedClientId}`}
+              </strong>{" "}
+              no tiene habilitada la opción de Blog. Activa el switch{" "}
+              <strong className="text-info">Tiene Blog</strong> en la sección de
+              Canales / Sitio Web de su ficha para poder generar y publicar artículos.
+            </p>
+            <div className="d-flex flex-wrap justify-content-center gap-2">
+              <Link
+                to={`/crm/clientes/${resolvedClientId}/detalle`}
+                className="btn btn-warning fw-semibold"
+              >
+                <i className="bi bi-sliders me-1"></i>
+                Activar Blog en ficha del cliente
+              </Link>
+              {blogEnabledClients.map((c) => (
+                <button
+                  key={c.id_cliente}
+                  type="button"
+                  className="btn btn-outline-info"
+                  onClick={() => selectClient(String(c.id_cliente))}
+                >
+                  <i className="bi bi-globe2 me-1"></i>
+                  Ir a {c.nombre_comercial || c.nombre_contacto}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
       <div className="row g-4">
         {/* Columna izquierda: Generador IA / Alta manual */}
         <div className="col-12 col-lg-4">
@@ -1312,6 +1398,7 @@ export default function SitioWebBlog() {
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }

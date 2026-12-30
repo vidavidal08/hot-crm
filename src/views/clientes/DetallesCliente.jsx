@@ -13,6 +13,7 @@ const PLATFORMS = [
   { id: "tiktok", label: "TikTok", placeholderId: "tiktok_id", dbField: "tiktok_url" },
   { id: "linkedin", label: "LinkedIn", placeholderId: "org_id", dbField: null },
   { id: "web", label: "Sitio Web", placeholderId: "domain", dbField: "sitio_web_url" },
+  { id: "blog", label: "Blog", placeholderId: "tiene_blog", dbField: "blog_url" },
 ];
 
 const PLATFORM_TO_COLUMN = {
@@ -21,6 +22,7 @@ const PLATFORM_TO_COLUMN = {
   instagram: "instagram_url",
   tiktok: "tiktok_url",
   web: "sitio_web_url",
+  blog: "blog_url",
 };
 
 const PLATFORM_TO_ID_COLUMN = {
@@ -57,11 +59,23 @@ function mapRedesSocialesRecordToRows(record) {
       plataforma: "web",
       url: record.sitio_web_url || "",
       external_account_id: "",
+      tiene_blog: Boolean(record.tiene_blog),
     },
+    ...(record.blog_url || record.tiene_blog
+      ? [
+          {
+            plataforma: "blog",
+            url: record.blog_url || "",
+            external_account_id: "",
+            tiene_blog: Boolean(record.tiene_blog),
+          },
+        ]
+      : []),
   ].filter(
     (item) =>
       String(item.url).trim() !== "" ||
-      String(item.external_account_id).trim() !== ""
+      String(item.external_account_id).trim() !== "" ||
+      Boolean(item.tiene_blog)
   );
 
   return entries.map((item, idx) => ({
@@ -70,6 +84,7 @@ function mapRedesSocialesRecordToRows(record) {
     nombre_red: "",
     url: item.url,
     external_account_id: item.external_account_id,
+    tiene_blog: Boolean(item.tiene_blog),
   }));
 }
 
@@ -326,9 +341,13 @@ export default function DetallesCliente() {
   const handleNetworkChange = (rowId, field, value) => {
     setForm((prev) => ({
       ...prev,
-      redes_sociales: prev.redes_sociales.map((item) =>
-        item.id === rowId ? { ...item, [field]: value } : item
-      ),
+      redes_sociales: prev.redes_sociales.map((item) => {
+        if (item.id !== rowId) return item;
+        if (field === "plataforma" && value === "blog" && item.tiene_blog === undefined) {
+          return { ...item, [field]: value, tiene_blog: true };
+        }
+        return { ...item, [field]: value };
+      }),
     }));
   };
 
@@ -386,6 +405,8 @@ export default function DetallesCliente() {
       whatsapp_url: null,
       phone_id_whatsapp: null,
       sitio_web_url: null,
+      blog_url: null,
+      tiene_blog: false,
     };
     for (const row of rows) {
       const col = PLATFORM_TO_COLUMN[row.plataforma];
@@ -395,6 +416,11 @@ export default function DetallesCliente() {
       const idCol = PLATFORM_TO_ID_COLUMN[row.plataforma];
       if (idCol && row.external_account_id && String(row.external_account_id).trim()) {
         record[idCol] = String(row.external_account_id).trim();
+      }
+      if (row.plataforma === "web" || row.plataforma === "blog") {
+        if (row.tiene_blog) {
+          record.tiene_blog = true;
+        }
       }
     }
     return record;
@@ -412,7 +438,8 @@ export default function DetallesCliente() {
     const hasExternalId = Boolean(
       row.external_account_id && String(row.external_account_id).trim()
     );
-    if (!hasUrl && !hasExternalId) {
+    const isWebOrBlog = row.plataforma === "web" || row.plataforma === "blog";
+    if (!hasUrl && !hasExternalId && !isWebOrBlog) {
       toast.error("Ingresa la URL o el ID del canal antes de guardar.");
       return;
     }
@@ -1173,7 +1200,11 @@ export default function DetallesCliente() {
                           <input
                             type="text"
                             className="form-control form-control-sm"
-                            placeholder="https://..."
+                            placeholder={
+                              row.plataforma === "blog"
+                                ? "https://tusitio.com/blog"
+                                : "https://..."
+                            }
                             value={row.url}
                             onChange={(e) =>
                               handleNetworkChange(row.id, "url", e.target.value)
@@ -1181,19 +1212,44 @@ export default function DetallesCliente() {
                           />
                         </td>
                         <td>
-                          <input
-                            type="text"
-                            className="form-control form-control-sm"
-                            placeholder={`Ej. ${meta.placeholderId}`}
-                            value={row.external_account_id}
-                            onChange={(e) =>
-                              handleNetworkChange(
-                                row.id,
-                                "external_account_id",
-                                e.target.value
-                              )
-                            }
-                          />
+                          {row.plataforma === "web" || row.plataforma === "blog" ? (
+                            <div className="form-check form-switch d-flex align-items-center gap-2 mb-0">
+                              <input
+                                className="form-check-input"
+                                type="checkbox"
+                                role="switch"
+                                id={`tiene-blog-${row.id}`}
+                                checked={Boolean(row.tiene_blog)}
+                                onChange={(e) =>
+                                  handleNetworkChange(
+                                    row.id,
+                                    "tiene_blog",
+                                    e.target.checked
+                                  )
+                                }
+                              />
+                              <label
+                                className="form-check-label small"
+                                htmlFor={`tiene-blog-${row.id}`}
+                              >
+                                {row.tiene_blog ? "Tiene Blog (Activo)" : "Sin Blog"}
+                              </label>
+                            </div>
+                          ) : (
+                            <input
+                              type="text"
+                              className="form-control form-control-sm"
+                              placeholder={`Ej. ${meta.placeholderId}`}
+                              value={row.external_account_id}
+                              onChange={(e) =>
+                                handleNetworkChange(
+                                  row.id,
+                                  "external_account_id",
+                                  e.target.value
+                                )
+                              }
+                            />
+                          )}
                         </td>
                         <td className="text-end">
                           <div className="d-inline-flex align-items-center gap-1">
