@@ -4,7 +4,12 @@ import toast from "react-hot-toast";
 import api from "../../services/api";
 import { useClient } from "../../context/ClientContext";
 import HotTable from "../../componentes/HotTable";
-import { formatFechaEs } from "../social-media/publicacionesUtils";
+import { fetchUsdToMxnRate } from "../../services/exchangeRate";
+import {
+  formatCostMxn,
+  formatCostUsd,
+  formatFechaEs,
+} from "../social-media/publicacionesUtils";
 
 const ESTADO_META = {
   borrador: { label: "Borrador", badgeClass: "bg-secondary text-white" },
@@ -46,12 +51,27 @@ export default function SitioWebBlogLista() {
 
   const [blogs, setBlogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [mxnRate, setMxnRate] = useState(null);
   const [filterFecha, setFilterFecha] = useState(paramFecha);
   const [filterEstado, setFilterEstado] = useState("todos");
 
   useEffect(() => {
     setFilterFecha(paramFecha);
   }, [paramFecha]);
+
+  useEffect(() => {
+    let active = true;
+    fetchUsdToMxnRate()
+      .then((rate) => {
+        if (active) setMxnRate(rate);
+      })
+      .catch(() => {
+        // Si falla el tipo de cambio, se muestra "-" en MXN
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const fetchBlogs = useCallback(async () => {
     if (!resolvedClientId) {
@@ -154,7 +174,7 @@ export default function SitioWebBlogLista() {
         sortValue: (row) => row.categoria || "",
         render: (row) =>
           row.categoria ? (
-            <span className="badge bg-info bg-opacity-15 text-info border border-info border-opacity-25">
+            <span className="badge bg-info bg-opacity-25 text-info border border-info border-opacity-25">
               {row.categoria}
             </span>
           ) : (
@@ -204,6 +224,46 @@ export default function SitioWebBlogLista() {
         },
       },
       {
+        key: "costo_usd",
+        label: "Costo (USD)",
+        align: "end",
+        sortValue: (row) =>
+          row.costo_usd !== null && row.costo_usd !== undefined
+            ? Number(row.costo_usd)
+            : -1,
+        render: (row) => {
+          const cost =
+            row.costo_usd !== null && row.costo_usd !== undefined
+              ? Number(row.costo_usd)
+              : null;
+          return (
+            <span className="small text-nowrap text-light">
+              {formatCostUsd(cost)}
+            </span>
+          );
+        },
+      },
+      {
+        key: "costo_mxn",
+        label: "Costo (MXN)",
+        align: "end",
+        sortValue: (row) =>
+          row.costo_usd !== null && row.costo_usd !== undefined && mxnRate
+            ? Number(row.costo_usd) * mxnRate
+            : -1,
+        render: (row) => {
+          const cost =
+            row.costo_usd !== null && row.costo_usd !== undefined
+              ? Number(row.costo_usd)
+              : null;
+          return (
+            <span className="small text-nowrap text-warning fw-semibold">
+              {formatCostMxn(cost, mxnRate)}
+            </span>
+          );
+        },
+      },
+      {
         key: "acciones",
         label: "Detalle",
         align: "end",
@@ -223,7 +283,7 @@ export default function SitioWebBlogLista() {
         ),
       },
     ],
-    [openDetail]
+    [openDetail, mxnRate]
   );
 
   const clientName =
